@@ -1,9 +1,10 @@
 import { expect } from "@playwright/test";
 import { demoSession, signIn, test } from "./browser";
 import { checkDashboard, prepare } from "./screens";
+import { waitForStock } from "./stock-screens";
 import { menus } from "../src/lib/navigation";
 
-test("Enam tujuan sementara dibatasi ke sesi dan sumber lokal", async ({ page, baseURL }) => {
+test("Data Stok dan lima pratinjau dibatasi ke sesi dan sumber lokal", async ({ page, baseURL }) => {
   await prepare(page, "dark");
   await page.goto("/penjualan");
   await expect(page).toHaveURL(/\/login\?next=penjualan$/);
@@ -17,7 +18,10 @@ test("Enam tujuan sementara dibatasi ke sesi dan sumber lokal", async ({ page, b
     await page.locator(`.navitem[data-page="${slug}"]`).click();
     const html = await response;
     expect(html.ok()).toBeTruthy();
-    expect(html.headers()["content-security-policy"]).toContain("connect-src 'none'");
+    if (slug === "stok") {
+      expect(html.headers()["cache-control"]).toContain("no-store");
+      await waitForStock(page);
+    } else expect(html.headers()["content-security-policy"]).toContain("connect-src 'none'");
     expect(await html.text()).not.toMatch(/supabase\.co|sb_publishable_|cdn\.jsdelivr|authClient|flocktow_business_dashboard_v1/);
     await expect(page.locator(".navitem.active")).toHaveText(label);
     await expect(page.locator("h1")).toHaveText(label);
@@ -91,4 +95,17 @@ test("Detail produk mengarah ke pratinjau stok baca-saja", async ({ page, baseUR
   await page.getByRole("button", { name: "Simpan" }).click();
   await expect(page.locator(".toast.err")).toContainText("hanya dapat ditinjau");
   expect(await page.evaluate(() => localStorage.getItem("flocktow_stage1_demo_data"))).toBe(before);
+});
+
+test("Pagination tabel stok kembali ke halaman pertama saat filter berubah", async ({ page, baseURL }) => {
+  await demoSession(page, baseURL!);
+  await page.goto("/stok");
+  await expect(page.locator(".pager")).toContainText("1–10 dari 18 data");
+  await page.getByRole("button", { name: "Berikutnya" }).click();
+  await expect(page.locator(".pager")).toContainText("11–18 dari 18 data");
+  await page.getByRole("searchbox").fill("FLK-1001");
+  await expect(page.locator(".pager")).toContainText("1–1 dari 1 data");
+  await expect(page.getByRole("button", { name: "Sebelumnya" })).toBeDisabled();
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(page.locator(".pager")).toContainText("1–10 dari 18 data");
 });

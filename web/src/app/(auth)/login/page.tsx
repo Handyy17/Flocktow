@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
-import { demoSignedIn } from "@/features/auth/session";
+import { currentSession } from "@/features/auth/session";
 import { LoginForm } from "@/features/auth/login-form";
 import { menuFrom } from "@/lib/navigation";
 
 export default async function Login({ searchParams }: PageProps<"/login">) {
-  if (await demoSignedIn()) redirect("/dashboard");
+  if (await currentSession()) redirect("/dashboard");
   const params = await searchParams;
   const destination = typeof params.next === "string" ? menuFrom(params.next) : undefined;
   return (

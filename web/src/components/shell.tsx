@@ -1,20 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { logoutDemo } from "@/features/auth/actions";
+import { logout as signOut } from "@/features/auth/actions";
 import { notifications, periods, type Period, type Range } from "@/features/dashboard/model";
 import { dateFmt, money } from "@/lib/format";
 import { menus, navigate } from "@/lib/navigation";
 import { useWorkspace } from "./workspace";
 import { Icon } from "./icon";
 
-function Sidebar({ open, settings, close }: { open: boolean; settings: () => void; close: () => void }) {
+function Sidebar({ open, settings, close, active }: {
+  open: boolean; settings: () => void; close: () => void; active: "dashboard" | "stok";
+}) {
   const { email, stats, toast } = useWorkspace();
   const [start, end] = stats.range;
   async function logout() {
     if (!confirm("Keluar dari akun Flocktow sekarang?")) return;
     try {
-      await logoutDemo();
+      await signOut();
       window.location.replace("/login?logout=1");
     } catch {
       toast("Logout gagal: Coba lagi.", true);
@@ -33,10 +35,10 @@ function Sidebar({ open, settings, close }: { open: boolean; settings: () => voi
       <div className="navlabel">Workspace</div>
       <nav className="nav">
         {menus.map(([slug, label, icon]) => (
-          <button key={slug} data-page={slug} className={`navitem${slug === "dashboard" ? " active" : ""}`}
-            aria-current={slug === "dashboard" ? "page" : undefined}
+          <button key={slug} data-page={slug} className={`navitem${slug === active ? " active" : ""}`}
+            aria-current={slug === active ? "page" : undefined}
             onClick={() => {
-              if (slug !== "dashboard") return navigate(slug);
+              if (slug !== active) return navigate(slug);
               close();
               window.scrollTo(0, 0);
             }}>
@@ -98,9 +100,13 @@ function PeriodSelect() {
 
 type Dropdown = "notifications" | "settings" | null;
 
-export function Shell({ children }: { children: ReactNode }) {
+export function Shell({ children, stock }: {
+  children: ReactNode;
+  stock?: { add?: () => void; disabled: boolean; low: number };
+}) {
   const { light, toggleTheme, reset, data, currentDay } = useWorkspace();
-  const { low, unsent, late } = notifications(data, currentDay);
+  const { low: demoLow, unsent, late } = notifications(data, currentDay);
+  const low = stock?.low ?? demoLow;
   const [mobile, setMobile] = useState(false);
   const [drop, setDrop] = useState<Dropdown>(null);
   const menu = useRef<HTMLButtonElement>(null);
@@ -129,7 +135,8 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="app">
-      <Sidebar open={mobile} settings={() => { setMobile(false); toggle("settings"); }} close={close} />
+      <Sidebar active={stock ? "stok" : "dashboard"} open={mobile}
+        settings={() => { setMobile(false); toggle("settings"); }} close={close} />
       <main className="main">
         <header className="topbar">
           <div className="flex">
@@ -137,7 +144,10 @@ export function Shell({ children }: { children: ReactNode }) {
               aria-controls="sidebar" aria-expanded={mobile} onClick={() => setMobile(!mobile)}>
               <Icon name="menu" size={20} />
             </button>
-            <div className="topbar-left"><h1>Dashboard</h1><p>Pantau performa dan perkembangan bisnis Anda</p></div>
+            <div className="topbar-left">
+              <h1>{stock ? "Data Stok" : "Dashboard"}</h1>
+              <p>{stock ? "Kelola SKU, persediaan, dan mutasi barang" : "Pantau performa dan perkembangan bisnis Anda"}</p>
+            </div>
           </div>
           <div className="top-actions">
             <PeriodSelect />
@@ -180,9 +190,15 @@ export function Shell({ children }: { children: ReactNode }) {
                 </div>
               )}
             </div>
-            <button className="btn primary" onClick={() => navigate("penjualan")}>
-              <Icon name="arrow-right" size={15} /> Lihat Penjualan
-            </button>
+            {stock ? (
+              <button className="btn primary" onClick={stock.add} disabled={stock.disabled}>
+                <Icon name="plus" size={15} /> Tambah Produk
+              </button>
+            ) : (
+              <button className="btn primary" onClick={() => navigate("penjualan")}>
+                <Icon name="arrow-right" size={15} /> Lihat Penjualan
+              </button>
+            )}
           </div>
         </header>
         <div className="content">{children}</div>

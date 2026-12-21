@@ -8,10 +8,12 @@ import {
 } from "@/features/dashboard/model";
 import { today } from "@/lib/format";
 import { menuFrom } from "@/lib/navigation";
-import { keys, parseStored, stored } from "@/lib/storage";
+import { storageKeys, parseStored, stored } from "@/lib/storage";
+import type { Account } from "@/features/auth/session";
 
 type Workspace = {
   email: string;
+  demo: boolean;
   data: DashboardData;
   stats: Metrics;
   currentDay: string;
@@ -49,9 +51,10 @@ const datePair = z.tuple([z.iso.date(), z.iso.date()]).refine(([a, b]) => a <= b
 const defaults: Range = ["2026-11-01", "2026-11-30"];
 type Message = { id: string; text: string; error: boolean };
 
-export function WorkspaceProvider({ email, initial, day, children }: {
-  email: string; initial: DashboardData; day: string; children: ReactNode;
+export function WorkspaceProvider({ account, initial, day, children }: {
+  account: Account; initial: DashboardData; day: string; children: ReactNode;
 }) {
+  const keys = storageKeys(account.id);
   const light = useStored(keys.theme) === "light";
   const selected = useStored(keys.period);
   const period = selected && Object.hasOwn(periods, selected) ? selected as Period : "latest";
@@ -79,12 +82,12 @@ export function WorkspaceProvider({ email, initial, day, children }: {
   useEffect(() => {
     // Read the preference at hydration too, before the store's first update.
     document.body.classList.toggle("light", stored(keys.theme) === "light");
-  }, [light]);
+  }, [light, keys.theme]);
 
   useEffect(() => {
     const handleHash = () => {
       const slug = menuFrom(location.hash);
-      if (slug && slug !== "dashboard") location.replace(`/${slug}`);
+      if (slug && location.pathname !== `/${slug}`) location.replace(`/${slug}`);
     };
     handleHash();
     const frame = requestAnimationFrame(() => {
@@ -94,7 +97,13 @@ export function WorkspaceProvider({ email, initial, day, children }: {
       }
     });
     window.addEventListener("hashchange", handleHash);
+    const channel = new BroadcastChannel("flocktow-auth");
+    channel.onmessage = () => location.reload();
+    const restored = (event: PageTransitionEvent) => { if (event.persisted) location.reload(); };
+    window.addEventListener("pageshow", restored);
     return () => {
+      channel.close();
+      window.removeEventListener("pageshow", restored);
       cancelAnimationFrame(frame);
       window.removeEventListener("hashchange", handleHash);
     };
@@ -122,7 +131,7 @@ export function WorkspaceProvider({ email, initial, day, children }: {
 
   return (
     <Context.Provider value={{
-      email, data, stats, currentDay, light, period, toast, reset,
+      email: account.email, demo: account.id === "synthetic", data, stats, currentDay, light, period, toast, reset,
       toggleTheme: () => write(keys.theme, light ? "dark" : "light"),
       setPeriod: value => write(keys.period, value),
       setDates: value => {

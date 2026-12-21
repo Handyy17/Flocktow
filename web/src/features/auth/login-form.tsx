@@ -1,8 +1,14 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { menuFrom, type Menu } from "@/lib/navigation";
-import { loginDemo } from "./actions";
+import { login } from "./actions";
+
+function notifyTabs() {
+  const channel = new BroadcastChannel("flocktow-auth");
+  channel.postMessage("changed");
+  channel.close();
+}
 
 export function LoginForm({ loggedOut, destination }: { loggedOut: boolean; destination?: Menu }) {
   const [visible, setVisible] = useState(false);
@@ -10,6 +16,7 @@ export function LoginForm({ loggedOut, destination }: { loggedOut: boolean; dest
   const pending = useRef(false);
   const [error, setError] = useState("");
   const prompt = loggedOut ? "Anda berhasil logout." : "Silakan login dengan akun yang sudah dibuat.";
+  useEffect(() => { if (loggedOut) notifyTabs(); }, [loggedOut]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -22,12 +29,14 @@ export function LoginForm({ loggedOut, destination }: { loggedOut: boolean; dest
     setBusy(true);
     setError("");
     try {
-      if (await loginDemo(email, password)) {
+      const message = await login(email, password);
+      if (!message) {
+        notifyTabs();
         const target = menuFrom(window.location.hash) ?? destination ?? "dashboard";
         window.location.replace(`/${target}?welcome=1`);
         return;
       }
-      setError("Login gagal: Invalid login credentials");
+      setError(message);
     } catch {
       setError("Login gagal: Periksa jaringan dan konfigurasi.");
     }

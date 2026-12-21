@@ -17,7 +17,7 @@ export function menuFrom(value: string | undefined) {
 
 export function navigate(menu: Menu, filters: Record<string, string> = {}) {
   const query = new URLSearchParams(filters).toString();
-  // The six legacy destinations are HTML responses, not RSC pages yet.
+  // Five legacy destinations are still HTML responses.
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.assign(`/${menu}${query ? `?${query}` : ""}`);
 }

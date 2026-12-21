@@ -1,4 +1,4 @@
-import { logoutDemo } from "@/features/auth/actions";
+import { logout } from "@/features/auth/actions";
 
 // The temporary HTML previews submit a native form, outside the React tree.
 export async function POST(request: Request) {
@@ -6,6 +6,6 @@ export async function POST(request: Request) {
   if (!origin || origin !== `http://${request.headers.get("host")}`) {
     return new Response(null, { status: 403 });
   }
-  await logoutDemo();
+  await logout();
   return new Response(null, { status: 303, headers: { Location: "/login?logout=1" } });
 }

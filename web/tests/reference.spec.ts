@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { account, checkBreakpoints, checkDashboard, checkLoginBreakpoints, dashboardStates, prepare, sizes, snapshot, themes } from "./screens";
+import { inventoryRows, stockScreens } from "./stock-screens";
 
 const source = readFileSync(resolve(process.cwd(), "../index.html"), "utf8");
 const original = source.replace(/\r?\n/g, "\r\n");
@@ -11,7 +12,7 @@ const origin = "http://flocktow-reference.test/";
 
 // Only the test browser receives this response. Strip both the CDN and project
 // configuration before navigation; no requests are forwarded to a network.
-async function legacy(page: Page, signedIn: boolean) {
+async function legacy(page: Page, signedIn: boolean, stock = false) {
   expect(createHash("sha256").update(original).digest("hex")).toBe(fingerprint);
   const html = source.replace(/<script src="https:\/\/cdn\.jsdelivr\.net[^]*?<\/script>\s*<script>[^]*?<\/script>/, `
     <script>
@@ -23,9 +24,10 @@ async function legacy(page: Page, signedIn: boolean) {
           onAuthStateChange() {},
           signInWithPassword: async () => ({error:{message:"Invalid login credentials"}})
         },
-        from: () => ({
+        from: table => ({
           select(){return this}, eq(){return this}, order(){return this},
-          limit:async () => ({data:[{id:"demo"}]}), range:async () => ({data:[]})
+          limit:async () => ({data:[{id:"demo"}]}),
+          range:async (start,end) => ({data:(${JSON.stringify(stock ? inventoryRows : {})}[table] || []).slice(start,end+1)})
         })
       })};
     </script>`);
@@ -33,7 +35,7 @@ async function legacy(page: Page, signedIn: boolean) {
   await page.context().route("**/*", (route) => route.request().url() === origin
     ? route.fulfill({ contentType: "text/html; charset=utf-8", body: html })
     : route.abort());
-  await page.goto(origin);
+  await page.goto(stock ? `${origin}#stok` : origin);
   expect(await page.pageErrors()).toEqual([]);
 }
 
@@ -49,6 +51,12 @@ test("HTML breakpoints", async ({ page, context }) => {
 for (const size of sizes) {
   for (const theme of themes) {
     const suffix = `${size.width}-${theme}`;
+    test(`HTML stok ${suffix}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await prepare(page, theme);
+      await legacy(page, true, true);
+      await stockScreens(page, suffix);
+    });
     test(`HTML full dashboard ${suffix}`, async ({ page }) => {
       await page.setViewportSize(size);
       await prepare(page, theme);

@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { expect } from "@playwright/test";
 import { demoSession, test } from "./browser";
 import { checkDashboard, prepare } from "./screens";
+import { waitForStock } from "./stock-screens";
 
 // Only the four audited synthetic workbooks may be selected. This exercises
 // the original HTML importer and the React dashboard's demo data boundary.
@@ -48,7 +49,7 @@ test("Perubahan campaign tetap tersimpan saat impor dan Undo di pratinjau HTML",
   await page.reload();
   await expect(page.locator("#periodSelect")).toHaveValue("custom");
   await page.locator('[data-page="stok"]').click();
-  await expect(page.locator("h1")).toHaveText("Data Stok");
+  await waitForStock(page);
   await expect(page.locator(".side-profit .num")).toHaveText(profit);
   await page.locator('[data-page="dashboard"]').click();
   await expect(page.locator("#periodSelect")).toHaveValue("custom");

@@ -1,10 +1,12 @@
-export const keys = {
-  theme: "flocktow_theme",
-  period: "flocktow_period",
-  dates: "flocktow_stage1_dates",
-  demo: "flocktow_stage1_demo_data",
-  campaigns: "flocktow_stage1_campaigns",
-} as const;
+// Shared display preferences, but separate demo transactions for each login.
+// Real inventory is never persisted in browser storage.
+export function storageKeys(id: string) {
+  const prefix = id === "synthetic" ? "flocktow_stage1" : `flocktow_stage2_${id}`;
+  return {
+    theme: "flocktow_theme", period: "flocktow_period",
+    dates: `${prefix}_dates`, demo: `${prefix}_demo_data`, campaigns: `${prefix}_campaigns`,
+  };
+}
 
 export function stored(key: string) {
   try { return localStorage.getItem(key); }

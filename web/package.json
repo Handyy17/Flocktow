@@ -8,15 +8,22 @@
   },
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1",
+    "dev:local": "python -B -X utf8 scripts/native-supabase.py dev",
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
+    "start:local": "python -B -X utf8 scripts/native-supabase.py start",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:reference": "playwright test --project=reference",
-    "test:e2e": "playwright test --project=next"
+    "test:e2e": "playwright test --project=next",
+    "test:db": "python -B -X utf8 scripts/native-supabase.py db",
+    "test:local": "python -B -X utf8 scripts/native-supabase.py test",
+    "test:supabase": "playwright test --config=playwright.supabase.config.ts"
   },
   "dependencies": {
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.121.0",
     "@tanstack/react-table": "8.21.3",
     "next": "16.5.3",
     "react": "19.3.1",
@@ -31,10 +38,14 @@
     "@types/react-dom": "19.3.0",
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.3",
+    "supabase": "3.7.0",
     "typescript": "6.0.3",
     "vitest": "4.1.12"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["sharp", "esbuild"]
+    "onlyBuiltDependencies": [
+      "sharp",
+      "esbuild"
+    ]
   }
 }

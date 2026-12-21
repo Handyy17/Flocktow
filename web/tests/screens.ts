@@ -12,7 +12,7 @@ export type Theme = (typeof themes)[number];
 // Repainting antialiased edges in Chromium shifted individual RGB channels by 1
 // in these states. Keep the initial viewports and full pages at threshold 0.
 const repainted = new Set([
-  "login-gagal", "notifikasi", "pengaturan", "dashboard-kosong", "tambah-campaign", "detail-campaign",
+  "login-gagal", "notifikasi", "pengaturan", "dashboard-kosong", "tambah-campaign", "detail-campaign", "stok-kosong",
 ]);
 
 export async function prepare(page: Page, theme: Theme) {

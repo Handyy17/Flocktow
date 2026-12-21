@@ -4,7 +4,11 @@ const dateLabel = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta", day: "2-digit", month: "short", year: "numeric",
 });
 const jakarta = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" });
+const timestamp = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Jakarta", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
+});
 
+export const dateTime = (iso: string) => timestamp.format(new Date(iso));
 export const number = (n: number) => idNumber.format(n);
 export const money = (n: number) => `Rp${number(Math.round(n))}`;
 export const percent = (value: number, total: number) =>

@@ -1,12 +1,12 @@
 # Flocktow — panduan migrasi Next.js + Supabase untuk OpenCode
 
-**21 Desember 2026 · Bahasa Indonesia · IDR · Asia/Jakarta**
+**22 Desember 2026 · Bahasa Indonesia · IDR · Asia/Jakarta**
 
 **Keputusan proyek** — Gunakan Next.js 16 App Router, TypeScript strict, dan Supabase. Pertahankan tampilan dan alur kerja Flocktow. Mulai dari login serta Data Stok, lanjutkan ke Penjualan, Smart Import, Riwayat Import, dan Undo Import. Impor Excel Shopee dan TikTok Shop tetap menjadi prioritas.
 
-**Status** — Tahap 0 dan 1 lulus di lingkungan lokal. [Aplikasi dan hasil pengujian](web/README.md) tersedia di `web/`. Kedua HTML asli tetap terpisah: versi inventaris Supabase di root dan versi Smart Import beserta Undo di `references/`. Sesi Next.js masih menggunakan akun demo. Skema penjualan di server dan Supabase aktif belum diverifikasi.
+**Status** — Tahap 0–2 lulus di lingkungan lokal. [Aplikasi dan hasil pengujian](web/README.md#verifikasi-tahap-2) tersedia di `web/`. Login dan Data Stok memakai Supabase uji dengan akun sintetis. Dashboard, Penjualan, Smart Import dan Undo masih memakai data demo per akun. Kedua HTML asli tetap terpisah: versi inventaris di root dan versi Smart Import beserta Undo di `references/`. Tidak ada akses ke database produksi.
 
-**Hasil pertama yang diharapkan** — Antarmuka login dan kerangka dashboard dapat dibandingkan berdampingan dengan HTML lama di lingkungan lokal. Pengguna tetap menemukan menu dan tombol yang sama. Belum ada transaksi produksi yang dipindahkan.
+**Titik lanjut** — Tahap 3 belum dimulai. Langkah pertama saat tahap itu disetujui: petakan produk demo pada formulir Penjualan ke UUID katalog bisnis dan susun uji transaksi manual, pembatalan dan HPP historis di database sementara.
 
 ## 1. Mulai di OpenCode
 
@@ -190,7 +190,9 @@ Jalankan bertahap dan simpan setiap tahap sebagai perubahan yang bisa ditinjau t
 
 - [x] **0 · Audit dan acuan.** Periksa `AGENTS.md`, `git status --short`, paket, migrasi, kedua HTML, dan empat XLSX. Identifikasi data lokal nyata dan demo tanpa mengubahnya. **Lulus bila** peta sumber, daftar kekurangan, dan acuan visual untuk bagian yang akan dipindah tersedia. [Bukti Tahap 0](web/tests/ACUAN.md).
 - [x] **1 · Kerangka Next.js lokal.** Siapkan App Router, TypeScript strict, pnpm, lint, dan tes. Pertahankan sumber awal di tempat aman. Jika root masih berisi aplikasi lama, buat aplikasi di direktori terpisah seperti `web/`. Pindahkan CSS, login, sidebar, topbar, tema, dan halaman dashboard dengan data uji. **Lulus bila** build berhasil dan pemeriksaan bagian 6 untuk halaman tersebut lolos tanpa perubahan produksi. [Bukti Tahap 1](web/README.md#verifikasi-tahap-1).
-- [ ] **2 · Auth dan inventaris.** Hubungkan Supabase uji, sesi cookie, login, logout, dan pemuatan bisnis. Pindahkan pembacaan produk, pencarian barcode, tambah/edit, penyesuaian, dan riwayat stok. **Lulus bila** refresh mempertahankan sesi, akses antar-Owner ditolak, dan satu penyesuaian menghasilkan satu mutasi yang benar. Jika katalog gagal dimuat, tampilkan kesalahan dan cegah penulisan melalui katalog demo.
+- [x] **2 · Auth dan inventaris.** Hubungkan Supabase uji, sesi cookie, login, logout, dan pemuatan bisnis. Pindahkan pembacaan produk, pencarian barcode, tambah/edit, penyesuaian, dan riwayat stok. **Lulus bila** refresh mempertahankan sesi, akses antar-Owner ditolak, dan satu penyesuaian menghasilkan satu mutasi yang benar. Jika katalog gagal dimuat, tampilkan kesalahan dan cegah penulisan melalui katalog demo. [Bukti Tahap 2](web/README.md#verifikasi-tahap-2).
+
+**Catatan Tahap 2 (22 Desember 2026)** — Basis `development` di `e0f6642`. [Migrasi lokal](supabase/migrations/20261222000000_inventory.sql) mempertahankan transaksi `01_schema_rls.sql`. [Lingkungan Windows sementara](supabase/README.md) memakai Supabase Auth, PostgREST dan PostgreSQL 16. Aplikasi mengakses Supabase melalui Next.js dengan cookie HttpOnly; klien browser terpisah dipakai oleh pengujian izin Data API. Lulus 19 tes unit, 51 tes HTML/demo, 16 tes integrasi Supabase dan 32 pemeriksaan pgTAP. [43 acuan visual](web/tests/ACUAN.md#tambahan-tahap-2--data-stok) mencakup 18 gambar Data Stok. Belum diuji di Supabase hosted atau Docker.
 
 ### Tahap 3–5 · Penjualan, Smart Import, dan Undo
 
@@ -238,7 +240,7 @@ Rp980.115 masih sebelum biaya operasional dan penyusutan. Tarif dalam data uji a
 
 ## 9. Daftar uji penerimaan
 
-Pengujian logika JavaScript versi lokal dengan simulasi DOM dan penyimpanan telah berhasil untuk skenario berikut. Kotak di bawah melacak pengujian ulang setelah migrasi fitur terkait ke Next.js. Pada Tahap 1, pengujian impor dan Undo masih menggunakan parser HTML lama dengan penyimpanan demo terisolasi. Supabase aktif belum diuji.
+Pengujian logika JavaScript versi lokal dengan simulasi DOM dan penyimpanan telah berhasil untuk skenario berikut. Kotak di bawah melacak pengujian ulang setelah migrasi fitur terkait ke Next.js. Hingga Tahap 2, pengujian impor dan Undo masih menggunakan parser HTML lama dengan penyimpanan demo terisolasi. Pengujian Supabase lokal mencakup Auth dan inventaris.
 
 - [ ] Impor empat file sekaligus. Cocokkan jumlah dan nominal pada bagian 8. Stok fisik tetap.
 - [ ] Impor ulang file identik. Tidak ada perubahan atau duplikasi.
@@ -258,15 +260,16 @@ Pengujian logika JavaScript versi lokal dengan simulasi DOM dan penyimpanan tela
 
 ### Perintah pemeriksaan untuk OpenCode
 
-Gunakan dari direktori paket aplikasi setelah dependensi dan konfigurasi tes tersedia. Cocokkan dengan skrip repo. Jalankan perintah terakhir dari root proyek Supabase setelah lingkungan lokal aktif. Pastikan CLI menargetkan database lokal.
+Gunakan dari `web/` setelah dependensi dan Chromium tersedia. Dua perintah terakhir membuat klaster sementara masing-masing di Windows. Hentikan `start:local` atau `dev:local` dahulu. Alternatif dengan Docker dan perintah CLI lokal `pnpm exec supabase test db --workdir ..` dijelaskan di [panduan Supabase uji](supabase/README.md).
 
 ```sh
 pnpm exec eslint .
-pnpm exec tsc --noEmit
+pnpm typecheck
 pnpm exec vitest run
 pnpm build
 pnpm exec playwright test
-pnpm exec supabase test db
+pnpm test:db
+pnpm test:local
 ```
 
 Jika satu alat belum tersedia, laporkan tes yang belum berjalan dan selesaikan pemeriksaan lain yang tidak bergantung padanya. Pada akhir setiap sesi, catat tahap terakhir yang terbukti lulus, berkas yang berubah, hasil uji nyata, dan tugas terkecil yang dapat dilanjutkan.

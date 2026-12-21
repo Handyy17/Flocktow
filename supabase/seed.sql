@@ -1,0 +1,47 @@
+-- Local fixtures only. Never include this file in a deployment migration.
+begin;
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token,
+  recovery_token, email_change, email_change_token_new
+)
+select '00000000-0000-0000-0000-000000000000'::uuid, uid::uuid, 'authenticated', 'authenticated',
+  email, extensions.crypt('flocktow-local-2', extensions.gen_salt('bf')), now(),
+  '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now(), '', '', '', ''
+from (values
+  ('10000000-0000-4000-8000-000000000001', 'owner@example.invalid'),
+  ('10000000-0000-4000-8000-000000000002', 'other@example.invalid'),
+  ('10000000-0000-4000-8000-000000000003', 'empty@example.invalid')
+) as fixtures(uid, email);
+
+insert into auth.identities (user_id, provider_id, identity_data, provider, created_at, updated_at)
+select id, id::text, jsonb_build_object('sub',id::text,'email',email,'email_verified',true),
+  'email', now(), now()
+from auth.users where id in (
+  '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002',
+  '10000000-0000-4000-8000-000000000003'
+);
+insert into public.businesses (id, name, owner_id) values
+  ('20000000-0000-4000-8000-000000000001', 'Flocktow Uji A', '10000000-0000-4000-8000-000000000001'),
+  ('20000000-0000-4000-8000-000000000002', 'Flocktow Uji B', '10000000-0000-4000-8000-000000000002');
+
+insert into public.products (business_id, id, sku, barcode, name, variant, size, color,
+  category, location, stock_qty, min_stock, cost_price, selling_price)
+select '20000000-0000-4000-8000-000000000001'::uuid, pid::uuid, sku, barcode, name, size || ' / Hitam',
+  size, 'Hitam', category, location, qty, 5, cost, price
+from (values
+  ('30000000-0000-4000-8000-000000000001','FLK-0001','001234','Basic Tee','M','T-Shirt','Gudang A',12,32000,53000),
+  ('30000000-0000-4000-8000-000000000002','FLK-0002','001235','Basic Tee','L','T-Shirt','Etalase',3,32000,53000),
+  ('30000000-0000-4000-8000-000000000003','FLK-0003',null,'Hoodie','XL','Outerwear','Gudang A',0,58000,110000)
+) as fixtures(pid,sku,barcode,name,size,category,location,qty,cost,price);
+
+insert into public.stock_movements (business_id, actor_id, product_id, created_at, movement_type,
+  qty_delta, before_qty, after_qty, reference, note)
+select '20000000-0000-4000-8000-000000000001'::uuid, '10000000-0000-4000-8000-000000000001'::uuid,
+  pid::uuid, dt::timestamptz, kind, delta, before_qty, before_qty + delta, ref, note
+from (values
+  ('30000000-0000-4000-8000-000000000001','2026-12-18 09:00+07','opening',10,0,'OPENING','Stok awal produk'),
+  ('30000000-0000-4000-8000-000000000002','2026-12-18 09:15+07','opening',3,0,'OPENING','Stok awal produk'),
+  ('30000000-0000-4000-8000-000000000001','2026-12-19 10:00+07','stock_in',2,10,'IN-001','Stok masuk dari pemasok')
+) as fixtures(pid,dt,kind,delta,before_qty,ref,note);
+commit;

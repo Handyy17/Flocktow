@@ -4,6 +4,7 @@ const baseURL = "http://127.0.0.1:3210";
 
 export default defineConfig({
   testDir: "./tests",
+  outputDir: "test-results/ui",
   projects: [
     { name: "reference", testMatch: /reference\.spec\.ts/ },
     { name: "next", testMatch: /.*\.e2e\.ts/ },
@@ -11,7 +12,10 @@ export default defineConfig({
   webServer: process.argv.includes("--project=reference") ? undefined : {
     command: "node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3210",
     url: `${baseURL}/login`,
-    env: { NEXT_TELEMETRY_DISABLED: "1" },
+    env: {
+      NEXT_TELEMETRY_DISABLED: "1", FLOCKTOW_MODE: "demo",
+      NEXT_PUBLIC_SUPABASE_URL: "", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "",
+    },
     reuseExistingServer: false,
   },
   workers: 2,

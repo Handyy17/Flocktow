@@ -1,32 +1,13 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { Detail, DetailActions, Dialog } from "@/components/dialog";
-import { Icon, type IconName } from "@/components/icon";
+import { useState } from "react";
+import { Heading, Kpi } from "@/components/panels";
+import { ProductDetails } from "@/features/inventory/details";
 import { useWorkspace } from "@/components/workspace";
 import { dateFmt, money, number, percent } from "@/lib/format";
 import { navigate } from "@/lib/navigation";
 import { TrendChart } from "./chart";
 import { platforms, ranking, revenue, sum, trend, type Aggregation, type Product } from "./model";
-
-function Kpi({ title, value, foot, icon, color, hint }: {
-  title: string; value: string; foot: string; icon: IconName; color: string; hint?: string;
-}) {
-  return (
-    <article className="card kpi">
-      <div className="kpi-top">
-        <span>{`${title} `}{hint && <span title={hint} style={{ cursor: "help" }}><Icon name="info" size={12} /></span>}</span>
-        <span className={`kpi-icon ${color}`}><Icon name={icon} size={16} /></span>
-      </div>
-      <div className="metric num" title={value}>{value}</div>
-      <div className="kpi-foot">{foot}</div>
-    </article>
-  );
-}
-
-function Heading({ title, subtitle, children }: { title: string; subtitle: string; children?: ReactNode }) {
-  return <div className="panel-head"><div><h2>{title}</h2><p>{subtitle}</p></div>{children}</div>;
-}
 
 const colors = ["var(--accent)", "var(--purple)", "var(--green)", "var(--amber)", "#83b8ff"];
 
@@ -81,39 +62,8 @@ function PlatformRevenue() {
   );
 }
 
-const timestamp = new Intl.DateTimeFormat("id-ID", {
-  timeZone: "Asia/Jakarta", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
-});
-
-function ProductDetails({ product, close }: { product: Product; close: () => void }) {
-  const { data } = useWorkspace();
-  const moves = data.movements.filter(m => m.productId === product.id)
-    .sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, 8);
-  const [kind, status] = product.stock <= 0 ? ["danger", "Habis"]
-    : product.stock <= product.minimum ? ["warn", "Menipis"] : ["success", "Aman"];
-  return (
-    <Dialog drawer title={`Detail Produk ${product.name}`} close={close}>
-      <Detail label="SKU">{product.sku}</Detail>
-      <Detail label="Barcode">{product.barcode}</Detail>
-      <Detail label="Varian">{product.variant}</Detail>
-      <Detail label="Kategori">{product.category}</Detail>
-      <Detail label="Lokasi">{product.location}</Detail>
-      <Detail label="Stok">{`${number(product.stock)} unit`}</Detail>
-      <Detail label="Minimum stok">{`${number(product.minimum)} unit`}</Detail>
-      <Detail label="Status"><span className={`badge ${kind}`}>{status}</span></Detail>
-      <Detail label="HPP / unit">{money(product.cost)}</Detail>
-      <Detail label="Harga jual">{money(product.price)}</Detail>
-      <h3 className="sectiontitle">Mutasi Terakhir</h3>
-      {moves.map((m, i) => (
-        <Detail label={timestamp.format(new Date(m.timestamp))} key={i}>{`${m.delta > 0 ? "+" : ""}${m.delta} · ${m.type}`}</Detail>
-      ))}
-      <DetailActions edit={() => navigate("stok", { edit: product.id })} close={close} />
-    </Dialog>
-  );
-}
-
 function BestSellers() {
-  const { stats, data, toast } = useWorkspace();
+  const { stats, data, toast, demo } = useWorkspace();
   const [rank, setRank] = useState<"unit" | "revenue">("unit");
   const [selected, setSelected] = useState<Product>();
   const rows = ranking(stats.orders, rank);
@@ -141,7 +91,9 @@ function BestSellers() {
         </div>
       ))}
       {!rows.length && <div className="empty">Belum ada produk terjual pada periode ini.</div>}
-      {selected && <ProductDetails product={selected} close={() => setSelected(undefined)} />}
+      {selected && <ProductDetails product={selected} movements={data.movements}
+        edit={() => demo ? navigate("stok", { edit: selected.id }) : navigate("stok")}
+        close={() => setSelected(undefined)} />}
     </section>
   );
 }

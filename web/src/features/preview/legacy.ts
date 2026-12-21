@@ -3,63 +3,32 @@ import { createHash, randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { Menu } from "@/lib/navigation";
-import { keys } from "@/lib/storage";
-import { demoEmail } from "@/features/auth/session";
+import { storageKeys } from "@/lib/storage";
+import type { Account } from "@/features/auth/session";
 
 // Temporary, local-only navigation to screens that have not reached their
 // migration stage. Never publish either original HTML document as a static file.
-const inventory = {
-  path: "../index.html",
-  sha256: "ecdcc573e02d37cd2d8f7919c8f886dc246150bd071f1baadffa286e80204891",
-};
-const smart = {
+const ref = {
   path: "../references/index.smart-import.html",
   sha256: "4fe2b697685e30502edfa865f980f882346a0a02e8ecdeed82d947c8fddabc8a",
 };
 
-function cut(text: string, start: string, end: string, replacement = "") {
+function cut(text: string, start: string, end: string) {
   const from = text.indexOf(start);
   const to = text.indexOf(end, from + start.length);
   if (from < 0 || to < 0) throw Error("Struktur HTML acuan telah berubah.");
-  return text.slice(0, from) + replacement + text.slice(to);
+  return text.slice(0, from) + text.slice(to);
 }
 
-// Keep the inventory markup, drop the network client and both write paths.
-function readOnlyStock(script: string) {
-  script = cut(script, "const liveStock =", "const appState=", `
-    const liveStock = {ready:true, products:[], movements:[]};
-    function liveSku(id) { return liveStock.products.find(p => p.id === id); }
-    function loadLiveInventory() {
-      liveStock.products = db.products;
-      liveStock.movements = db.movements;
-      render();
-    }
-    function saveProduct() { toast("Data Stok hanya dapat ditinjau dalam demo lokal.", "err"); }
-    const saveAdjustment = saveProduct;
-  `);
-  // Only the shared sidebar consumes sales on this route. The inventory HTML
-  // predates the Smart Import rules for recognized orders, refunds and returns.
-  script = cut(script, "const activeOrders=", "function expInPeriod(", `
-    const activeOrders = () => filtered(db.orders).filter(o => o.smart ? o.recognized : !["Batal", "Draft"].includes(o.state));
-    const orderGross = o => sum(o.items, i => i.qty * i.price);
-    const revenue = o => o.smart ? o.netRevenue : Math.max(0, orderGross(o) - o.discount);
-    const hpp = o => sum(o.items, i => (i.qty - (i.restocked || 0)) * i.cost);
-    const profit = o => revenue(o) - hpp(o);
-  `);
-  script = cut(script, "async function saveProduct(", "function openAdjustment(");
-  return cut(script, "async function saveAdjustment(", "function openScan(");
-}
+type PreviewMenu = Exclude<Menu, "dashboard" | "stok">;
 
-type PreviewMenu = Exclude<Menu, "dashboard">;
-
-export async function legacyPreview(menu: PreviewMenu) {
-  const ref = menu === "stok" ? inventory : smart;
+export async function legacyPreview(menu: PreviewMenu, account: Account) {
+  const keys = storageKeys(account.id);
   // Local references can contain live project configuration. Exclude them
   // from Next's deployment trace; the preview needs the local checkout.
   const path = resolve(/* turbopackIgnore: true */ process.cwd(), ref.path);
   const source = (await readFile(path, "utf8")).replace(/\r\n/g, "\n");
-  const original = ref === inventory ? source.replace(/\n/g, "\r\n") : source;
-  if (createHash("sha256").update(original).digest("hex") !== ref.sha256) {
+  if (createHash("sha256").update(source).digest("hex") !== ref.sha256) {
     throw Error(`Sidik ${ref.path} berbeda dari acuan Tahap 0.`);
   }
 
@@ -72,7 +41,6 @@ export async function legacyPreview(menu: PreviewMenu) {
   script = cut(script, "function navPage(", "function render()");
   script = cut(script, "window.addEventListener('hashchange'", "setInterval(");
   script = script.replace("db=demoData();save();appState.filters={}", "resetPreview();appState.filters={}");
-  if (menu === "stok") script = readOnlyStock(script);
   if (/authClient|FLOCKTOW_SUPABASE_CONFIG|sb_publishable_|supabase\.co|cdn\.jsdelivr|flocktow_business_dashboard_v1|<\/script/i.test(styles + script)) {
     throw Error("Pratinjau tidak terisolasi.");
   }
@@ -86,7 +54,7 @@ export async function legacyPreview(menu: PreviewMenu) {
     <form id="logout" action="/logout" method="post" hidden></form>
     <script nonce="${nonce}">
       "use strict";
-      const currentUser = {id:"synthetic", email:${JSON.stringify(demoEmail)}};
+      const currentUser = ${JSON.stringify(account).replaceAll("<", "\\u003c")};
       const keys = ${JSON.stringify(keys)}, KEY = keys.demo;
       ${script}
       function logoutFlocktow() {
@@ -97,7 +65,6 @@ export async function legacyPreview(menu: PreviewMenu) {
         localStorage.removeItem(keys.dates);
         db = demoData();
         save();
-        ${menu === "stok" ? "loadLiveInventory();" : ""}
       }
       function navPage(slug) {
         if (!Object.hasOwn(PAGEINFO,slug)) return;
@@ -141,9 +108,11 @@ export async function legacyPreview(menu: PreviewMenu) {
       if (PLATFORMS.includes(query.get("salesPlatform"))) appState.filters.salesPlatform = query.get("salesPlatform");
       if (["Dikirim","Belum Dikirim"].includes(query.get("salesShip"))) appState.filters.salesShip = query.get("salesShip");
       window.addEventListener("hashchange", useHash);
+      window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
+      const authChanges = new BroadcastChannel("flocktow-auth");
+      authChanges.onmessage = () => location.reload();
       useHash();
-      ${menu === "stok" ? `loadLiveInventory();
-      if (liveSku(query.get("edit"))) openProduct(query.get("edit"));` : "render();"}
+      render();
       if (query.get("welcome") === "1") {
         history.replaceState(null,"",location.pathname);
         toast("Login berhasil. Selamat datang di Flocktow.");

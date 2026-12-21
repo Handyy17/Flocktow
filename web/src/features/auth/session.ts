@@ -1,22 +1,37 @@
 import "server-only";
+import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { configuration, localHost } from "@/lib/supabase/config";
+import { serverClient } from "@/lib/supabase/server";
 
 // A local UI fixture only. This cookie must never authorize any database access.
 export const demoEmail = "owner@example.invalid";
 export const demoCookie = "flocktow_stage1_demo";
 
 export async function requireLocalHost() {
-  const host = (await headers()).get("host") ?? "";
-  if (!/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(host)) notFound();
+  if (!localHost((await headers()).get("host"))) notFound();
 }
 
-export async function demoSignedIn() {
+export type Account = { id: string; email: string };
+
+// React cache deduplicates only within the current server render.
+export const currentSession = cache(async () => {
   await requireLocalHost();
-  return (await cookies()).get(demoCookie)?.value === "preview";
-}
+  const settings = configuration();
+  if (settings.mode === "invalid") return null;
+  if (settings.mode === "demo") {
+    if ((await cookies()).get(demoCookie)?.value !== "preview") return null;
+    return { account: { id: "synthetic", email: demoEmail }, client: null };
+  }
+  const client = await serverClient(settings);
+  const { data: { user }, error } = await client.auth.getUser();
+  if (error || !user?.id || !user.email || user.is_anonymous) return null;
+  return { account: { id: user.id, email: user.email }, client };
+});
 
-export async function requireDemo() {
-  if (!(await demoSignedIn())) redirect("/login");
-  return demoEmail;
+export async function requireSession(next?: "stok") {
+  const session = await currentSession();
+  if (!session) redirect(next ? `/login?next=${next}` : "/login");
+  return session;
 }

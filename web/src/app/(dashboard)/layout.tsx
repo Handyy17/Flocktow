@@ -1,15 +1,16 @@
 import type { ReactNode } from "react";
-import { requireDemo } from "@/features/auth/session";
+import { headers } from "next/headers";
+import { requireSession } from "@/features/auth/session";
 import { demoData } from "@/features/dashboard/demo";
 import { today } from "@/lib/format";
-import { Shell } from "@/components/shell";
 import { WorkspaceProvider } from "@/components/workspace";
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
-  const email = await requireDemo();
+  const stock = (await headers()).get("x-flocktow-path") === "/stok";
+  const { account } = await requireSession(stock ? "stok" : undefined);
   return (
-    <WorkspaceProvider email={email} initial={demoData()} day={today()}>
-      <Shell>{children}</Shell>
+    <WorkspaceProvider key={account.id} account={account} initial={demoData()} day={today()}>
+      {children}
     </WorkspaceProvider>
   );
 }
