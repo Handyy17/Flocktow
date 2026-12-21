@@ -4,7 +4,7 @@
 
 **Keputusan proyek** — Gunakan Next.js 16 App Router, TypeScript strict, dan Supabase. Pertahankan tampilan dan alur kerja Flocktow. Mulai dari login serta Data Stok, lanjutkan ke Penjualan, Smart Import, Riwayat Import, dan Undo Import. Impor Excel Shopee dan TikTok Shop tetap menjadi prioritas.
 
-**Status** — Keputusan arsitektur sudah dibuat. Dua versi HTML masih terpisah. Versi ZIP memuat login dan inventaris Supabase. Versi ChatGPT memuat impor serta Undo lokal. Belum ada bukti migrasi Next.js, skema penjualan di server, atau pengujian Supabase aktif dalam sesi ini. Periksa kondisi repo terkini sebelum menulis kode.
+**Status** — Tahap 0 dan 1 lulus di lingkungan lokal. [Aplikasi dan hasil pengujian](web/README.md) tersedia di `web/`. Kedua HTML asli tetap terpisah: versi inventaris Supabase di root dan versi Smart Import beserta Undo di `references/`. Sesi Next.js masih menggunakan akun demo. Skema penjualan di server dan Supabase aktif belum diverifikasi.
 
 **Hasil pertama yang diharapkan** — Antarmuka login dan kerangka dashboard dapat dibandingkan berdampingan dengan HTML lama di lingkungan lokal. Pengguna tetap menemukan menu dan tombol yang sama. Belum ada transaksi produksi yang dipindahkan.
 
@@ -188,8 +188,8 @@ Jalankan bertahap dan simpan setiap tahap sebagai perubahan yang bisa ditinjau t
 
 ### Tahap 0–2 · Fondasi dan fungsi yang sudah memakai Supabase
 
-- [ ] **0 · Audit dan acuan.** Periksa `AGENTS.md`, `git status --short`, paket, migrasi, kedua HTML, dan empat XLSX. Identifikasi data lokal nyata dan demo tanpa mengubahnya. **Lulus bila** peta sumber, daftar kekurangan, dan acuan visual untuk bagian yang akan dipindah tersedia.
-- [ ] **1 · Kerangka Next.js lokal.** Siapkan App Router, TypeScript strict, pnpm, lint, dan tes. Pertahankan sumber awal di tempat aman. Jika root masih berisi aplikasi lama, buat aplikasi di direktori terpisah seperti `web/`. Pindahkan CSS, login, sidebar, topbar, tema, dan halaman dashboard dengan data uji. **Lulus bila** build berhasil dan pemeriksaan bagian 6 untuk halaman tersebut lolos tanpa perubahan produksi.
+- [x] **0 · Audit dan acuan.** Periksa `AGENTS.md`, `git status --short`, paket, migrasi, kedua HTML, dan empat XLSX. Identifikasi data lokal nyata dan demo tanpa mengubahnya. **Lulus bila** peta sumber, daftar kekurangan, dan acuan visual untuk bagian yang akan dipindah tersedia. [Bukti Tahap 0](web/tests/ACUAN.md).
+- [x] **1 · Kerangka Next.js lokal.** Siapkan App Router, TypeScript strict, pnpm, lint, dan tes. Pertahankan sumber awal di tempat aman. Jika root masih berisi aplikasi lama, buat aplikasi di direktori terpisah seperti `web/`. Pindahkan CSS, login, sidebar, topbar, tema, dan halaman dashboard dengan data uji. **Lulus bila** build berhasil dan pemeriksaan bagian 6 untuk halaman tersebut lolos tanpa perubahan produksi. [Bukti Tahap 1](web/README.md#verifikasi-tahap-1).
 - [ ] **2 · Auth dan inventaris.** Hubungkan Supabase uji, sesi cookie, login, logout, dan pemuatan bisnis. Pindahkan pembacaan produk, pencarian barcode, tambah/edit, penyesuaian, dan riwayat stok. **Lulus bila** refresh mempertahankan sesi, akses antar-Owner ditolak, dan satu penyesuaian menghasilkan satu mutasi yang benar. Jika katalog gagal dimuat, tampilkan kesalahan dan cegah penulisan melalui katalog demo.
 
 ### Tahap 3–5 · Penjualan, Smart Import, dan Undo
@@ -238,7 +238,7 @@ Rp980.115 masih sebelum biaya operasional dan penyusutan. Tarif dalam data uji a
 
 ## 9. Daftar uji penerimaan
 
-Pengujian logika JavaScript versi lokal dengan simulasi DOM dan penyimpanan telah berhasil untuk skenario berikut. Kotak di bawah melacak pengujian ulang pada Next.js. Belum ada hasil uji Next.js atau Supabase aktif. Skrip uji sesi ChatGPT tidak termasuk dalam ZIP proyek.
+Pengujian logika JavaScript versi lokal dengan simulasi DOM dan penyimpanan telah berhasil untuk skenario berikut. Kotak di bawah melacak pengujian ulang setelah migrasi fitur terkait ke Next.js. Pada Tahap 1, pengujian impor dan Undo masih menggunakan parser HTML lama dengan penyimpanan demo terisolasi. Supabase aktif belum diuji.
 
 - [ ] Impor empat file sekaligus. Cocokkan jumlah dan nominal pada bagian 8. Stok fisik tetap.
 - [ ] Impor ulang file identik. Tidak ada perubahan atau duplikasi.
