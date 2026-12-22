@@ -37,8 +37,11 @@ export type Database = {
           after_version: number;
           before_data: Json | null;
           business_id: string;
+          expected_version: number | null;
           external_id: string | null;
           kind: string;
+          linked_hash: string | null;
+          linked_version: number | null;
           record_id: string;
           sample: boolean;
           session_id: string;
@@ -50,8 +53,11 @@ export type Database = {
           after_version: number;
           before_data?: Json | null;
           business_id: string;
+          expected_version?: number | null;
           external_id?: string | null;
           kind: string;
+          linked_hash?: string | null;
+          linked_version?: number | null;
           record_id: string;
           sample?: boolean;
           session_id: string;
@@ -62,8 +68,11 @@ export type Database = {
           after_version?: number;
           before_data?: Json | null;
           business_id?: string;
+          expected_version?: number | null;
           external_id?: string | null;
           kind?: string;
+          linked_hash?: string | null;
+          linked_version?: number | null;
           record_id?: string;
           sample?: boolean;
           session_id?: string;
@@ -218,6 +227,52 @@ export type Database = {
           },
           {
             foreignKeyName: "import_staging_business_id_session_id_fkey";
+            columns: ["business_id", "session_id"];
+            isOneToOne: false;
+            referencedRelation: "import_sessions";
+            referencedColumns: ["business_id", "id"];
+          },
+        ];
+      };
+      import_undos: {
+        Row: {
+          actor: string;
+          business_id: string;
+          preserved: string[];
+          revision: number;
+          sample: boolean;
+          session_id: string;
+          undone_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          actor: string;
+          business_id: string;
+          preserved: string[];
+          revision: number;
+          sample: boolean;
+          session_id: string;
+          undone_at?: string;
+        };
+        Update: {
+          actor?: string;
+          business_id?: string;
+          preserved?: string[];
+          revision?: number;
+          sample?: boolean;
+          session_id?: string;
+          undone_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "import_undos_business_id_session_id_fkey";
+            columns: ["business_id", "session_id"];
+            isOneToOne: false;
+            referencedRelation: "import_batches";
+            referencedColumns: ["business_id", "id"];
+          },
+          {
+            foreignKeyName: "import_undos_business_id_session_id_fkey";
             columns: ["business_id", "session_id"];
             isOneToOne: false;
             referencedRelation: "import_sessions";
@@ -612,12 +667,26 @@ export type Database = {
       import_batches: {
         Row: {
           actor: string;
+          ads: number;
           business_id: string;
           changes: number;
           committed_at: string | null;
+          created: number;
+          csv: boolean | null;
           files: NonNullable<Json>;
+          first_date: string | null;
           id: string;
+          last_date: string | null;
+          ledger: number;
+          platforms: string[] | null;
+          preserved: string[] | null;
+          refs: NonNullable<Json>;
+          returns: number;
+          revision: number;
           sample: boolean;
+          sku: number;
+          undone_at: string | null;
+          updated: number;
         };
         ComputedFields: never;
         Relationships: [
@@ -778,9 +847,17 @@ export type Database = {
         Args: { p_business_id: string; p_order: Json; p_request_id: string };
         Returns: string;
       };
+      flocktow_import_csv: {
+        Args: { p_business_id: string; p_revision: number; p_session: string };
+        Returns: number;
+      };
       flocktow_import_sales: {
         Args: { p_business_id: string; p_revision: number; p_session: string };
         Returns: number;
+      };
+      flocktow_preview_undo: {
+        Args: { p_business_id: string; p_sample: boolean; p_session: string };
+        Returns: Json;
       };
       flocktow_stage_import: {
         Args: {
@@ -791,6 +868,15 @@ export type Database = {
           p_parts: number;
           p_revision: number;
           p_rows: Json;
+          p_session: string;
+        };
+        Returns: boolean;
+      };
+      flocktow_undo_import: {
+        Args: {
+          p_business_id: string;
+          p_guard: string;
+          p_sample: boolean;
           p_session: string;
         };
         Returns: boolean;

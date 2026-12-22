@@ -2,18 +2,18 @@
 
 import { refresh } from "next/cache";
 import { catalogAvailable } from "@/features/inventory/queries";
-import { confirmation, correction } from "./schema";
+import { importCommand, correction } from "./schema";
 import { importOwner } from "./queries";
 
 const unavailable = "Katalog belum siap atau akun berubah. Muat ulang Penjualan.";
 
 export async function confirmImport(value: unknown) {
-  const parsed = confirmation.safeParse(value);
+  const parsed = importCommand.safeParse(value);
   if (!parsed.success) return { error: "Sesi impor tidak valid." };
   const { business, session, revision } = parsed.data;
   const owner = await importOwner(business);
   if (!owner.client || !await catalogAvailable(owner.client, owner.business)) return { error: unavailable };
-  const { error, data } = await owner.client.rpc("flocktow_import_sales", {
+  const { error, data } = await owner.client.rpc(parsed.data.csv ? "flocktow_import_csv" : "flocktow_import_sales", {
     p_business_id: owner.business, p_session: session, p_revision: revision,
   });
   if (error) {

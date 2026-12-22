@@ -6,6 +6,7 @@ import { account, checkBreakpoints, checkDashboard, checkLoginBreakpoints, dashb
 import { inventoryRows, stockScreens } from "./stock-screens";
 import { salesExamples, salesScreens } from "./sales-screens";
 import { importScreens } from "./import-screens";
+import { emptyHistoryScreens, fixedHistoryClock, historyScreens } from "./history-screens";
 
 const source = readFileSync(resolve(process.cwd(), "../index.html"), "utf8");
 const original = source.replace(/\r?\n/g, "\r\n");
@@ -55,6 +56,14 @@ test("HTML breakpoints", async ({ page, context }) => {
 for (const size of sizes) {
   for (const theme of themes) {
     const suffix = `${size.width}-${theme}`;
+    test(`HTML riwayat ${suffix}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await prepare(page, theme);
+      await fixedHistoryClock(page);
+      await legacy(page, true, false, true);
+      await emptyHistoryScreens(page, suffix);
+      await historyScreens(page, suffix);
+    });
     test(`HTML impor ${suffix}`, async ({ page }) => {
       await page.setViewportSize(size);
       await prepare(page, theme);

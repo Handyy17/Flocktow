@@ -4,7 +4,7 @@ import { configuration } from "./src/lib/supabase/config";
 
 const local = configuration();
 if (local.mode !== "supabase" || process.env.FLOCKTOW_MODE !== "supabase") {
-  throw Error("Gunakan pnpm test:local atau Supabase CLI lokal dengan fixture Tahap 4.");
+  throw Error("Gunakan pnpm test:local atau Supabase CLI lokal dengan fixture Tahap 5.");
 }
 const baseURL = "http://127.0.0.1:3211";
 

@@ -28,7 +28,7 @@ function simulation(sku: string, today: string, stores: Store[]) {
   }));
 }
 
-function readFile(worker: Worker, file: File) {
+export function readFile(worker: Worker, file: File) {
   return new Promise<Worksheet[]>((resolve, reject) => {
     const timeout = setTimeout(() => reject(Error("Pembacaan terlalu lama. Perkecil periode ekspor.")), 45000);
     worker.onmessage = ({ data }) => {
@@ -54,7 +54,7 @@ function Help({ pending }: { pending: number }) {
       <p>Retur melengkapi riwayat, tanpa memotong refund lagi. Iklan opsional memerlukan tanggal, biaya, dan ID atau nama kampanye. Gunakan satu baris per iklan per hari. Hapus pemetaan kolom yang tidak sesuai.</p>
     </details>
     <div className="note-box">Konfirmasi menyimpan data ke Supabase uji. Stok fisik tetap. Gunakan data sintetis tanpa informasi pembeli.
-      {" "}CSV Flocktow, Riwayat Import dan Undo masih memakai demo lokal terpisah.
+      {" "}Untuk membatalkan impor, buka Riwayat Import. CSV Flocktow memotong stok saat penjualan disimpan.
       {pending > 0 && <><br />{pending} pesanan masih menunggu pasangan laporan.</>}
     </div>
   </>;
@@ -155,7 +155,7 @@ export function SmartImport({ business, data, products, close, csv, done }: {
   </>}>
     <div id="si" inert={!!busy}>
       <div className="siTop"><div><b>Shopee &amp; TikTok Shop</b><p>Gabungkan pesanan dan laporan penghasilan dalam satu impor.</p></div>
-        <button className="btn" onClick={csv} title="Pratinjau demo lokal"><Icon name="file-text" size={14} /> CSV Flocktow</button>
+        <button className="btn" onClick={csv} title="Impor penjualan dengan mutasi stok"><Icon name="file-text" size={14} /> CSV Flocktow</button>
       </div>
       <input type="file" multiple id="siFiles" accept=".xlsx,.csv" hidden ref={picker}
         onChange={e => { void load(Array.from(e.target.files ?? [])); e.target.value = ""; }} />

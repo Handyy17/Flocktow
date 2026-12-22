@@ -19,7 +19,7 @@ export async function salesData(): Promise<SalesData | { error: string }> {
         id,number:order_number,source,version,date:order_date,customer,platform,state,shipStatus:ship_status,
         payStatus:pay_status,method,discount,fee,notes,item_count,
         items:sales_order_items(lineId:id,productId:product_id,position,sku,name,variant,qty,price:unit_price,expectedCost:unit_cost)
-      `, { count: "exact" }).eq("business_id", businessId).eq("source", "manual")
+      `, { count: "exact" }).eq("business_id", businessId).in("source", ["manual", "flocktow_csv"])
         .order("order_date", { ascending: false }).order("order_number", { ascending: false }).range(start, start + 999)),
       marketplace(client, businessId),
     ]);

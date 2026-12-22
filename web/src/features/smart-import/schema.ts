@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { platforms as salesPlatforms } from "../dashboard/model";
 
 export const costs = ["admin", "service", "process", "transaction", "affiliate", "affAds", "shipping", "returns"] as const;
 export const platforms = ["Shopee", "TikTok"] as const;
@@ -56,10 +57,22 @@ export const correction = z.strictObject({
   units: z.array(z.int().min(0).max(1e6)).min(1).max(100),
 });
 export const confirmation = z.strictObject({ business: z.uuid(), session: z.uuid(), revision: z.int().nonnegative() });
+export const csvOrder = z.strictObject({
+  kind: z.literal("csv"), ref: text.min(1).max(120).refine(v => !/^[0-9.]+e[+-]?\d+$/i.test(v)),
+  date: day, customer: text.min(1).max(250), platform: z.enum(salesPlatforms),
+  shipStatus: z.enum(["Dikirim", "Belum Dikirim"]), payStatus: z.enum(["Lunas", "Belum Lunas"]),
+  discount: positive, fee: positive,
+  items: z.array(z.strictObject({
+    productId: z.uuid(), sku: text.min(1), qty: z.int().positive().max(999999999), price: positive, expectedCost: positive,
+  })).min(1).max(100),
+});
+export type CsvOrder = z.infer<typeof csvOrder>;
+export const importCommand = confirmation.extend({ csv: z.boolean() });
 export const chunk = confirmation.extend({
   part: z.int().min(1), parts: z.int().min(1).max(500), count: z.int().min(1).max(10000),
-  files: z.array(text.min(1).max(255)).min(1).max(50), rows: z.array(entry).min(1).max(200),
-}).refine(c => c.part <= c.parts && c.parts <= c.count);
+  files: z.array(text.min(1).max(255)).min(1).max(50), rows: z.array(z.union([entry, csvOrder])).min(1).max(200),
+}).refine(c => c.part <= c.parts && c.parts <= c.count &&
+  (!c.rows.some(r => r.kind === "csv") || (c.files.length === 1 && c.rows.every(r => r.kind === "csv"))));
 export type Chunk = z.infer<typeof chunk>;
 
 export const orderKey = (row: Pick<Entry, "store" | "ref">) => JSON.stringify([row.store, row.ref]);

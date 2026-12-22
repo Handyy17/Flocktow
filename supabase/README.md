@@ -1,4 +1,4 @@
-# Supabase uji · Tahap 4
+# Supabase uji · Tahap 5
 
 Gunakan lingkungan uji lokal dan data sintetis. Jangan hubungkan CLI ke proyek
 produksi, menjalankan bootstrap arsip atau memasukkan data pemilik.
@@ -7,28 +7,44 @@ produksi, menjalankan bootstrap arsip atau memasukkan data pemilik.
 
 1. Pastikan target **Supabase uji** dan buat cadangan bila ada data yang ingin
    dipertahankan. Periksa migrasi inventaris `20261222000000` dan penjualan
-   `20261222010000` sudah terpasang.
-2. Jika Tahap 3 sudah terpasang, jalankan **sekali** seluruh isi
-   [20261222020000_smart_import.sql](migrations/20261222020000_smart_import.sql)
-   di SQL Editor uji. Pada database kosong, jalankan ketiga migrasi sesuai
-   urutan nama. Untuk stack lokal yang mencatat migrasi lewat Supabase CLI
+   `20261222010000` serta Smart Import `20261222020000` sudah terpasang.
+2. Jika Tahap 4 sudah terpasang, jalankan **sekali** seluruh isi
+   [20261222030000_import_history.sql](migrations/20261222030000_import_history.sql)
+   di SQL Editor uji. Jika masih Tahap 3, pasang
+   [migrasi Smart Import](migrations/20261222020000_smart_import.sql) dahulu.
+   Pada database kosong, jalankan keempat migrasi sesuai urutan nama.
+   Untuk stack lokal yang mencatat migrasi lewat Supabase CLI
    3.7.0, gunakan `pnpm exec supabase migration up --workdir ..` dari `web/`
    sebagai pengganti SQL Editor. Target bawaan CLI ini lokal.
-3. Periksa tabel dan RPC dengan kueri berikut. Ketiga kolom harus terisi.
+3. Periksa tabel dan RPC dengan kueri berikut. Semua kolom harus terisi.
 
 ```sql
 select to_regclass('public.import_staging') as staging,
        to_regclass('public.import_batches') as riwayat,
-       to_regprocedure('public.flocktow_import_sales(uuid,uuid,integer)') as konfirmasi;
+       to_regclass('public.import_undos') as pembatalan,
+       to_regprocedure('public.flocktow_import_sales(uuid,uuid,integer)') as konfirmasi,
+       to_regprocedure('public.flocktow_import_csv(uuid,uuid,integer)') as csv,
+       to_regprocedure('public.flocktow_preview_undo(uuid,uuid,boolean)') as dampak,
+       to_regprocedure('public.flocktow_undo_import(uuid,uuid,boolean,text)') as undo;
 ```
 
-Migrasi menambah tabel, kolom, view, kebijakan RLS dan fungsi. Akun lama
-tetap memakai pratinjau demo. Jangan menjalankan `seed.sql`, `fixtures/`
+Migrasi menambah tabel, kolom, view, kebijakan RLS dan fungsi. Akun tanpa
+`import_settings` tetap memakai pratinjau demo. Jangan menjalankan `seed.sql`, `fixtures/`
 atau `db reset` di database berisi data. Untuk mencoba **Konfirmasi Impor**
 dengan data sintetis, jalankan `pnpm build` lalu `pnpm start:local` dari
 `web/`. Runner membuat klaster kosong dan memasang migrasi serta data uji
 secara otomatis. Login sebagai `import@example.invalid` sesuai
-[panduan aplikasi](../web/README.md#verifikasi-tahap-4).
+[panduan aplikasi](../web/README.md#verifikasi-tahap-5).
+
+Riwayat Tahap 4 tetap tersedia. Migrasi mengisi versi pesanan terkait dari
+snapshot audit yang sudah ada; snapshot sebelum/sesudah dan `after_version`
+tetap dipertahankan. Riwayat lama dengan versi yang tidak cocok atau tanpa
+bukti keadaan pesanan yang memadai akan menolak Undo. Riwayat browser HTML
+tidak dipindahkan otomatis. Gunakan aplikasi Tahap 5 sesudah migrasi ini;
+untuk meninjau Tahap 4, gunakan revisi `26d9829` dan klaster terpisah.
+Simulasi upgrade dari skema/fixture revisi itu lulus 27/27 pemeriksaan,
+termasuk nilai lama pada 13 tabel/view, Undo berantai dan perlindungan
+pesanan yang diubah pada impor lama yang hanya berisi penghasilan.
 
 ## Isi skema dan data uji
 
@@ -42,6 +58,9 @@ secara otomatis. Login sebagai `import@example.invalid` sesuai
   dapat membaca pesanan dan item milik bisnisnya. Penulisan melewati RPC.
 - `migrations/20261222020000_smart_import.sql` memperluas pesanan dan
   menambah penyimpanan laporan, toko, staging, riwayat perubahan serta tiga RPC.
+- `migrations/20261222030000_import_history.sql` menambah `import_undos`,
+  metadata penjagaan versi, rincian `import_batches`, serta tiga RPC untuk
+  CSV, pratinjau Undo dan konfirmasi Undo.
 - `seed.sql` khusus database uji kosong. Enam akun Auth sintetis dan lima
   bisnis. `owner@example.invalid` memiliki tiga SKU dan tiga mutasi acuan
   Tahap 2. `other@example.invalid` memiliki katalog kosong, sedangkan
@@ -55,10 +74,13 @@ secara otomatis. Login sebagai `import@example.invalid` sesuai
   sendiri dalam transaksi, mengganti peran ke `anon` dan `authenticated`,
   mengatur klaim Owner, lalu `rollback`. `tests/smart_import.sql` memakai
   akun dan contoh sintetis di atas dan juga menjalankan `rollback`.
+  `tests/import_history.sql` menguji kelompok campuran, konflik, pemulihan
+  snapshot/HPP, perlindungan SKU, kompensasi CSV dan atomisitas Undo.
   Lihat [hasil dan cara menjalankan aplikasi](../web/README.md).
 
-Pada 22 Desember 2026, `pnpm test:db --alternate` lulus 156/156 pemeriksaan
-pgTAP di PostgreSQL 16.10: 32 inventaris, 54 penjualan dan 70 Smart Import. Pengujian
+Pada 22 Desember 2026, `pnpm test:db --alternate` lulus 249/249 pemeriksaan
+pgTAP di PostgreSQL 16.10: 32 inventaris, 54 penjualan, 70 Smart Import dan
+93 riwayat/Undo/CSV. Pengujian
 pemisahan sumber memasukkan dua baris contoh melalui SQL di dalam transaksi
 uji, lalu memeriksa bahwa RPC manual menolak edit dan pembatalan keduanya.
 
@@ -116,7 +138,58 @@ baris membatalkan seluruh perubahan dalam panggilan RPC tersebut.
   Satu pesanan hanya masuk kelompok contoh bila seluruh data lama dan baru
   cocok dengan `import_examples`, termasuk UUID toko dan produk. Iklan
   selalu terpisah. Pengulangan identik tanpa perubahan tidak membuat
-  kelompok riwayat. UI riwayat server dan RPC Undo menunggu Tahap 5.
+  kelompok riwayat. Riwayat aktif dan dibatalkan tersedia di UI Tahap 5.
+
+## Riwayat dan Undo
+
+- Unit pembatalan adalah `(business_id, session_id, sample)`. Kelompok
+  contoh terverifikasi dapat dibatalkan terpisah dari transaksi dan iklan
+  lain dalam satu sesi. Daftar nama file tetap mencakup seluruh sesi.
+- `import_batches` menampilkan sumber, periode transaksi, nomor pesanan,
+  jumlah perubahan dan waktu/status pembatalan. UI membaca 10 kelompok per
+  halaman langsung dengan sesi Owner. `import_undos` menyimpan pelaku,
+  revisi, waktu dan SKU yang dipertahankan. Keduanya mengikuti RLS; pengguna
+  tidak dapat mengubah audit atau membuat bukti pembatalan sendiri.
+- `flocktow_preview_undo` hanya membaca. Hasil berupa `guard`, jumlah SKU
+  yang dapat dihapus dan daftar SKU yang dipertahankan; atau `blocked` untuk
+  impor terkait yang lebih baru; atau `error` untuk data berubah/hilang.
+- `flocktow_undo_import` mengunci revisi bisnis serta baris terkait, menghitung
+  ulang dampak dan memeriksa `guard`. Impor yang saling bergantung dibatalkan
+  dari terbaru. Data berbeda, item hilang, koreksi manual, perubahan versi
+  atau perubahan dampak sejak pratinjau menggagalkan seluruh transaksi.
+- Undo menghapus baris yang dibuat dan memulihkan snapshot sebelum pembaruan,
+  termasuk pemetaan UUID, HPP historis dan koreksi retur. Keuangan dihitung
+  ulang dari laporan tersisa. Versi baris terus meningkat. `expected_version`
+  memungkinkan Undo berantai tanpa menulis ulang `after_version` asli.
+- SKU baru hanya dihapus bila master identik, stok nol, tidak ada mutasi,
+  dan tidak diperlukan oleh pesanan tersisa maupun snapshot pemulihan dari
+  impor aktif lain. SKU yang diubah, dipakai, atau kemudian diisi stok tetap
+  tersedia. Impor marketplace dan Undo-nya tidak mencatat mutasi stok.
+- Commit dan bukti Undo berada dalam transaksi yang sama. Panggilan pertama
+  mengembalikan `true`; pengulangan kelompok yang sudah dibatalkan mengembalikan
+  `false` tanpa efek tambahan. Setelah respons hilang, Server Action membaca
+  bukti pembatalan untuk kelompok yang tepat sebelum melaporkan berhasil.
+
+## CSV Flocktow
+
+`flocktow_import_csv` memakai staging bernomor yang sama, tetapi menerima
+satu file berisi pesanan `kind='csv'` saja. RPC memeriksa Owner, sesi,
+revisi, kelengkapan, SKU aktif, HPP katalog, nominal, nomor unik dan stok.
+Seluruh pesanan, item, audit dan mutasi disimpan dalam satu transaksi.
+
+- Pesanan memakai `source='flocktow_csv'`, status `Selesai` dan HPP saat
+  transaksi. Pemotongan melalui `flocktow_private.sale_stock`, digabung per
+  pesanan/produk. Pengulangan sesi mengembalikan hasil commit sebelumnya.
+- Undo menghapus pesanan CSV dan menulis `sale_cancel` untuk jumlah yang
+  benar-benar dipotong. Mutasi awal serta stok masuk/penyesuaian berikutnya
+  tetap ada. Saldo tidak dikembalikan dengan menimpa nilai lama.
+- Batas pembaca tetap 10.000 pesanan manual/CSV dan 10.000 mutasi per bisnis.
+  Konfirmasi CSV memperhitungkan ruang kompensasi untuk seluruh CSV aktif.
+  Jika mutasi susulan menghabiskan batas itu, pratinjau/konfirmasi Undo
+  menolak kompensasi yang akan melewati batas, tanpa perubahan sebagian.
+- RPC edit/batal penjualan manual menolak CSV; pembatalan dilakukan melalui
+  Riwayat Import. Snapshot CSV melindungi jumlah, HPP dan atribut transaksi
+  dari perubahan sebelum kompensasi.
 
 ## Windows tanpa Docker
 
@@ -129,7 +202,8 @@ PostgreSQL sementara di `127.0.0.1:55432`, Auth v2.200.0 di `55433`,
 PostgREST v16.8 di `55434`, dan penerus HTTP terbatas di `55431`.
 Penerus menerima kunci publik acak dan meneruskan JWT pengguna. Hanya proses
 uji otomatis yang dapat menyimulasikan gangguan baca katalog serta hilangnya
-respons setelah penyimpanan pesanan atau impor melalui berkas penanda sementara.
+respons setelah penyimpanan pesanan, impor marketplace/CSV atau Undo melalui
+berkas penanda sementara.
 Skrip tidak menerima DSN dari luar dan berhenti bila
 port yang dibutuhkan sudah dipakai. Akhiri dengan Ctrl+C agar proses dan
 klaster sementara dibersihkan.

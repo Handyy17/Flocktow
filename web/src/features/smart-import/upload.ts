@@ -1,8 +1,8 @@
 import { confirmImport } from "./actions";
-import type { Chunk, Entry } from "./schema";
+import type { Chunk } from "./schema";
 
-export function splitRows(rows: Entry[]) {
-  const parts: Entry[][] = [];
+export function splitRows<T extends Chunk["rows"][number]>(rows: T[]) {
+  const parts: T[][] = [];
   const encoder = new TextEncoder();
   let size = 0;
   for (const row of rows) {
@@ -28,7 +28,7 @@ async function committed({ business, session, revision }: Identity) {
   } catch { return false; }
 }
 
-export async function upload(identity: Identity, files: string[], rows: Entry[], progress: (msg: string) => void) {
+export async function upload(identity: Identity, files: string[], rows: Chunk["rows"], progress: (msg: string) => void) {
   const parts = splitRows(rows);
   for (const [i, batch] of parts.entries()) {
     progress(`Mengirim bagian ${i + 1} dari ${parts.length}…`);
@@ -46,7 +46,7 @@ export async function upload(identity: Identity, files: string[], rows: Entry[],
     if ((await response.json()).committed) return { recovered: true };
   }
   progress("Menyimpan impor…");
-  const result = await confirmImport(identity).catch(() => null);
+  const result = await confirmImport({ ...identity, csv: rows[0]?.kind === "csv" }).catch(() => null);
   if (result?.error) throw Error(result.error);
   if (result?.changes !== undefined) return { recovered: false };
   progress("Memeriksa status impor…");

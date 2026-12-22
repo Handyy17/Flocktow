@@ -92,7 +92,8 @@ export function OrderDetails({ sale, edit, close, business, imports }: {
       <Detail label="Biaya platform">{`${sale.fee < 0 ? "+" : "−"} ${money(Math.abs(sale.fee))}`}</Detail>
       {sale.source === "marketplace" && imports && <ImportDetails sale={sale} business={business} imports={imports} close={close} />}
       <Detail label="Catatan">{sale.notes || "—"}</Detail>
-      {sale.source === "marketplace" || sale.state === "Batal" ? <button className="btn" onClick={close}>Tutup</button> : <DetailActions edit={edit} close={close} />}
+      {sale.source === "flocktow_csv" && <p className="note">Untuk membatalkan penjualan CSV dan mengembalikan stok, buka Riwayat Import → Undo Import.</p>}
+      {sale.source !== "manual" || sale.state === "Batal" ? <button className="btn" onClick={close}>Tutup</button> : <DetailActions edit={edit} close={close} />}
     </Dialog>
   );
 }

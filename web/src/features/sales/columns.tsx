@@ -4,7 +4,7 @@ import type { Column } from "@/components/table";
 import { dateFmt, money, percent } from "@/lib/format";
 import { orderInput, payments, shipping, totals, type Sale, type SaleCommand, type SalesRow } from "./model";
 
-export type Selection = { kind: "create" | "import" } | { kind: "edit"; sale: Sale } | { kind: "detail"; sale: SalesRow };
+export type Selection = { kind: "create" | "import" | "history" | "csv" } | { kind: "edit"; sale: Sale } | { kind: "detail"; sale: SalesRow };
 
 export function salesColumns({ busy, open, cancel, save }: {
   busy: boolean; open: (target: Selection) => void; cancel: (sale: Sale) => void;
@@ -14,7 +14,7 @@ export function salesColumns({ busy, open, cancel, save }: {
     const ship = field === "shipStatus";
     return (
       <select className="sel" data-order-select={field} data-id={sale.number} value={sale[field]}
-        disabled={busy || sale.state === "Batal" || sale.source === "marketplace"}
+        disabled={busy || sale.state === "Batal" || sale.source !== "manual"}
         aria-label={ship ? "Status pengiriman" : "Status pembayaran"} onChange={e => {
           if (sale.source !== "manual") return;
           const order = { ...orderInput(sale), [field]: e.target.value };

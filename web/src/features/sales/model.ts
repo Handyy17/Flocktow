@@ -58,7 +58,7 @@ export const saleCommand = z.discriminatedUnion("kind", [
 export type SaleCommand = z.infer<typeof saleCommand>;
 
 export const savedOrder = z.object({
-  ...fields, ...identity, number: z.string(), source: z.literal("manual"),
+  ...fields, ...identity, number: z.string(), source: z.enum(["manual", "flocktow_csv"]),
   items: z.array(z.object({ ...line.shape, lineId: z.uuid(), name: z.string(), sku: z.string(), variant: z.string() })).min(1).max(100),
 });
 export type Sale = z.infer<typeof savedOrder>;
@@ -107,7 +107,7 @@ export function salesCsv(rows: SalesRow[]) {
     ...rows.flatMap(o => {
       const t = totals(o);
       return o.items.map((item, index) => [
-        o.source === "marketplace" ? "Smart Import" : "Manual", o.source === "marketplace" ? o.store : "",
+        o.source === "marketplace" ? "Smart Import" : o.source === "flocktow_csv" ? "CSV Flocktow" : "Manual", o.source === "marketplace" ? o.store : "",
         o.number, o.date, o.platform, o.state, "sourceSku" in item ? item.sourceSku : item.sku, item.name, item.qty,
         "total" in item ? item.total : lineSubtotal(item), ...index ? ["","","",""] : [t.revenue, t.hpp, o.fee, t.afterFees],
       ]);

@@ -1,9 +1,10 @@
-# Flocktow · Smart Import Shopee dan TikTok Shop · Tahap 4
+# Flocktow · Riwayat Import dan Undo Supabase · Tahap 5
 
 Next.js 16 App Router dan TypeScript strict. Login, Data Stok, Penjualan
-manual dan Smart Import pada dua bisnis sintetis memakai Supabase uji lokal.
-Dashboard, laba bersih di sidebar, CSV Flocktow, Riwayat Import, Undo dan
-modul lain masih memakai transaksi demo. Gunakan **data sintetis saja**.
+manual memakai Supabase uji lokal. Dua bisnis sintetis juga menyediakan
+Smart Import, CSV Flocktow, Riwayat Import dan Undo di database yang sama.
+Dashboard, laba bersih di sidebar dan modul lain masih memakai transaksi
+demo hingga Tahap 6. Gunakan **data sintetis saja**.
 
 ## Menjalankan
 
@@ -19,14 +20,15 @@ pnpm start:local
 ```
 
 Buka [Penjualan](http://127.0.0.1:3001/penjualan) dengan `import@example.invalid`
-untuk Smart Import, `sales@example.invalid` untuk penjualan manual atau
+untuk Smart Import dan Undo, `sales-import@example.invalid` untuk CSV dengan
+katalog berstok, `sales@example.invalid` untuk penjualan manual atau
 [Data Stok](http://127.0.0.1:3001/stok) dengan `owner@example.invalid`.
 `start:local` mengisi konfigurasi saat proses berjalan. Tidak perlu menyalin
 `.env.local`. Setiap eksekusi membuat **database sementara baru**. Refresh
 browser mempertahankan sesi dan perubahan. Menghentikan proses dengan Ctrl+C
 mengakhiri lingkungan beserta data uji tersebut. Jika server lama masih
 berjalan, pertahankan direktori build dan klasternya selama eksperimen
-masih dibutuhkan. Lihat [pengujian terpisah](#verifikasi-tahap-4).
+masih dibutuhkan. Lihat [pengujian terpisah](#verifikasi-tahap-5).
 Untuk pengembangan dengan pemuatan ulang kode,
 `pnpm dev:local` dapat menggantikan build dan start jika tidak ada `next dev`
 lain di direktori ini. Next.js membatasi satu server dev per direktori.
@@ -72,12 +74,18 @@ hanya berlaku di mode ini; stok demo hanya dapat ditinjau.
   status pengiriman/pembayaran, empat KPI, pencarian, filter dan ekspor CSV.
   Server membaca pesanan beserta rincian dan versi dalam satu kueri per halaman
   PostgREST. Rincian tidak lengkap, katalog gagal, atau akun tanpa bisnis
-  memblokir formulir. Batas lokal: 10.000 pesanan manual dan 100 baris per
+  memblokir formulir. Batas lokal: 10.000 pesanan manual/CSV dan 100 baris per
   pesanan. Filter periode, pencarian dan pagination diterapkan di browser.
 - `src/features/smart-import/`, `src/workers/import.worker.ts`,
   `src/app/api/import/`: pembacaan file, pemetaan, pratinjau, rekonsiliasi,
   pengiriman per bagian dan konfirmasi. Penjualan menampilkan pesanan impor
   bersama pesanan manual, dengan filter sumber, status dan detail biaya.
+  `csv.ts` dan `csv-dialog.tsx` menyediakan template, pemetaan, validasi dan
+  konfirmasi CSV Flocktow dengan pemotongan stok melalui RPC transaksi.
+- `src/features/import-history/`: riwayat Supabase per bisnis, 10 kelompok
+  per halaman, rincian file/nomor transaksi, pratinjau dampak, konflik dan
+  konfirmasi Undo. Server Actions memvalidasi Owner dan input, lalu memakai
+  RPC serta bukti pembatalan persisten untuk pemulihan respons yang hilang.
 - `src/components/table.tsx`, `src/lib/csv.ts`: pengurutan pada halaman aktif,
   10 baris per halaman dan ekspor seluruh hasil filter. CSV manual memakai
   kolom HTML lama: satu baris per item, diskon dan biaya tingkat pesanan
@@ -354,9 +362,10 @@ versi skema yang menyimpan data. Tidak ada perubahan produksi untuk dipulihkan.
   pesanan hanya untuk unit retur yang layak jual. Koreksi dan impor
   historis tidak mengubah stok. Pengiriman, pembayaran, edit dan batal
   manual dinonaktifkan untuk riwayat marketplace.
-- Riwayat Import dan Undo di HTML demo **tidak dapat membatalkan transaksi
-  Supabase**. Aktivasi umum menunggu Tahap 5. Dashboard, kas dan Operasional
-  di antarmuka masih memakai demo hingga pemindahan laporan pada Tahap 6.
+- Pada hasil Tahap 4, Riwayat Import dan Undo masih berada di HTML demo.
+  [Tahap 5](#verifikasi-tahap-5) menambahkan jalur database pada bisnis yang
+  memiliki `import_settings`. Dashboard, kas dan Operasional di antarmuka
+  masih memakai demo hingga pemindahan laporan pada Tahap 6.
 
 ### Hasil dan pemulihan Tahap 4
 
@@ -406,3 +415,131 @@ kosong terpisah dengan migrasi dan seed dari revisi itu. Jangan menimpa
 klaster yang masih dipakai atau menghapus riwayat impor. Belum ada uji
 Supabase hosted, Docker, ekspor asli penjual atau scanner fisik. Tidak
 ada deployment, pemindahan data pengguna atau perubahan produksi.
+
+## Verifikasi Tahap 5
+
+### Mencoba Riwayat dan Undo
+
+1. Pada klaster uji Tahap 5, masuk sebagai `import@example.invalid` dan
+   impor empat XLSX sesuai [langkah Smart Import](#mencoba-smart-import).
+   Buka **Penjualan → Riwayat Import**. Kelompok **Data dummy Desember 2026**
+   memuat 24 pesanan, 19 rincian keuangan, empat file dan 24 nomor transaksi.
+2. Pilih **Undo Import** untuk membaca dampaknya. **Batal** kembali ke
+   riwayat tanpa perubahan. **Konfirmasi Undo** menghapus pesanan/laporan
+   kelompok tersebut dan menyimpan status **Dibatalkan**. Stok fisik tetap.
+   Riwayat tersedia setelah reload dan login melalui sesi browser lain.
+3. Jika impor berikutnya memperbarui pesanan/laporan sama, batalkan yang
+   terbaru dahulu. Impor independen dapat dibatalkan terpisah. Jika transaksi
+   berubah, dihapus atau dikoreksi manual, Undo ditahan dengan pesan konflik.
+4. Untuk file campuran, hanya catatan yang cocok persis dengan contoh
+   terpercaya masuk kelompok dummy. Transaksi lain dan iklan berada dalam
+   kelompok terpisah, meski nama file sumber mencakup seluruh sesi.
+
+Undo memulihkan HPP dan rincian transaksi dari snapshot sebelum pembaruan,
+bukan harga modal katalog terbaru. SKU baru yang sudah diubah, dipakai,
+diisi stok atau masih diperlukan untuk memulihkan impor aktif lain tetap
+disimpan. Riwayat pembatalan mencatat SKU yang dipertahankan.
+
+### Mencoba CSV Flocktow
+
+1. Masuk sebagai `sales-import@example.invalid`. Pilih **Smart Import →
+   CSV Flocktow → Unduh Template CSV**, lalu gunakan SKU aktif yang berstok
+   seperti `FLK-1002`. Format ini membuat penjualan selesai dan memotong stok.
+2. Pilih satu CSV UTF-8 maksimal **4 MiB**. Petakan tujuh kolom wajib:
+   No Order, Tanggal, Customer, Platform, SKU, Qty dan Harga Unit. Tanggal
+   dapat berupa `YYYY-MM-DD` atau `DD/MM/YYYY`; nominal memakai angka tanpa
+   pemisah ribuan, dengan titik desimal bila diperlukan.
+3. Setiap baris adalah satu item. Nomor order yang sama digabung; tanggal,
+   identitas, platform, status, diskon dan biaya harus konsisten. Diskon dan
+   biaya dihitung sekali per order. SKU dan nomor panjang tetap teks.
+   Tinjau lima baris awal, jumlah order dan seluruh kesalahan sebelum simpan.
+4. Konfirmasi memeriksa ulang katalog, HPP, stok gabungan dan nomor unik di
+   server. Satu baris gagal membatalkan seluruh impor. Impor ulang nomor yang
+   masih tersedia ditolak. Retry sesi yang sama tidak memotong stok lagi.
+5. Untuk membatalkan, buka **Riwayat Import → CSV Flocktow → Undo Import**.
+   Pesanan dihapus dan stok dikembalikan lewat mutasi `sale_cancel` baru,
+   sebesar kuantitas CSV tersebut. Stok masuk atau penyesuaian lain tetap.
+   Edit/status/batal melalui kontrol penjualan manual tidak tersedia untuk CSV.
+
+Batas lokal: 10.000 order per impor, 100 item per order, dan 10.000
+pesanan manual/CSV atau mutasi per bisnis. Saat menerima CSV, database juga
+memperhitungkan mutasi kompensasi untuk CSV aktif. Jika mutasi susulan
+menghabiskan batas pembaca, Undo ditahan sebelum ada perubahan; jangan
+menghapus buku mutasi untuk melewati batas. Perlu perluasan pembaca dan
+validasi kapasitas sebelum memakai volume lebih besar.
+
+### Konflik, koneksi terputus dan pemulihan
+
+- Dampak Undo dibaca ulang saat konfirmasi. Perubahan revisi impor atau
+  daftar SKU yang dapat dihapus mengharuskan pratinjau baru. Buka kembali
+  Riwayat Import dan periksa dampaknya. Klik ganda dan pembatalan serentak
+  menghasilkan satu efek dan satu bukti Undo per kelompok.
+- Bila respons hilang sesudah commit, aplikasi memeriksa status sesi untuk
+  impor dan bukti kelompok untuk Undo. Jika status belum dapat dipastikan,
+  periksa Riwayat Import sebelum mengulang. Tab yang ditutup ketika staging
+  belum lengkap tidak membuat transaksi bisnis; sesi kedaluwarsa mengikuti
+  aturan satu jam pada [Smart Import](#batas-dan-penanganan-kegagalan).
+- Migrasi mempertahankan riwayat Tahap 4 dan hanya mengizinkan Undo bila
+  snapshot/versinya cukup untuk memverifikasi keadaan saat ini. Data lama
+  browser tidak dimigrasikan otomatis. Petunjuk pemasangan ada di
+  [pembaruan skema](../supabase/README.md#memperbarui-skema).
+
+### Hasil dan pemulihan Tahap 5
+
+Basis `development` di `26d9829`, 22 Desember 2026, dengan migrasi tambahan
+`20261222030000_import_history.sql`. Pengujian memakai PostgreSQL 16.10,
+Supabase Auth/PostgREST lokal dan Chromium Windows. Salinan build Tahap 5
+terpisah dari server eksperimen Tahap 4 di port 3001.
+
+Perintah dari `web/`, pada salinan dengan dependensi terkunci dan Chromium:
+
+```sh
+pnpm lint
+pnpm typecheck
+pnpm exec vitest run
+pnpm build
+pnpm exec playwright test
+pnpm test:db --alternate
+pnpm test:local --alternate
+```
+
+Jalankan kedua perintah stack native bergantian pada port `54321`–`54324`.
+`test:local` menjalankan pgTAP lagi pada klaster baru, lalu seluruh browser
+suite Supabase tanpa filter. Semua klaster otomatis dibersihkan setelah tes.
+
+| Pemeriksaan | Hasil lokal |
+|---|---|
+| ESLint, TypeScript strict termasuk `tsc --noEmit --incremental false`, `next build` | Lulus |
+| Vitest | 40/40, termasuk enam tes CSV dan model Riwayat |
+| Playwright HTML dan demo | 69/69: 43 skenario HTML dan 26 demo |
+| Playwright Supabase | 53/53: 17 impor/riwayat, 16 Auth/inventaris dan 20 Penjualan |
+| pgTAP | 249/249: 93 riwayat/Undo/CSV, 70 Smart Import, 54 penjualan dan 32 inventaris; lulus pada dua klaster baru |
+| Visual Chromium Windows | [123/123 acuan](tests/ACUAN.md#tambahan-tahap-5--riwayat-undo-dan-csv), termasuk 42 tambahan dari HTML asli; toleransi tetap |
+
+Simulasi upgrade tambahan lulus **27/27** pada klaster sementara berisi
+skema/fixture dari `26d9829`, 43 catatan acuan empat XLSX, pembaruan pesanan
+dan impor penghasilan terpisah sebelum migrasi. Seluruh nilai lama pada 13 tabel/view
+tetap sama. Sesudah upgrade, Undo berantai memulihkan omzet serta pencairan,
+dan laporan lama yang pesanan atau itemnya diedit tanpa menaikkan versi
+tetap terlindungi. Pemeriksaan ini dijalankan terpisah dari 249 tes pgTAP.
+
+Uji lintas sesi menutup tab awal, login ulang pada konteks terpisah
+dengan viewport seluler dan storage/cookie independen, lalu membatalkan
+empat XLSX. Uji campuran mempertahankan pesanan manual yang sudah diedit,
+produk, mutasi, pesanan noncontoh dan iklan. Uji CSV memasukkan dua order
+dengan tiga item (empat unit), menambah stok lima unit, lalu mengirim dua
+Undo serentak: hanya satu berhasil menulis dan saldo akhir bertambah lima
+dari kondisi awal. Ada pula pagination, tab lama, pergantian Owner,
+staging terputus, kehilangan respons, rollback audit, dan pemulihan
+keranjang dengan SKU nonaktif yang HPP katalognya sudah berubah.
+
+Empat XLSX tetap menghasilkan 24 pesanan unik, 18 diakui, 19 rincian,
+penjualan Rp3.292.000, HPP Rp1.936.000, biaya efektif Rp375.885,
+dana neto Rp2.916.115 dan laba **Rp980.115** sebelum operasional/penyusutan.
+
+Untuk meninjau Tahap 4, gunakan salinan Git `26d9829` dengan migrasi dan seed
+revisi itu pada klaster kosong terpisah. Pertahankan skema/audit Tahap 5 jika
+sudah berisi data; jangan menurunkan skema atau menimpa klaster eksperimen.
+Belum diuji pada Supabase hosted, Docker, perangkat seluler/scanner fisik,
+ekspor asli penjual, migrasi data pengguna atau deployment. Tahap berikutnya
+adalah **Tahap 6: modul lain dan rekonsiliasi Dashboard/Keuangan**.

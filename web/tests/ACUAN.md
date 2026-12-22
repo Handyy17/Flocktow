@@ -147,3 +147,48 @@ ada penggantian gambar acuan dengan hasil Next.js atau perubahan toleransi.
 Total 81 PNG: 73 memakai ambang warna `0`, termasuk seluruh gambar impor,
 dan delapan keadaan interaktif lama memakai `0.01`. `maxDiffPixels: 0`
 untuk semua gambar. [Cara menjalankan](../README.md#verifikasi-tahap-4).
+
+## Tambahan Tahap 5 · Riwayat, Undo dan CSV
+
+`history-screens.ts` menjalankan alur yang sama pada HTML Smart Import asli
+dan komponen React dengan Supabase lokal. Sidik HTML tetap diperiksa oleh
+`reference.spec.ts`; sumbernya tidak diedit. Sebanyak **42 PNG** tambahan
+direkam dari HTML, tujuh keadaan pada setiap kombinasi tiga ukuran dan
+dua tema:
+
+| Nama PNG | Area yang dibandingkan |
+|---|---|
+| `riwayat-kosong-*` | Panel kosong beserta ikon dan teks |
+| `csv-kolom-*` | Grid pemetaan sebelas kolom CSV |
+| `riwayat-aktif-*` | Kartu impor aktif, ringkasan, file/nomor dan tombol Undo |
+| `undo-dampak-*` | Isi dialog dampak sebelum konfirmasi |
+| `undo-konflik-*` | Isi dialog konflik karena ada impor terkait lebih baru |
+| `undo-konfirmasi-*` | Footer Batal/Konfirmasi Undo untuk pemulihan pesanan |
+| `riwayat-batal-*` | Kartu dengan status dan waktu pembatalan |
+
+Fixture memakai pesanan `HIST-01`, harga Rp50.000 lalu diperbarui menjadi
+Rp60.000. Undo pertama memulihkan Rp50.000; Undo kedua menghapus pesanan
+tersebut dan mengembalikan 26 pesanan manual November. CSV memakai
+`FLK-1002` yang berstok pada kedua sumber. Supabase membaca bisnis
+`sales-import@example.invalid`. Enam pemeriksaan riwayat kosong dijalankan
+sebelum satu skenario persisten yang membandingkan seluruh ukuran/tema
+pada setiap langkah, lalu dilanjutkan impor empat XLSX. Urutan ini menjaga
+jumlah kartu dan kondisi awal sesuai HTML.
+
+Waktu commit berasal dari PostgreSQL. Khusus perbandingan visual,
+`fixedHistoryClock` menstabilkan **format tampilan tanggal/jam riwayat**
+menjadi 19 Desember 2026 pukul 12.00 Jakarta. Ia tidak mengubah waktu
+database, revisi, isi RPC, logika konflik atau kedaluwarsa sesi. Tes
+integrasi lain memakai cap waktu sebenarnya. Teks lokasi penyimpanan
+Supabase pada header dan penjelasan transaksi CSV berada di luar area
+potong yang dibandingkan; interaksi dialog tetap diuji melalui browser.
+
+Total **123 PNG**: 115 memakai ambang warna `0`, delapan keadaan lama
+memakai `0.01`; `maxDiffPixels: 0` untuk seluruh gambar. Semua gambar
+tambahan memakai ambang `0`. Tidak ada pelonggaran toleransi atau
+penggantian acuan dengan hasil React. CSS asli tetap digunakan.
+
+Pada validasi Tahap 5, 69/69 skenario HTML/demo dan 53/53 skenario Supabase
+lulus. Riwayat juga diuji tepat pada lebar 539, 540 dan 541 px, beserta
+Batal, Escape, pemulihan fokus, rincian file/nomor, pagination dan konfirmasi
+ganda. [Hasil lengkap dan cara menjalankan](../README.md#verifikasi-tahap-5).
