@@ -31,6 +31,278 @@ export type Database = {
         };
         Relationships: [];
       };
+      import_changes: {
+        Row: {
+          after_data: NonNullable<Json>;
+          after_version: number;
+          before_data: Json | null;
+          business_id: string;
+          external_id: string | null;
+          kind: string;
+          record_id: string;
+          sample: boolean;
+          session_id: string;
+          store_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          after_data: NonNullable<Json>;
+          after_version: number;
+          before_data?: Json | null;
+          business_id: string;
+          external_id?: string | null;
+          kind: string;
+          record_id: string;
+          sample?: boolean;
+          session_id: string;
+          store_id?: string | null;
+        };
+        Update: {
+          after_data?: NonNullable<Json>;
+          after_version?: number;
+          before_data?: Json | null;
+          business_id?: string;
+          external_id?: string | null;
+          kind?: string;
+          record_id?: string;
+          sample?: boolean;
+          session_id?: string;
+          store_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "import_changes_business_id_session_id_fkey";
+            columns: ["business_id", "session_id"];
+            isOneToOne: false;
+            referencedRelation: "import_batches";
+            referencedColumns: ["business_id", "id"];
+          },
+          {
+            foreignKeyName: "import_changes_business_id_session_id_fkey";
+            columns: ["business_id", "session_id"];
+            isOneToOne: false;
+            referencedRelation: "import_sessions";
+            referencedColumns: ["business_id", "id"];
+          },
+        ];
+      };
+      import_examples: {
+        Row: {
+          business_id: string;
+          id: string;
+          payload: NonNullable<Json>;
+        };
+        ComputedFields: never;
+        Insert: {
+          business_id: string;
+          id?: string;
+          payload: NonNullable<Json>;
+        };
+        Update: {
+          business_id?: string;
+          id?: string;
+          payload?: NonNullable<Json>;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "import_examples_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: false;
+            referencedRelation: "import_settings";
+            referencedColumns: ["business_id"];
+          },
+        ];
+      };
+      import_sessions: {
+        Row: {
+          actor: string;
+          business_id: string;
+          changes: number | null;
+          committed_at: string | null;
+          expires_at: string;
+          files: NonNullable<Json>;
+          id: string;
+          parts: number;
+          revision: number;
+          row_count: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          actor: string;
+          business_id: string;
+          changes?: number | null;
+          committed_at?: string | null;
+          expires_at?: string;
+          files: NonNullable<Json>;
+          id: string;
+          parts: number;
+          revision: number;
+          row_count: number;
+        };
+        Update: {
+          actor?: string;
+          business_id?: string;
+          changes?: number | null;
+          committed_at?: string | null;
+          expires_at?: string;
+          files?: NonNullable<Json>;
+          id?: string;
+          parts?: number;
+          revision?: number;
+          row_count?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "import_sessions_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: false;
+            referencedRelation: "import_settings";
+            referencedColumns: ["business_id"];
+          },
+        ];
+      };
+      import_settings: {
+        Row: {
+          business_id: string;
+          revision: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          business_id: string;
+          revision?: number;
+        };
+        Update: {
+          business_id?: string;
+          revision?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "import_settings_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: true;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      import_staging: {
+        Row: {
+          business_id: string;
+          digest: string;
+          part: number;
+          payload: Json | null;
+          session_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          business_id: string;
+          digest: string;
+          part: number;
+          payload?: Json | null;
+          session_id: string;
+        };
+        Update: {
+          business_id?: string;
+          digest?: string;
+          part?: number;
+          payload?: Json | null;
+          session_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "import_staging_business_id_session_id_fkey";
+            columns: ["business_id", "session_id"];
+            isOneToOne: false;
+            referencedRelation: "import_batches";
+            referencedColumns: ["business_id", "id"];
+          },
+          {
+            foreignKeyName: "import_staging_business_id_session_id_fkey";
+            columns: ["business_id", "session_id"];
+            isOneToOne: false;
+            referencedRelation: "import_sessions";
+            referencedColumns: ["business_id", "id"];
+          },
+        ];
+      };
+      marketplace_reports: {
+        Row: {
+          business_id: string;
+          event_date: string | null;
+          event_key: string;
+          external_id: string;
+          id: string;
+          kind: string;
+          payload: NonNullable<Json>;
+          platform: string;
+          store_id: string;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          business_id: string;
+          event_date?: string | null;
+          event_key: string;
+          external_id: string;
+          id?: string;
+          kind: string;
+          payload: NonNullable<Json>;
+          platform: string;
+          store_id: string;
+          version?: number;
+        };
+        Update: {
+          business_id?: string;
+          event_date?: string | null;
+          event_key?: string;
+          external_id?: string;
+          id?: string;
+          kind?: string;
+          payload?: NonNullable<Json>;
+          platform?: string;
+          store_id?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_reports_business_id_platform_store_id_fkey";
+            columns: ["business_id", "platform", "store_id"];
+            isOneToOne: false;
+            referencedRelation: "marketplace_stores";
+            referencedColumns: ["business_id", "platform", "id"];
+          },
+        ];
+      };
+      marketplace_stores: {
+        Row: {
+          business_id: string;
+          id: string;
+          name: string;
+          platform: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          business_id: string;
+          id?: string;
+          name: string;
+          platform: string;
+        };
+        Update: {
+          business_id?: string;
+          id?: string;
+          name?: string;
+          platform?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_stores_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: false;
+            referencedRelation: "import_settings";
+            referencedColumns: ["business_id"];
+          },
+        ];
+      };
       products: {
         Row: {
           barcode: string | null;
@@ -109,7 +381,10 @@ export type Database = {
           position: number;
           product_id: string;
           qty: number;
+          returned_units: number;
           sku: string;
+          source_sku: string | null;
+          source_total: number | null;
           unit_cost: number;
           unit_price: number;
           variant: string;
@@ -123,7 +398,10 @@ export type Database = {
           position: number;
           product_id: string;
           qty: number;
+          returned_units?: number;
           sku: string;
+          source_sku?: string | null;
+          source_total?: number | null;
           unit_cost: number;
           unit_price: number;
           variant: string;
@@ -136,12 +414,22 @@ export type Database = {
           position?: number;
           product_id?: string;
           qty?: number;
+          returned_units?: number;
           sku?: string;
+          source_sku?: string | null;
+          source_total?: number | null;
           unit_cost?: number;
           unit_price?: number;
           variant?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "sales_order_items_business_id_order_id_fkey";
+            columns: ["business_id", "order_id"];
+            isOneToOne: false;
+            referencedRelation: "marketplace_orders";
+            referencedColumns: ["business_id", "id"];
+          },
           {
             foreignKeyName: "sales_order_items_business_id_order_id_fkey";
             columns: ["business_id", "order_id"];
@@ -161,14 +449,17 @@ export type Database = {
       sales_orders: {
         Row: {
           business_id: string;
+          completed_date: string | null;
           created_at: string;
           created_by: string;
           customer: string;
           discount: number;
+          external_id: string | null;
           fee: number;
           id: string;
           item_count: number;
           method: string;
+          net_revenue: number | null;
           notes: string;
           order_date: string;
           order_number: string;
@@ -178,21 +469,26 @@ export type Database = {
           request_id: string | null;
           ship_status: string;
           source: string;
+          source_state: string | null;
           state: string;
+          store_id: string | null;
           updated_at: string;
           version: number;
         };
         ComputedFields: never;
         Insert: {
           business_id: string;
+          completed_date?: string | null;
           created_at?: string;
           created_by: string;
           customer: string;
           discount: number;
+          external_id?: string | null;
           fee: number;
           id?: string;
           item_count: number;
           method: string;
+          net_revenue?: number | null;
           notes: string;
           order_date: string;
           order_number: string;
@@ -202,20 +498,25 @@ export type Database = {
           request_id?: string | null;
           ship_status: string;
           source: string;
+          source_state?: string | null;
           state: string;
+          store_id?: string | null;
           updated_at?: string;
           version?: number;
         };
         Update: {
           business_id?: string;
+          completed_date?: string | null;
           created_at?: string;
           created_by?: string;
           customer?: string;
           discount?: number;
+          external_id?: string | null;
           fee?: number;
           id?: string;
           item_count?: number;
           method?: string;
+          net_revenue?: number | null;
           notes?: string;
           order_date?: string;
           order_number?: string;
@@ -225,7 +526,9 @@ export type Database = {
           request_id?: string | null;
           ship_status?: string;
           source?: string;
+          source_state?: string | null;
           state?: string;
+          store_id?: string | null;
           updated_at?: string;
           version?: number;
         };
@@ -236,6 +539,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "businesses";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "sales_orders_business_id_platform_store_id_fkey";
+            columns: ["business_id", "platform", "store_id"];
+            isOneToOne: false;
+            referencedRelation: "marketplace_stores";
+            referencedColumns: ["business_id", "platform", "id"];
           },
         ];
       };
@@ -299,7 +609,127 @@ export type Database = {
       };
     };
     Views: {
-      [_ in never]: never;
+      import_batches: {
+        Row: {
+          actor: string;
+          business_id: string;
+          changes: number;
+          committed_at: string | null;
+          files: NonNullable<Json>;
+          id: string;
+          sample: boolean;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "import_sessions_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: false;
+            referencedRelation: "import_settings";
+            referencedColumns: ["business_id"];
+          },
+        ];
+      };
+      marketplace_cash: {
+        Row: {
+          amount: number | null;
+          business_id: string;
+          cash_date: string | null;
+          external_id: string;
+          id: string;
+          kind: string;
+          platform: string;
+          store_id: string;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_reports_business_id_platform_store_id_fkey";
+            columns: ["business_id", "platform", "store_id"];
+            isOneToOne: false;
+            referencedRelation: "marketplace_stores";
+            referencedColumns: ["business_id", "platform", "id"];
+          },
+        ];
+      };
+      marketplace_expenses: {
+        Row: {
+          amount: number | null;
+          business_id: string;
+          campaign: string | null;
+          expense_date: string | null;
+          id: string;
+          platform: string;
+          store_id: string;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount?: never;
+          business_id?: string | null;
+          campaign?: never;
+          expense_date?: string | null;
+          id?: string | null;
+          platform?: string | null;
+          store_id?: string | null;
+          version?: number | null;
+        };
+        Update: {
+          amount?: never;
+          business_id?: string | null;
+          campaign?: never;
+          expense_date?: string | null;
+          id?: string | null;
+          platform?: string | null;
+          store_id?: string | null;
+          version?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_reports_business_id_platform_store_id_fkey";
+            columns: ["business_id", "platform", "store_id"];
+            isOneToOne: false;
+            referencedRelation: "marketplace_stores";
+            referencedColumns: ["business_id", "platform", "id"];
+          },
+        ];
+      };
+      marketplace_orders: {
+        Row: {
+          business_id: string;
+          external_id: string | null;
+          id: string;
+          payload: Json | null;
+          store_id: string | null;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          business_id?: string | null;
+          external_id?: string | null;
+          id?: string | null;
+          payload?: never;
+          store_id?: string | null;
+          version?: number | null;
+        };
+        Update: {
+          business_id?: string | null;
+          external_id?: string | null;
+          id?: string | null;
+          payload?: never;
+          store_id?: string | null;
+          version?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "sales_orders_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: false;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Functions: {
       flocktow_cancel_sale: {
@@ -315,6 +745,16 @@ export type Database = {
           p_reference?: string;
         };
         Returns: number;
+      };
+      flocktow_correct_return: {
+        Args: {
+          p_business_id: string;
+          p_ref: string;
+          p_revision: number;
+          p_store: string;
+          p_units: number[];
+        };
+        Returns: undefined;
       };
       flocktow_create_product: {
         Args: {
@@ -337,6 +777,23 @@ export type Database = {
       flocktow_create_sale: {
         Args: { p_business_id: string; p_order: Json; p_request_id: string };
         Returns: string;
+      };
+      flocktow_import_sales: {
+        Args: { p_business_id: string; p_revision: number; p_session: string };
+        Returns: number;
+      };
+      flocktow_stage_import: {
+        Args: {
+          p_business_id: string;
+          p_count: number;
+          p_files: Json;
+          p_part: number;
+          p_parts: number;
+          p_revision: number;
+          p_rows: Json;
+          p_session: string;
+        };
+        Returns: boolean;
       };
       flocktow_update_sale: {
         Args: {

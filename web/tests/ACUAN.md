@@ -119,3 +119,31 @@ Supabase uji. Pengujian visual dijalankan sebelum tes yang mengubah fixture.
   dua tingkat RGB. Keduanya kemudian lulus dengan ambang warna `0`.
   Jalankan `pnpm test:reference` untuk memeriksa semua 31 skenario HTML.
   [Panduan pengujian Tahap 3](../README.md#verifikasi-tahap-3).
+
+## Tambahan Tahap 4 · Smart Import
+
+`reference.spec.ts` menjalankan HTML Smart Import yang sidik berkasnya
+telah diperiksa. `import-screens.ts` memeriksa SHA-256 keempat XLSX dan
+menggunakan alur yang sama untuk HTML dan Next.js. Sebelum implementasi
+React, 22 PNG `impor-*.png` direkam dari HTML asli:
+
+- Area pilih file, modal setelah memuat 10 lembar dan empat kartu hasil
+  untuk 1440×900, 1024×768 dan 390×844, tema gelap dan terang.
+- Pada 1440×900 gelap: pemetaan kolom, validasi saat ID dilepas, pilihan
+  produk dan HPP untuk SKU baru `00098`, lalu footer siap konfirmasi.
+  Perilaku responsif tambahan diperiksa pada lebar 619, 620 dan 621 px.
+
+Tepi modal memperlihatkan sebagian tabel dan avatar di bawahnya. HTML
+menggunakan 26 pesanan November dari `demoData()`; Next.js menggunakan
+`sales-import@example.invalid` dengan inisial yang sama dan data sintetis
+dari `../../supabase/fixtures/november.sql`. Omzet awal Rp7.064.000, HPP
+Rp3.819.000 dan laba kotor Rp3.245.000. Akun `import@example.invalid`
+terpisah dipakai untuk pengujian rekonsiliasi dari kondisi kosong.
+
+Pemberitahuan lokasi penyimpanan menjelaskan Supabase uji pada versi
+React dan penyimpanan browser pada HTML. Perbandingan awal mencakup area
+pilih file. Modal sesudah pemuatan diperiksa utuh di area pandang. Tidak
+ada penggantian gambar acuan dengan hasil Next.js atau perubahan toleransi.
+Total 81 PNG: 73 memakai ambang warna `0`, termasuk seluruh gambar impor,
+dan delapan keadaan interaktif lama memakai `0.01`. `maxDiffPixels: 0`
+untuk semua gambar. [Cara menjalankan](../README.md#verifikasi-tahap-4).

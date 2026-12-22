@@ -2,19 +2,21 @@ import { Fragment } from "react";
 import { Icon } from "@/components/icon";
 import type { Column } from "@/components/table";
 import { dateFmt, money, percent } from "@/lib/format";
-import { orderInput, payments, shipping, totals, type Sale, type SaleCommand } from "./model";
+import { orderInput, payments, shipping, totals, type Sale, type SaleCommand, type SalesRow } from "./model";
 
-export type Selection = { kind: "create" } | { kind: "edit" | "detail"; sale: Sale };
+export type Selection = { kind: "create" | "import" } | { kind: "edit"; sale: Sale } | { kind: "detail"; sale: SalesRow };
 
 export function salesColumns({ busy, open, cancel, save }: {
   busy: boolean; open: (target: Selection) => void; cancel: (sale: Sale) => void;
   save: (command: SaleCommand, message: string) => void;
-}): Column<Sale>[] {
-  function status(sale: Sale, field: "shipStatus" | "payStatus") {
+}): Column<SalesRow>[] {
+  function status(sale: SalesRow, field: "shipStatus" | "payStatus") {
     const ship = field === "shipStatus";
     return (
-      <select className="sel" data-order-select={field} data-id={sale.number} value={sale[field]} disabled={busy || sale.state === "Batal"}
+      <select className="sel" data-order-select={field} data-id={sale.number} value={sale[field]}
+        disabled={busy || sale.state === "Batal" || sale.source === "marketplace"}
         aria-label={ship ? "Status pengiriman" : "Status pembayaran"} onChange={e => {
+          if (sale.source !== "manual") return;
           const order = { ...orderInput(sale), [field]: e.target.value };
           save({ kind: "edit", id: sale.id, version: sale.version, order }, "Status order diperbarui tanpa mutasi stok tambahan.");
         }}>
@@ -22,11 +24,13 @@ export function salesColumns({ busy, open, cancel, save }: {
       </select>
     );
   }
-  const detail = (sale: Sale) => open({ kind: "detail", sale });
+  const detail = (sale: SalesRow) => open({ kind: "detail", sale });
   const numeric = { right: true, className: "right num" };
   return [
     { label: "No Order", value: o => o.number, render: o => (
-      <button className="btn ghost" data-action="detail" data-id={o.number} onClick={() => detail(o)}>{o.number}</button>
+      <><button className="btn ghost" data-action="detail" data-id={o.number} onClick={() => detail(o)}>{o.number}</button>
+        {o.source === "marketplace" && <><br /><span className={`badge ${o.state === "Batal" ? "danger" : o.state === "Selesai" ? "success" : "neutral"}`}>{o.state}</span></>}
+      </>
     ) },
     { label: "Tanggal", value: o => o.date, render: o => dateFmt(o.date) },
     { label: "Customer", value: o => o.customer },
@@ -50,7 +54,7 @@ export function salesColumns({ busy, open, cancel, save }: {
     { label: "Aksi", value: o => o.id, render: sale => (
       <div className="actions">
         <button className="action" title="Detail" onClick={() => detail(sale)}><Icon name="eye" size={13} /></button>
-        {sale.state !== "Batal" && <>
+        {sale.source === "manual" && sale.state !== "Batal" && <>
           <button className="action" title="Edit" onClick={() => open({ kind: "edit", sale })}><Icon name="edit" size={13} /></button>
           <button className="action" title="Batalkan pesanan" disabled={busy} onClick={() => cancel(sale)}><Icon name="trash" size={13} /></button>
         </>}

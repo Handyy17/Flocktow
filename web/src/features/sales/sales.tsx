@@ -8,6 +8,8 @@ import { Shell } from "@/components/shell";
 import { Pager, Table } from "@/components/table";
 import { useWorkspace } from "@/components/workspace";
 import { getRange, platforms } from "@/features/dashboard/model";
+import { SmartImport } from "@/features/smart-import/dialog";
+import { sum } from "@/features/smart-import/finance";
 import { downloadCsv } from "@/lib/csv";
 import { money, percent } from "@/lib/format";
 import { saveSale } from "./actions";
@@ -16,7 +18,7 @@ import { OrderDetails } from "./details";
 import { OrderForm } from "./form";
 import {
   defaults, filterSales, payments, saleCommand, salesCsv, salesSummary, shipping,
-  type Filters, type Sale, type SalesData,
+  type Filters, type Sale, type SalesData, type SalesRow,
 } from "./model";
 
 export function SalesNotice({ message }: { message: string }) {
@@ -35,7 +37,7 @@ export function SalesNotice({ message }: { message: string }) {
   );
 }
 
-function preview(section: "impor" | "riwayat") {
+function preview(section: "impor" | "riwayat" | "csv") {
   // The isolated legacy response has its own CSP and no database connection.
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.assign(`/pratinjau-impor?buka=${section}`);
@@ -43,7 +45,21 @@ function preview(section: "impor" | "riwayat") {
 
 const placeholder = "Cari customer, order, produk, SKU...";
 
-export function Sales({ businessId, products, orders, initial }: SalesData & { initial: Filters }) {
+function ImportSummary({ rows }: { rows: SalesRow[] }) {
+  const imported = rows.filter(o => o.source === "marketplace");
+  if (!imported.length) return null;
+  const used = imported.filter(o => o.finance.recognized);
+  return <div className="siSummary">
+    <span>Smart Import <b>{imported.length} pesanan</b></span>
+    <span>Refund <b>{money(sum(used, o => o.finance.refund))}</b></span>
+    <span>Admin <b>{money(sum(used, o => o.finance.breakdown.admin))}</b></span>
+    <span>Biaya efektif <b>{money(sum(used, o => o.fee))}</b></span>
+    <span>Setelah HPP &amp; biaya <b>{money(sum(used, o => o.finance.profit))}</b></span>
+    <span>Tanpa penghasilan <b>{used.filter(o => !o.finance.settled).length}</b></span>
+  </div>;
+}
+
+export function Sales({ businessId, products, orders, imports, initial }: SalesData & { initial: Filters }) {
   const { currentDay, period, stats, toast } = useWorkspace();
   const [filters, setFilters] = useState(initial);
   const [index, setIndex] = useState(1);
@@ -53,6 +69,10 @@ export function Sales({ businessId, products, orders, initial }: SalesData & { i
   // Only custom dates are shared with the demo; 'latest' comes from this business.
   const range = getRange({ orders, expenses: [] }, period, currentDay, stats.range);
   const rows = filterSales(orders, range, filters);
+  // As in the original importer, the first import unlocks source/status
+  // filters. Always keep them available for manual draft and cancellation history.
+  const showFilters = !imports || imports.rows.length > 0 || filters.salesSource || filters.salesState
+    || orders.some(o => o.state !== "Selesai");
   const { revenue, hpp, profit } = salesSummary(rows);
   const page = Math.min(index, Math.max(1, Math.ceil(rows.length / 10)));
   const active = products.filter(p => p.active);
@@ -123,24 +143,29 @@ export function Sales({ businessId, products, orders, initial }: SalesData & { i
             <input className="field" type="search" placeholder={placeholder} aria-label={placeholder} data-filter="salesSearch"
               value={filters.salesSearch} onChange={e => filter({ ...filters, salesSearch: e.target.value })} />
             {select("salesPlatform", "Semua platform", platforms)}
-            {select("salesSource", "Semua sumber", ["Smart Import", "Manual / CSV"])}
-            {select("salesState", "Semua status", ["Selesai", "Diproses", "Batal", "Retur", "Draft"])}
+            {showFilters && select("salesSource", "Semua sumber", ["Smart Import", "Manual / CSV"])}
+            {showFilters && select("salesState", "Semua status", ["Selesai", "Diproses", "Batal", "Retur", "Draft"])}
             {select("salesShip", "Semua pengiriman", [...shipping].reverse())}
             {select("salesPay", "Semua pembayaran", [...payments].reverse())}
             <button className="btn ghost" onClick={reset}>Reset</button>
             <span className="toolbar-spacer" />
-            <button className="btn" title="Pratinjau demo lokal" onClick={() => preview("impor")}><Icon name="upload" size={14} /> Smart Import</button>
+            <button className="btn" title={imports ? "Impor ke Supabase uji" : "Pratinjau demo lokal"}
+              onClick={() => imports ? open({ kind: "import" }) : preview("impor")}><Icon name="upload" size={14} /> Smart Import</button>
             <button className="btn" title="Pratinjau demo lokal" onClick={() => preview("riwayat")}><Icon name="clock" size={14} /> Riwayat Import</button>
             <button className="btn" onClick={download} disabled={["Draft", "Batal"].includes(filters.salesState)}><Icon name="download" size={14} /> Ekspor CSV</button>
             <button className="btn primary" disabled={busy} onClick={add}><Icon name="plus" size={15} /> Tambah Penjualan</button>
           </div>
+          <ImportSummary rows={rows} />
           <Table key={JSON.stringify([range, filters, page])} rows={rows.slice((page - 1) * 10, page * 10)}
             columns={salesColumns({ busy, open, cancel, save })} reset={reset} />
           <Pager total={rows.length} page={page} onPage={setIndex} />
           <p className="note">Transaksi mengikuti tanggal pesanan. Pesanan impor yang dibatalkan atau masih diproses tidak menambah omzet. Biaya efektif mencakup admin dan penyesuaian. Filter sumber hanya berlaku di halaman Penjualan.</p>
         </div>
       </Shell>
-      {selection?.kind === "detail" && <OrderDetails sale={selection.sale} close={close} edit={() => open({ kind: "edit", sale: selection.sale })} />}
+      {selection?.kind === "import" && imports && <SmartImport business={businessId} data={imports} products={products}
+        close={close} csv={() => preview("csv")} done={() => filter({ ...defaults, salesSource: "Smart Import" })} />}
+      {selection?.kind === "detail" && <OrderDetails sale={selection.sale} close={close} business={businessId} imports={imports}
+        edit={() => { if (selection.sale.source === "manual") open({ kind: "edit", sale: selection.sale }); }} />}
       {(selection?.kind === "edit" || selection?.kind === "create") && (
         <OrderForm sale={selection.kind === "edit" ? selection.sale : undefined} products={products} busy={busy}
           close={close} save={save} cancel={cancel} />

@@ -129,6 +129,7 @@ export async function legacyPreview(menu: PreviewMenu, account: Account) {
         }, true);
         if (query.get("buka") === "riwayat") Smart.historyView();
         if (query.get("buka") === "impor") Smart.open();
+        if (query.get("buka") === "csv") openImport();
         toast("Pratinjau demo lokal. Impor dan Undo tidak mengubah penjualan atau stok Supabase.");
       }
       if (query.get("welcome") === "1") {

@@ -90,7 +90,7 @@ class Gateway(http.server.BaseHTTPRequestHandler):
             upstream.request(self.command, "/" + path, body, headers)
             res = upstream.getresponse()
             # Simulate a lost acknowledgement only after PostgreSQL committed.
-            if (self.command == "POST" and prefix == "rest" and path.split("?")[0] == "rpc/flocktow_create_sale"
+            if (self.command == "POST" and prefix == "rest" and path.split("?")[0] in ("rpc/flocktow_create_sale", "rpc/flocktow_import_sales")
                     and 200 <= res.status < 300 and self.server.sale_response_marker and self.server.sale_response_marker.exists()):
                 res.read()
                 return self.send_error(503)
@@ -177,11 +177,13 @@ def run(task, stack, alternate=False):
     for migration in sorted((SQL / "migrations").glob("*.sql")):
         sql(migration.read_text(encoding="utf8"))
     sql((SQL / "seed.sql").read_text(encoding="utf8"))
+    sql((SQL / "fixtures/import.sql").read_text(encoding="utf8"))
+    sql((SQL / "fixtures/november.sql").read_text(encoding="utf8"))
     if task == "types":
         result = subprocess.run(["node", "node_modules/supabase/dist/supabase.js", "gen", "types", "--schema", "public",
                                  f"--remote=postgresql://postgres@{HOST}:{db_port}/postgres?sslmode=disable"],
                                 cwd=WEB, env=dict(env, PGPASSWORD=pw), stdout=subprocess.PIPE)
-        if result.returncode or b"flocktow_change_stock" not in result.stdout or b"flocktow_create_sale" not in result.stdout:
+        if result.returncode or b"flocktow_change_stock" not in result.stdout or b"flocktow_import_sales" not in result.stdout:
             raise RuntimeError("Type generation failed")
         (WEB / "src/lib/supabase/database.types.ts").write_bytes(result.stdout)
         return

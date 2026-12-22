@@ -1,12 +1,12 @@
 # Flocktow — panduan migrasi Next.js + Supabase untuk OpenCode
 
-**22 Desember 2026 · Bahasa Indonesia · IDR · Asia/Jakarta**
+**21 Desember 2026 · Bahasa Indonesia · IDR · Asia/Jakarta**
 
 **Keputusan proyek** — Gunakan Next.js 16 App Router, TypeScript strict, dan Supabase. Pertahankan tampilan dan alur kerja Flocktow. Mulai dari login serta Data Stok, lanjutkan ke Penjualan, Smart Import, Riwayat Import, dan Undo Import. Impor Excel Shopee dan TikTok Shop tetap menjadi prioritas.
 
-**Status** — Tahap 0–3 lulus di lingkungan lokal. [Aplikasi dan hasil pengujian](web/README.md#verifikasi-tahap-3) tersedia di `web/`. Login, Data Stok dan Penjualan manual memakai Supabase uji dengan akun sintetis. Dashboard, laba sidebar, Smart Import, Riwayat Import dan Undo masih memakai data demo per akun. Kedua HTML asli tetap terpisah: versi inventaris di root dan versi Smart Import beserta Undo di `references/`. Tidak ada akses ke database produksi.
+**Status per 22 Desember 2026** — Tahap 0–4 lulus di lingkungan lokal. Login, Data Stok, Penjualan manual dan Smart Import pada dua bisnis sintetis memakai Supabase uji. Dua versi HTML masih terpisah: inventaris di root, Smart Import dan Undo lokal di `references/`. Lihat [hasil uji](web/README.md#verifikasi-tahap-4) dan [cara memperbarui skema uji](supabase/README.md#memperbarui-skema). Tidak ada akses ke produksi.
 
-**Titik lanjut** — Tahap 4 belum dimulai. Setelah disetujui, mulai dari pengujian deteksi lembar dan pemetaan kolom empat XLSX sintetis terhadap parser HTML Smart Import. Pertahankan pratinjau terisolasi hingga alur impor dan Undo lulus di database uji. Jangan menghentikan server interaktif yang masih dipakai untuk eksperimen.
+**Titik lanjut** — Tahap 5: Riwayat Import dan Undo di Supabase. Pertahankan CSV Flocktow, Riwayat Import dan Undo dalam pratinjau demo terisolasi sampai jalur database lulus pengujian. Tunda aktivasi umum. Jangan menghentikan server interaktif yang masih dipakai untuk eksperimen.
 
 ## 1. Mulai di OpenCode
 
@@ -192,17 +192,15 @@ Jalankan bertahap dan simpan setiap tahap sebagai perubahan yang bisa ditinjau t
 - [x] **1 · Kerangka Next.js lokal.** Siapkan App Router, TypeScript strict, pnpm, lint, dan tes. Pertahankan sumber awal di tempat aman. Jika root masih berisi aplikasi lama, buat aplikasi di direktori terpisah seperti `web/`. Pindahkan CSS, login, sidebar, topbar, tema, dan halaman dashboard dengan data uji. **Lulus bila** build berhasil dan pemeriksaan bagian 6 untuk halaman tersebut lolos tanpa perubahan produksi. [Bukti Tahap 1](web/README.md#verifikasi-tahap-1).
 - [x] **2 · Auth dan inventaris.** Hubungkan Supabase uji, sesi cookie, login, logout, dan pemuatan bisnis. Pindahkan pembacaan produk, pencarian barcode, tambah/edit, penyesuaian, dan riwayat stok. **Lulus bila** refresh mempertahankan sesi, akses antar-Owner ditolak, dan satu penyesuaian menghasilkan satu mutasi yang benar. Jika katalog gagal dimuat, tampilkan kesalahan dan cegah penulisan melalui katalog demo. [Bukti Tahap 2](web/README.md#verifikasi-tahap-2).
 
-**Catatan Tahap 2 (22 Desember 2026)** — Basis `development` di `e0f6642`. [Migrasi lokal](supabase/migrations/20261222000000_inventory.sql) mempertahankan transaksi `01_schema_rls.sql`. [Lingkungan Windows sementara](supabase/README.md) memakai Supabase Auth, PostgREST dan PostgreSQL 16. Aplikasi mengakses Supabase melalui Next.js dengan cookie HttpOnly; klien browser terpisah dipakai oleh pengujian izin Data API. Lulus 19 tes unit, 51 tes HTML/demo, 16 tes integrasi Supabase dan 32 pemeriksaan pgTAP. [43 acuan visual](web/tests/ACUAN.md#tambahan-tahap-2--data-stok) mencakup 18 gambar Data Stok. Belum diuji di Supabase hosted atau Docker.
-
 ### Tahap 3–5 · Penjualan, Smart Import, dan Undo
 
 - [x] **3 · Penjualan dan katalog tunggal.** Buat migrasi tambahan di lokal, kebijakan RLS, dan RPC penjualan. Petakan `db.products` ke produk bisnis aktif di semua form. Pisahkan pesanan manual, CSV Flocktow, dan riwayat marketplace. **Lulus bila** penjualan manual selesai memotong stok satu kali, pembatalan mengembalikannya satu kali, dan stok tidak cukup menggagalkan seluruh transaksi. Pastikan HPP lama tetap saat master berubah. [Bukti Tahap 3](web/README.md#verifikasi-tahap-3).
-- [ ] **4 · Smart Import.** Pindahkan parser dan aturan bisnis ke modul yang bisa diuji tanpa DOM. Selesaikan mode pratinjau dahulu, lalu pengiriman per bagian dan konfirmasi transaksi di database uji. **Lulus bila** semua angka bagian 8 cocok, penghasilan bisa masuk lebih dahulu, impor ulang aman, dan stok historis tetap.
+- [x] **4 · Smart Import.** Pindahkan parser dan aturan bisnis ke modul yang bisa diuji tanpa DOM. Selesaikan mode pratinjau dahulu, lalu pengiriman per bagian dan konfirmasi transaksi di database uji. **Lulus bila** semua angka bagian 8 cocok, penghasilan bisa masuk lebih dahulu, impor ulang aman, dan stok historis tetap. [Bukti Tahap 4](web/README.md#verifikasi-tahap-4).
 - [ ] **5 · Riwayat dan Undo.** Selesaikan tampilan riwayat dan RPC pembatalan. Uji lintas sesi dan lintas perangkat pada akun uji yang sama. **Lulus bila** perubahan yang tidak terkait, termasuk edit manual dan stok, tetap utuh. Konflik dan klik ganda tidak menghasilkan pembatalan sebagian. Rilis impor yang bisa menulis data bersama kemampuan Undo setelah keduanya lolos.
 
-**Catatan Tahap 3 (22 Desember 2026)** — Basis `development` di `eccb1f9`. [Migrasi lokal](supabase/migrations/20261222010000_sales.sql) menambah pesanan, rincian, RLS dan RPC buat/edit/batal. [Modul Penjualan](web/src/features/sales/) memakai UUID produk Data Stok, HPP historis per baris, kunci permintaan dan versi pesanan. Satu mutasi per perubahan saldo SKU, termasuk saat permintaan diulang setelah respons hilang. RPC manual menolak sumber `flocktow_csv` dan `marketplace`. Ekspor CSV hanya untuk pesanan selesai. `/pratinjau-impor` menjalankan HTML terisolasi untuk Smart Import, Riwayat dan Undo.
+**Catatan Tahap 4 (22 Desember 2026)** — Basis `development` di `cea2809`. [Smart Import](web/src/features/smart-import/) dan [migrasi lokal](supabase/migrations/20261222020000_smart_import.sql) lulus dengan empat XLSX sintetis. 24 pesanan, 18 diakui, 19 rincian keuangan, laba setelah HPP dan biaya Rp980.115. Impor ulang identik tidak menambah perubahan. Stok, mutasi dan pesanan manual tetap. `import_batches` membedakan kelompok contoh dan transaksi lain per sesi; `import_changes` mencatat nilai sebelum/sesudah dan versi untuk Tahap 5.
 
-Validasi Windows dengan salinan build dan klaster sementara terpisah: instalasi terkunci, lint, TypeScript strict, build, 25 tes unit, 57 tes HTML/demo, 36 tes Supabase dan 86 pemeriksaan pgTAP lulus. [59 acuan visual](web/tests/ACUAN.md#tambahan-tahap-3--penjualan) termasuk 16 gambar Penjualan dari HTML asli. Perbedaan warna tepi Chromium, pengulangan terbatas dan cara kembali ke Tahap 2 tercatat di `web/`. Belum ada verifikasi hosted, Docker atau scanner fisik.
+Validasi Windows: build, lint, TypeScript strict, 34 tes unit, 63 tes HTML/demo, 48 tes Supabase, 156 pemeriksaan pgTAP dan [81 acuan visual](web/tests/ACUAN.md#tambahan-tahap-4--smart-import) lulus. Simulasi pembaruan database dengan data uji Tahap 3 lulus 10 pemeriksaan tambahan. Belum diuji dengan ekspor penjual asli, Supabase hosted, Docker atau scanner fisik.
 
 ### Tahap 6–8 · Laporan dan peralihan
 
@@ -244,11 +242,11 @@ Rp980.115 masih sebelum biaya operasional dan penyusutan. Tarif dalam data uji a
 
 ## 9. Daftar uji penerimaan
 
-Pengujian logika JavaScript versi lokal dengan simulasi DOM dan penyimpanan telah berhasil untuk skenario berikut. Kotak di bawah melacak pengujian ulang setelah migrasi fitur terkait ke Next.js. Hingga Tahap 3, pengujian impor dan Undo masih menggunakan parser HTML lama dengan penyimpanan demo terisolasi. Pengujian Supabase lokal mencakup Auth, inventaris, penjualan manual dan verifikasi bahwa pratinjau impor tidak mengubah keempat tabel produk, mutasi, pesanan serta rincian.
+Kotak di bawah melacak pengujian ulang pada Next.js dan Supabase lokal. Pemisahan data campuran, konflik katalog, sesi kedaluwarsa, akses lintas Owner, respons hilang dan konfirmasi bersamaan sudah diuji untuk impor. Pengujian Undo server menunggu Tahap 5.
 
-- [ ] Impor empat file sekaligus. Cocokkan jumlah dan nominal pada bagian 8. Stok fisik tetap.
-- [ ] Impor ulang file identik. Tidak ada perubahan atau duplikasi.
-- [ ] Impor penghasilan lebih dahulu. Ada 18 nomor menunggu pasangan. Setelah pesanan masuk, jumlah yang menunggu menjadi nol. Uji juga urutan sebaliknya.
+- [x] Impor empat file sekaligus. Cocokkan jumlah dan nominal pada bagian 8. Stok fisik tetap.
+- [x] Impor ulang file identik. Tidak ada perubahan atau duplikasi.
+- [x] Impor penghasilan lebih dahulu. Ada 18 nomor menunggu pasangan. Setelah pesanan masuk, jumlah yang menunggu menjadi nol. Uji juga urutan sebaliknya.
 - [ ] Buka **Penjualan → Riwayat Import → Data dummy Desember 2026 → Undo Import**. Uji Batal, lalu Konfirmasi Undo. Pastikan pesanan, rincian keuangan, pengeluaran, dan stok kembali sesuai kondisi awal. Riwayat pembatalan tetap ada.
 - [ ] Campur dummy dengan transaksi lain dalam satu konfirmasi. Batalkan hanya data dummy. Periksa transaksi manual, penjualan lain, dan biaya iklan tetap utuh.
 - [ ] Uji dua impor yang memperbarui pesanan sama, koreksi manual setelah impor, dan SKU baru yang sudah dipakai. Lindungi perubahan yang lebih baru.
@@ -256,7 +254,7 @@ Pengujian logika JavaScript versi lokal dengan simulasi DOM dan penyimpanan tela
 
 ### Pemeriksaan tambahan untuk implementasi baru
 
-- [ ] **File dan volume.** Uji ID TikTok panjang dan SKU dengan nol di depan. Coba file tepat di batas 24 MB, file di atas batas, dan berkas rusak. Pastikan kegagalan bisa dipahami pengguna dan tidak menghasilkan transaksi.
+- [x] **File dan volume.** Uji ID TikTok panjang dan SKU dengan nol di depan. Coba file tepat di batas 24 MB, file di atas batas, dan berkas rusak. Pastikan kegagalan bisa dipahami pengguna dan tidak menghasilkan transaksi.
 - [ ] **Keamanan.** Uji tanpa login, Owner A dan Owner B. Tolak pembacaan, pembuatan, perubahan, atau Undo lintas bisnis melalui antarmuka, endpoint, dan pemanggilan RPC langsung. Cek juga tabel staging, riwayat, file privat bila digunakan, serta data yang tersisa di cache saat berganti akun.
 - [ ] **Ketahanan.** Simulasikan satu bagian unggahan hilang, pengiriman bagian ganda, tab ditutup, gagal di tengah transaksi, dan retry setelah timeout. Pastikan tidak ada penjualan parsial. Dua pengguna yang mengonfirmasi atau membatalkan impor yang sama tidak boleh menggandakan efek.
 - [ ] **Kesetaraan hasil.** Ulangi perbandingan visual bagian 6 dan pastikan rincian pesanan, ringkasan dashboard, serta laporan keuangan memakai definisi yang sama. Uji data sintetis dahulu, lalu contoh ekspor asli yang telah disamarkan bila tersedia.
@@ -264,7 +262,7 @@ Pengujian logika JavaScript versi lokal dengan simulasi DOM dan penyimpanan tela
 
 ### Perintah pemeriksaan untuk OpenCode
 
-Gunakan dari `web/` setelah dependensi dan Chromium tersedia. Jika `start:local` atau `dev:local` sedang dipakai, gunakan salinan sumber dan build terpisah. Dua perintah terakhir membuat klaster sementara masing-masing di Windows pada port `54321`–`54324`; jalankan bergantian. Alternatif Docker dan perintah CLI lokal `pnpm exec supabase test db --workdir ..` dijelaskan di [panduan Supabase uji](supabase/README.md).
+Gunakan dari `web/` setelah dependensi dan Chromium tersedia. Bila ada server interaktif, gunakan salinan build terpisah. Jalankan dua perintah terakhir bergantian pada port `54321`–`54324`. Alternatif Supabase CLI lokal tersedia di [panduan Supabase uji](supabase/README.md).
 
 ```sh
 pnpm exec eslint .

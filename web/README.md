@@ -1,9 +1,9 @@
-# Flocktow · Auth, Data Stok dan Penjualan · Tahap 3
+# Flocktow · Smart Import Shopee dan TikTok Shop · Tahap 4
 
-Next.js 16 App Router dan TypeScript strict. Login, Data Stok dan Penjualan
-manual memakai Supabase uji lokal. Dashboard, laba bersih di sidebar, Smart
-Import, Riwayat Import, Undo dan modul lain masih memakai transaksi demo.
-Gunakan **akun dan data sintetis saja**.
+Next.js 16 App Router dan TypeScript strict. Login, Data Stok, Penjualan
+manual dan Smart Import pada dua bisnis sintetis memakai Supabase uji lokal.
+Dashboard, laba bersih di sidebar, CSV Flocktow, Riwayat Import, Undo dan
+modul lain masih memakai transaksi demo. Gunakan **data sintetis saja**.
 
 ## Menjalankan
 
@@ -18,14 +18,15 @@ pnpm build
 pnpm start:local
 ```
 
-Buka [Penjualan](http://127.0.0.1:3001/penjualan) dengan `sales@example.invalid`
-atau [Data Stok](http://127.0.0.1:3001/stok) dengan `owner@example.invalid`.
+Buka [Penjualan](http://127.0.0.1:3001/penjualan) dengan `import@example.invalid`
+untuk Smart Import, `sales@example.invalid` untuk penjualan manual atau
+[Data Stok](http://127.0.0.1:3001/stok) dengan `owner@example.invalid`.
 `start:local` mengisi konfigurasi saat proses berjalan. Tidak perlu menyalin
 `.env.local`. Setiap eksekusi membuat **database sementara baru**. Refresh
 browser mempertahankan sesi dan perubahan. Menghentikan proses dengan Ctrl+C
 mengakhiri lingkungan beserta data uji tersebut. Jika server lama masih
 berjalan, pertahankan direktori build dan klasternya selama eksperimen
-masih dibutuhkan. Lihat [pengujian terpisah](#verifikasi-tahap-3).
+masih dibutuhkan. Lihat [pengujian terpisah](#verifikasi-tahap-4).
 Untuk pengembangan dengan pemuatan ulang kode,
 `pnpm dev:local` dapat menggantikan build dan start jika tidak ada `next dev`
 lain di direktori ini. Next.js membatasi satu server dev per direktori.
@@ -36,6 +37,8 @@ lain di direktori ini. Next.js membatasi satu server dev per direktori.
 | `other@example.invalid` | Flocktow Uji B: katalog kosong, dapat menambah produk |
 | `empty@example.invalid` | Akun tanpa bisnis, pesan kesalahan dan penulisan diblokir |
 | `sales@example.invalid` | Flocktow Uji Penjualan: tiga SKU, dua pesanan selesai tanggal 19 Desember 2026, saldo 9, 2 dan 0 unit |
+| `import@example.invalid` | Smart Import: 12 SKU acuan, tanpa pesanan atau mutasi awal, dua toko dan 43 catatan pembanding |
+| `sales-import@example.invalid` | Smart Import: dua toko berbeda, 18 SKU dengan stok dan 26 penjualan manual November 2026 |
 
 Lihat [penyiapan database dan alternatif Docker](../supabase/README.md).
 Aplikasi dibatasi ke localhost. API hanya menerima `127.0.0.1` atau `localhost`
@@ -71,12 +74,17 @@ hanya berlaku di mode ini; stok demo hanya dapat ditinjau.
   PostgREST. Rincian tidak lengkap, katalog gagal, atau akun tanpa bisnis
   memblokir formulir. Batas lokal: 10.000 pesanan manual dan 100 baris per
   pesanan. Filter periode, pencarian dan pagination diterapkan di browser.
+- `src/features/smart-import/`, `src/workers/import.worker.ts`,
+  `src/app/api/import/`: pembacaan file, pemetaan, pratinjau, rekonsiliasi,
+  pengiriman per bagian dan konfirmasi. Penjualan menampilkan pesanan impor
+  bersama pesanan manual, dengan filter sumber, status dan detail biaya.
 - `src/components/table.tsx`, `src/lib/csv.ts`: pengurutan pada halaman aktif,
-  10 baris per halaman dan ekspor seluruh hasil filter. CSV Penjualan memakai
+  10 baris per halaman dan ekspor seluruh hasil filter. CSV manual memakai
   kolom HTML lama: satu baris per item, diskon dan biaya tingkat pesanan
   diulangi pada setiap baris. Hitung keduanya sekali per nomor pesanan.
   Format ini tidak memuat status transaksi, sehingga ekspor hanya mencakup
-  pesanan selesai.
+  pesanan selesai. Hasil berisi transaksi marketplace memakai format laporan
+  terpisah dengan toko, ID eksternal, status dan total sekali per pesanan.
 - `src/components/`, `src/lib/`: sidebar, topbar, tema, periode, notifikasi,
   toast, dialog, drawer dan format Indonesia. `src/styles/flocktow.css`
   berasal dari `../index.html` melalui `scripts/extract-styles.mjs`.
@@ -87,10 +95,11 @@ hanya berlaku di mode ini; stok demo hanya dapat ditinjau.
   demo yang sama dengan peringkat. Slot ikon yang kosong pada acuan dipertahankan.
 - `src/app/[menu]/route.ts`, `src/features/preview/legacy.ts`: Operasional,
   Investasi, Keuangan dan Absensi memakai `../references/index.smart-import.html`.
-  **Smart Import** dan **Riwayat Import** di Penjualan membuka
-  `/pratinjau-impor?buka=impor` atau `?buka=riwayat`. Impor dan Undo hanya
+  **Riwayat Import**, **CSV Flocktow** dan **Smart Import** untuk bisnis
+  tanpa `import_settings` membuka `/pratinjau-impor` dengan `?buka=riwayat`,
+  `?buka=csv` atau `?buka=impor`. Impor dan Undo di pratinjau HTML hanya
   memengaruhi demo lokal per akun. **Kembali ke Penjualan Supabase** membuka
-  daftar manual. Dalam mode demo Tahap 1, `/penjualan` tetap membuka HTML
+  daftar bisnis. Dalam mode demo Tahap 1, `/penjualan` tetap membuka HTML
   lewat penulisan ulang URL di proxy.
 - `package.json`, `pnpm-lock.yaml` dan konfigurasi di `web/` mengunci perangkat
   build dan pengujian. Lihat [bukti Tahap 0](tests/ACUAN.md) dan
@@ -273,7 +282,7 @@ home di luar salinan uji.
 - Impor empat XLSX dan Undo di pratinjau memeriksa 24 pesanan dan laba
   Rp980.115. Pengujian membandingkan pesanan, item, produk dan mutasi
   Supabase sebelum impor, sesudah impor dan sesudah Undo. Parser masih
-  berasal dari HTML Smart Import. Tahap 4 dan 5 belum dimulai.
+  berasal dari HTML Smart Import pada pengujian Tahap 3.
 
 ### Hasil dan pemulihan Tahap 3
 
@@ -300,3 +309,100 @@ migrasi pengguna dan deployment belum diuji. Untuk meninjau Tahap 2, gunakan
 salinan Git `eccb1f9` dan klaster kosong terpisah dengan migrasi dan seed
 dari revisi tersebut. Jangan memakai ulang klaster eksperimen atau menurunkan
 versi skema yang menyimpan data. Tidak ada perubahan produksi untuk dipulihkan.
+
+## Verifikasi Tahap 4
+
+### Mencoba Smart Import
+
+1. Masuk sebagai `import@example.invalid`. Di **Penjualan → Smart Import**,
+   pilih empat XLSX dari [backup/example-csv](../backup/example-csv/).
+   **Lihat simulasi impor** memakai dua pesanan contoh dan menonaktifkan
+   konfirmasi. Simulasi dan pratinjau file tidak menulis ke database.
+2. Periksa lima lembar aktif dari sepuluh: `Pesanan`, `Income`, `Adjustment`,
+   `OrderSKUList` dan `Order details`. Periksa toko, kolom, SKU dan HPP.
+   Untuk SKU baru pilih produk aktif atau isi HPP per unit. Produk baru
+   dimulai dengan stok nol. Simpan ID panjang dan SKU sebagai teks di Excel.
+3. Periksa 24 pesanan baru, 18 diakui dan 19 rincian keuangan. Konfirmasikan
+   hanya di lingkungan uji. Hasil filter **Smart Import** menunjukkan
+   penjualan Rp3.292.000, HPP Rp1.936.000, laba kotor Rp1.356.000 dan margin
+   41,2%. Ringkasan setelah biaya menunjukkan laba **Rp980.115** sebelum
+   operasional dan penyusutan. Refund Rp205.000 sudah diperhitungkan;
+   admin Rp253.645 termasuk dalam biaya efektif Rp375.885. Dana neto
+   Rp2.916.115 mencakup koreksi ongkir −Rp2.000.
+4. Pilih ulang empat file yang sama: **Tidak ada perubahan**. Untuk urutan
+   terbalik, gunakan klaster uji kosong dan masukkan dua file penghasilan
+   dahulu. Sebanyak 18 referensi menunggu pesanan, lalu seluruhnya cocok
+   saat dua file pesanan dimasukkan. Stok dan riwayat mutasi tetap.
+
+### Batas dan penanganan kegagalan
+
+- SheetJS CE 0.20.3 dipasang dari arsip resmi yang dikunci di `pnpm-lock.yaml`.
+  Worker membaca XLSX/CSV di browser. Batas 24 MiB per file, 50 file,
+  10.000 catatan per impor dan 100 baris per pesanan. Batas pembaca lokal
+  10.000 per tabel laporan, pesanan marketplace atau katalog. Pecah ekspor
+  besar menurut periode dan gunakan satu ekspor lengkap per pesanan.
+- Sesudah konfirmasi, `POST /api/import` menerima data ternormalisasi per
+  bagian bernomor (maksimal 40 catatan dan sekitar 320 KiB per bagian dari
+  UI). File asli tetap di browser. Server memeriksa asal, input Zod,
+  pengguna dan bisnis. Server Action hanya mengirim identitas bisnis,
+  sesi dan revisi ke RPC transaksi. Lihat [skema dan RLS](../supabase/README.md).
+- Jika koneksi terputus, ulangi konfirmasi pada dialog yang sama. Setelah
+  respons konfirmasi hilang, aplikasi memeriksa `GET /api/import` untuk
+  sesi tersebut. Jika katalog atau revisi berubah, muat ulang Penjualan
+  dan tinjau ulang file. Staging yang belum lengkap tidak membuat pesanan.
+- HPP lama mengikuti baris transaksi. **Simpan koreksi HPP** di detail
+  pesanan hanya untuk unit retur yang layak jual. Koreksi dan impor
+  historis tidak mengubah stok. Pengiriman, pembayaran, edit dan batal
+  manual dinonaktifkan untuk riwayat marketplace.
+- Riwayat Import dan Undo di HTML demo **tidak dapat membatalkan transaksi
+  Supabase**. Aktivasi umum menunggu Tahap 5. Dashboard, kas dan Operasional
+  di antarmuka masih memakai demo hingga pemindahan laporan pada Tahap 6.
+
+### Hasil dan pemulihan Tahap 4
+
+Basis `development` di `cea2809`, 22 Desember 2026. Migrasi tambahan
+`20261222020000_smart_import.sql`. Uji memakai salinan build terpisah,
+Chromium Windows dan klaster PostgreSQL 16.10 sementara. Jalankan dari
+`web/` dengan Chromium Playwright terpasang:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm lint
+pnpm typecheck
+pnpm exec vitest run
+pnpm build
+pnpm exec playwright test
+pnpm test:db --alternate
+pnpm test:local --alternate
+```
+
+Jalankan dua perintah terakhir bergantian. Keduanya menggunakan port
+`54321`–`54324`. Jika server interaktif masih dipakai, ikuti petunjuk
+[salinan terpisah](#verifikasi-tahap-3).
+
+| Pemeriksaan | Hasil lokal |
+|---|---|
+| Instalasi dengan lockfile, ESLint, TypeScript strict, `next build` | Lulus |
+| Vitest | 34/34, termasuk 9 Smart Import: 43 catatan acuan, dua urutan impor, desimal, ID, batas 24 MiB dan berkas rusak |
+| Playwright HTML dan demo | 63/63: 37 skenario HTML dan 26 aplikasi demo |
+| Playwright Supabase | 48/48: 12 Smart Import, 16 Auth/inventaris dan 20 Penjualan |
+| pgTAP | 156/156: 32 inventaris, 54 penjualan dan 70 Smart Import |
+| Visual Chromium Windows | [81/81 acuan](tests/ACUAN.md#tambahan-tahap-4--smart-import), termasuk 22 gambar impor dari HTML asli |
+
+Pemeriksaan migrasi terpisah pada database berisi seed `cea2809`: 10/10.
+Seluruh nilai lama di `businesses`, `products`, `stock_movements`,
+`sales_orders` dan `sales_order_items` tetap sama. Dua pesanan manual
+tetap tersedia. Bisnis lama tidak otomatis memperoleh akses tulis impor.
+
+Pengujian mencakup bagian hilang dan berulang, koneksi terputus di bagian
+kedua, HTTP 503 setelah commit, dua konfirmasi serentak, katalog atau
+revisi berubah, masa berlaku sesi, isolasi Owner dan toko, serta pemisahan
+iklan dari data contoh dalam satu sesi. Uji bisnis November membandingkan
+18 produk, seluruh mutasi dan 26 pesanan manual beserta item sebelum dan
+sesudah impor empat XLSX. Semuanya tetap sama.
+
+Untuk kembali meninjau Tahap 3, pakai salinan Git `cea2809` dan klaster
+kosong terpisah dengan migrasi dan seed dari revisi itu. Jangan menimpa
+klaster yang masih dipakai atau menghapus riwayat impor. Belum ada uji
+Supabase hosted, Docker, ekspor asli penjual atau scanner fisik. Tidak
+ada deployment, pemindahan data pengguna atau perubahan produksi.

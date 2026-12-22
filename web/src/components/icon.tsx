@@ -21,6 +21,7 @@ const symbols = {
   logout: <path d="M10 17l5-5-5-5M15 12H3M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" />,
   search: <><circle cx="11" cy="11" r="7" /><path d="m16 16 5 5" /></>,
   clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l4 2" /></>,
+  "file-text": <path d="M5 2h10l5 5v15H5V2Z M14 2v6h6 M8 13h8m-8 4h8" />,
   upload: null, download: null, "scan-line": null,
   plus: null, menu: null, x: null, check: null, "arrow-right": null, "trending-up": null, activity: null,
 };

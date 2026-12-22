@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Icon } from "./icon";
 
-const focusable = "button:enabled, input:enabled, select:enabled, textarea:enabled, a[href]";
+const focusable = "button:enabled, input:enabled, select:enabled, textarea:enabled, a[href], summary";
 
 export function Dialog({ title, children, close, drawer = false, wide = false, footer }: {
   title: string; children: ReactNode; close: () => void; drawer?: boolean; wide?: boolean; footer?: ReactNode;
@@ -23,7 +23,7 @@ export function Dialog({ title, children, close, drawer = false, wide = false, f
       return close();
     }
     if (e.key !== "Tab") return;
-    const controls = e.currentTarget.querySelectorAll<HTMLElement>(focusable);
+    const controls = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(focusable)).filter(el => el.getClientRects().length);
     const first = controls[0], last = controls[controls.length - 1];
     if (document.activeElement === (e.shiftKey ? first : last)) {
       e.preventDefault();

@@ -2,6 +2,8 @@ import { z } from "zod";
 import { csv } from "../../lib/csv";
 import { platforms, sum, type Range } from "../dashboard/model";
 import type { StockProduct } from "../inventory/model";
+import type { Finance } from "../smart-import/finance";
+import type { ImportData, MarketOrder } from "../smart-import/schema";
 
 export const shipping = ["Belum Dikirim", "Dikirim"] as const;
 export const payments = ["Belum Lunas", "Lunas"] as const;
@@ -21,14 +23,15 @@ const fields = {
 
 // Calculate in hundredths of a rupiah, rounding only at the display boundary.
 const cents = (n: number) => Math.round(n * 100);
-type Basket = { items: Pick<Line, "qty" | "price" | "expectedCost">[]; discount: number; fee: number };
+type Basket = { items: (Pick<Line, "qty" | "price" | "expectedCost"> & { total?: number })[];
+  discount: number; fee: number; finance?: Finance };
 const lineCents = (item: Pick<Line, "qty" | "price">) => item.qty * cents(item.price);
 export const lineSubtotal = (item: Pick<Line, "qty" | "price">) => lineCents(item) / 100;
 
-function amounts({ items, discount, fee }: Basket) {
-  const subtotal = sum(items, lineCents);
-  const hpp = sum(items, i => i.qty * cents(i.expectedCost));
-  const revenue = subtotal - cents(discount);
+function amounts({ items, discount, fee, finance }: Basket) {
+  const subtotal = sum(items, i => i.total === undefined ? lineCents(i) : cents(i.total));
+  const hpp = finance ? cents(finance.hpp) : sum(items, i => i.qty * cents(i.expectedCost));
+  const revenue = finance ? cents(finance.revenue) : subtotal - cents(discount);
   const profit = revenue - hpp;
   return { subtotal, revenue, hpp, profit, afterFees: profit - cents(fee) };
 }
@@ -59,7 +62,12 @@ export const savedOrder = z.object({
   items: z.array(z.object({ ...line.shape, lineId: z.uuid(), name: z.string(), sku: z.string(), variant: z.string() })).min(1).max(100),
 });
 export type Sale = z.infer<typeof savedOrder>;
-export type SalesData = { businessId: string; products: StockProduct[]; orders: Sale[] };
+export type ImportedSale = Omit<MarketOrder, "items"> & {
+  source: "marketplace"; id: string; version: number; number: string; customer: string; fee: number; notes: string;
+  items: (MarketOrder["items"][number] & { lineId: string })[]; finance: Finance;
+};
+export type SalesRow = Sale | ImportedSale;
+export type SalesData = { businessId: string; products: StockProduct[]; orders: SalesRow[]; imports?: ImportData };
 
 export function orderInput(sale: Sale): OrderInput {
   const { date, customer, platform, state, shipStatus, payStatus, method, discount, fee, notes } = sale;
@@ -71,26 +79,40 @@ export function orderInput(sale: Sale): OrderInput {
 export const defaults = { salesSearch: "", salesPlatform: "", salesSource: "", salesState: "", salesShip: "", salesPay: "" };
 export type Filters = typeof defaults;
 
-export function filterSales(orders: Sale[], [start, end]: Range, filters: Filters) {
+export function filterSales(orders: SalesRow[], [start, end]: Range, filters: Filters) {
   const search = filters.salesSearch.trim().toLowerCase();
-  return orders.filter(o => o.date >= start && o.date <= end && o.state === (filters.salesState || "Selesai")
-    && (!filters.salesSource || filters.salesSource === "Manual / CSV")
+  return orders.filter(o => o.date >= start && o.date <= end
+    && (filters.salesState ? filters.salesState === o.state : o.source === "marketplace" || o.state === "Selesai")
+    && (!filters.salesSource || filters.salesSource === (o.source === "marketplace" ? "Smart Import" : "Manual / CSV"))
     && (!filters.salesPlatform || o.platform === filters.salesPlatform)
     && (!filters.salesShip || o.shipStatus === filters.salesShip)
     && (!filters.salesPay || o.payStatus === filters.salesPay)
-    && (!search || [o.number, o.customer, o.platform, ...o.items.flatMap(i => [i.name, i.sku, i.variant])]
+    && (!search || [o.number, o.customer, o.platform, ...o.items.flatMap(i => [i.name, i.sku, i.variant, "sourceSku" in i ? i.sourceSku : ""])]
       .join(" ").toLowerCase().includes(search)))
     .sort((a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number));
 }
 
-export function salesSummary(rows: Sale[]) {
-  const recognized = rows.filter(o => o.state === "Selesai").map(amounts);
+export function salesSummary(rows: SalesRow[]) {
+  const recognized = rows.filter(o => o.source === "marketplace" ? o.finance.recognized : o.state === "Selesai").map(amounts);
   const revenue = sum(recognized, t => t.revenue);
   const hpp = sum(recognized, t => t.hpp);
   return { revenue: revenue / 100, hpp: hpp / 100, profit: (revenue - hpp) / 100 };
 }
 
-export function salesCsv(rows: Sale[]) {
+export function salesCsv(rows: SalesRow[]) {
+  if (rows.some(r => r.source === "marketplace")) {
+    // Keep a historical export distinct from the stock-deducting CSV format.
+    return csv([["Sumber","Toko","ID eksternal","Tanggal","Platform","Status","SKU sumber","Produk","Jumlah unit",
+      "Subtotal produk","Penjualan bersih pesanan","HPP pesanan","Biaya efektif","Laba setelah biaya"],
+    ...rows.flatMap(o => {
+      const t = totals(o);
+      return o.items.map((item, index) => [
+        o.source === "marketplace" ? "Smart Import" : "Manual", o.source === "marketplace" ? o.store : "",
+        o.number, o.date, o.platform, o.state, "sourceSku" in item ? item.sourceSku : item.sku, item.name, item.qty,
+        "total" in item ? item.total : lineSubtotal(item), ...index ? ["","","",""] : [t.revenue, t.hpp, o.fee, t.afterFees],
+      ]);
+    })]);
+  }
   const header = ["No Order", "Tanggal", "Customer", "Platform", "SKU", "Qty", "Harga Unit", "Diskon", "Biaya Platform",
     "Status Pengiriman", "Status Pembayaran"];
   // The legacy import format lacks a state column: drafts/cancellations must

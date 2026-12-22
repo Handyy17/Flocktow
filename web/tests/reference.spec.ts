@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { account, checkBreakpoints, checkDashboard, checkLoginBreakpoints, dashboardStates, prepare, sizes, snapshot, themes } from "./screens";
 import { inventoryRows, stockScreens } from "./stock-screens";
 import { salesExamples, salesScreens } from "./sales-screens";
+import { importScreens } from "./import-screens";
 
 const source = readFileSync(resolve(process.cwd(), "../index.html"), "utf8");
 const original = source.replace(/\r?\n/g, "\r\n");
@@ -54,6 +55,12 @@ test("HTML breakpoints", async ({ page, context }) => {
 for (const size of sizes) {
   for (const theme of themes) {
     const suffix = `${size.width}-${theme}`;
+    test(`HTML impor ${suffix}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await prepare(page, theme);
+      await legacy(page, true, false, true);
+      await importScreens(page, suffix);
+    });
     test(`HTML penjualan ${suffix}`, async ({ page }) => {
       await page.setViewportSize(size);
       await prepare(page, theme);
