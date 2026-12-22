@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { snapshot } from "./screens";
+import { catalogScreens, snapshot } from "./screens";
 
 // Values shown by the original HTML. The local Supabase test reads its own
 // rows from PostgreSQL (supabase/seed.sql), without intercepting data calls.
@@ -40,8 +40,7 @@ export async function stockScreens(page: Page, suffix: string) {
   await waitForStock(page);
   await expect(page.locator(".metric")).toHaveText(["3", "15", "Rp480.000", "2"]);
   await expect(page.locator(".toast")).toHaveCount(0);
-  await snapshot(page, `stok-${suffix}`);
-  await expect(page).toHaveScreenshot(`stok-full-${suffix}.png`, { fullPage: true });
+  await catalogScreens(page, "stok", suffix);
   if (suffix !== "1440-dark") return;
 
   const row = page.locator(".tbl").first().locator("tbody tr").first();

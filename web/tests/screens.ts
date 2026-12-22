@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 export const account = { email: "owner@example.invalid", password: "demo-flocktow" };
 export const sizes = [
@@ -13,6 +13,7 @@ export type Theme = (typeof themes)[number];
 // in these states. Keep the initial viewports and full pages at threshold 0.
 const repainted = new Set([
   "login-gagal", "notifikasi", "pengaturan", "dashboard-kosong", "tambah-campaign", "detail-campaign", "stok-kosong",
+  "penjualan-kosong",
 ]);
 
 export async function prepare(page: Page, theme: Theme) {
@@ -27,6 +28,26 @@ export async function snapshot(page: Page, name: string) {
   await page.mouse.move(0, 0);
   await page.evaluate(() => document.fonts.ready.then(() => window.scrollTo({ top: 0, behavior: "instant" })));
   await expect(page).toHaveScreenshot(`${name}.png`, { threshold: repainted.has(name) ? 0.01 : 0 });
+}
+
+// A partial repaint during hydration can leave Chromium's rounded edges off
+// by 1–2 RGB levels until the next navigation. Require the original viewport
+// at threshold 0. Never reload the HTML reference, a dialog or a full page.
+export async function catalogScreens(page: Page, view: "stok" | "penjualan", suffix: string) {
+  const name = `${view}-${suffix}`;
+  if (test.info().project.name === "supabase" && (view === "penjualan" || suffix.startsWith("1024-"))) {
+    let visits = 0;
+    await expect(async () => {
+      if (visits++) {
+        test.info().annotations.push({ type: "repaint", description: name });
+        await page.reload();
+        await expect(page.locator(".metric")).toHaveCount(4);
+        await expect(page.locator("#periodSelect")).toHaveValue(view === "stok" ? "latest" : "today");
+      }
+      await snapshot(page, name);
+    }).toPass({ intervals: [100], timeout: 12_000 });
+  } else await snapshot(page, name);
+  await expect(page).toHaveScreenshot(`${view}-full-${suffix}.png`, { fullPage: true });
 }
 
 export async function checkBreakpoints(page: Page) {

@@ -1,0 +1,150 @@
+"use client";
+
+import { useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Icon } from "@/components/icon";
+import { Heading, Kpi } from "@/components/panels";
+import { Shell } from "@/components/shell";
+import { Pager, Table } from "@/components/table";
+import { useWorkspace } from "@/components/workspace";
+import { getRange, platforms } from "@/features/dashboard/model";
+import { downloadCsv } from "@/lib/csv";
+import { money, percent } from "@/lib/format";
+import { saveSale } from "./actions";
+import { salesColumns, type Selection } from "./columns";
+import { OrderDetails } from "./details";
+import { OrderForm } from "./form";
+import {
+  defaults, filterSales, payments, saleCommand, salesCsv, salesSummary, shipping,
+  type Filters, type Sale, type SalesData,
+} from "./model";
+
+export function SalesNotice({ message }: { message: string }) {
+  const router = useRouter();
+  const [loading, start] = useTransition();
+  return (
+    <Shell sales={{ disabled: true, low: 0, unsent: 0 }}>
+      <section className="card panel">
+        <Heading title="Penjualan Supabase" subtitle="Pesanan dan produk bisnis aktif" />
+        <div className="note-box" role="alert">Gagal memuat: {message}</div>
+        <button className="btn primary" style={{ marginTop: 15 }} disabled={loading} onClick={() => start(() => router.refresh())}>
+          Coba Refresh Supabase
+        </button>
+      </section>
+    </Shell>
+  );
+}
+
+function preview(section: "impor" | "riwayat") {
+  // The isolated legacy response has its own CSP and no database connection.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.assign(`/pratinjau-impor?buka=${section}`);
+}
+
+const placeholder = "Cari customer, order, produk, SKU...";
+
+export function Sales({ businessId, products, orders, initial }: SalesData & { initial: Filters }) {
+  const { currentDay, period, stats, toast } = useWorkspace();
+  const [filters, setFilters] = useState(initial);
+  const [index, setIndex] = useState(1);
+  const [selection, setSelection] = useState<Selection>();
+  const [busy, setBusy] = useState(false);
+  const locked = useRef(false);
+  // Only custom dates are shared with the demo; 'latest' comes from this business.
+  const range = getRange({ orders, expenses: [] }, period, currentDay, stats.range);
+  const rows = filterSales(orders, range, filters);
+  const { revenue, hpp, profit } = salesSummary(rows);
+  const page = Math.min(index, Math.max(1, Math.ceil(rows.length / 10)));
+  const active = products.filter(p => p.active);
+  const low = active.filter(p => p.stock <= p.minimum).length;
+  const unsent = orders.filter(o => o.state === "Selesai" && o.shipStatus === "Belum Dikirim").length;
+  const open = (target: Selection) => { if (!locked.current) setSelection(target); };
+  const close = () => { if (!locked.current) setSelection(undefined); };
+  function add() {
+    if (!active.length) return toast("Tambahkan produk aktif di Data Stok terlebih dahulu.", true);
+    open({ kind: "create" });
+  }
+  function filter(next: Filters) {
+    setIndex(1);
+    setFilters(next);
+  }
+  const reset = () => filter(defaults);
+  function select(key: keyof Filters, label: string, options: readonly string[]) {
+    return (
+      <select className="sel" aria-label={label} data-filter={key} value={filters[key]}
+        onChange={e => filter({ ...filters, [key]: e.target.value })}>
+        <option value="">{label}</option>
+        {options.map(option => <option key={option}>{option}</option>)}
+      </select>
+    );
+  }
+  async function save(value: unknown, message: string) {
+    if (locked.current) return;
+    const parsed = saleCommand.safeParse(value);
+    if (!parsed.success) return toast("Periksa kembali tanggal, nama customer, jumlah, dan nominal pesanan.", true);
+    locked.current = true;
+    setBusy(true);
+    try {
+      const result = await saveSale(businessId, parsed.data);
+      if (result.error) return toast(result.error, true);
+      const command = parsed.data;
+      if (selection && command.kind !== "cancel") {
+        filter({ ...filters, salesSource: "", salesState: command.order.state === "Selesai" ? "" : command.order.state });
+      }
+      setSelection(undefined);
+      toast(message);
+    } catch {
+      toast("Penyimpanan belum dapat dikonfirmasi. Periksa daftar sebelum membuat pesanan baru.", true);
+    } finally {
+      locked.current = false;
+      setBusy(false);
+    }
+  }
+  function cancel(sale: Sale) {
+    if (!locked.current && confirm("Batalkan pesanan dan kembalikan stok terpakai?")) {
+      void save({ kind: "cancel", id: sale.id, version: sale.version }, "Pesanan dibatalkan dan stok disesuaikan.");
+    }
+  }
+  function download() {
+    downloadCsv("flocktow_penjualan.csv", salesCsv(rows));
+    toast("CSV berhasil disiapkan untuk diunduh.");
+  }
+  return (
+    <>
+      <Shell sales={{ add, disabled: busy, low, unsent }}>
+        <div className="grid kpis">
+          <Kpi title="Total Revenue" value={money(revenue)} foot={`${rows.length} pesanan pada hasil filter`} icon="trending-up" color="lime" />
+          <Kpi title="Total Modal / HPP" value={money(hpp)} foot="HPP saat transaksi tersimpan" icon="package" color="purple" />
+          <Kpi title="Total Profit Kotor" value={money(profit)} foot="Revenue dikurangi HPP" icon="wallet" color="green" />
+          <Kpi title="Margin Tertimbang" value={percent(profit, revenue)} foot="Profit kotor ÷ revenue" icon="activity" color="amber" />
+        </div>
+        <div className="card panel">
+          <div className="toolbar">
+            <input className="field" type="search" placeholder={placeholder} aria-label={placeholder} data-filter="salesSearch"
+              value={filters.salesSearch} onChange={e => filter({ ...filters, salesSearch: e.target.value })} />
+            {select("salesPlatform", "Semua platform", platforms)}
+            {select("salesSource", "Semua sumber", ["Smart Import", "Manual / CSV"])}
+            {select("salesState", "Semua status", ["Selesai", "Diproses", "Batal", "Retur", "Draft"])}
+            {select("salesShip", "Semua pengiriman", [...shipping].reverse())}
+            {select("salesPay", "Semua pembayaran", [...payments].reverse())}
+            <button className="btn ghost" onClick={reset}>Reset</button>
+            <span className="toolbar-spacer" />
+            <button className="btn" title="Pratinjau demo lokal" onClick={() => preview("impor")}><Icon name="upload" size={14} /> Smart Import</button>
+            <button className="btn" title="Pratinjau demo lokal" onClick={() => preview("riwayat")}><Icon name="clock" size={14} /> Riwayat Import</button>
+            <button className="btn" onClick={download} disabled={["Draft", "Batal"].includes(filters.salesState)}><Icon name="download" size={14} /> Ekspor CSV</button>
+            <button className="btn primary" disabled={busy} onClick={add}><Icon name="plus" size={15} /> Tambah Penjualan</button>
+          </div>
+          <Table key={JSON.stringify([range, filters, page])} rows={rows.slice((page - 1) * 10, page * 10)}
+            columns={salesColumns({ busy, open, cancel, save })} reset={reset} />
+          <Pager total={rows.length} page={page} onPage={setIndex} />
+          <p className="note">Transaksi mengikuti tanggal pesanan. Pesanan impor yang dibatalkan atau masih diproses tidak menambah omzet. Biaya efektif mencakup admin dan penyesuaian. Filter sumber hanya berlaku di halaman Penjualan.</p>
+        </div>
+      </Shell>
+      {selection?.kind === "detail" && <OrderDetails sale={selection.sale} close={close} edit={() => open({ kind: "edit", sale: selection.sale })} />}
+      {(selection?.kind === "edit" || selection?.kind === "create") && (
+        <OrderForm sale={selection.kind === "edit" ? selection.sale : undefined} products={products} busy={busy}
+          close={close} save={save} cancel={cancel} />
+      )}
+    </>
+  );
+}

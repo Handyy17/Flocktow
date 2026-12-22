@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { account, checkBreakpoints, checkDashboard, checkLoginBreakpoints, dashboardStates, prepare, sizes, snapshot, themes } from "./screens";
 import { inventoryRows, stockScreens } from "./stock-screens";
+import { salesExamples, salesScreens } from "./sales-screens";
 
 const source = readFileSync(resolve(process.cwd(), "../index.html"), "utf8");
 const original = source.replace(/\r?\n/g, "\r\n");
@@ -12,12 +13,14 @@ const origin = "http://flocktow-reference.test/";
 
 // Only the test browser receives this response. Strip both the CDN and project
 // configuration before navigation; no requests are forwarded to a network.
-async function legacy(page: Page, signedIn: boolean, stock = false) {
-  expect(createHash("sha256").update(original).digest("hex")).toBe(fingerprint);
-  const html = source.replace(/<script src="https:\/\/cdn\.jsdelivr\.net[^]*?<\/script>\s*<script>[^]*?<\/script>/, `
+async function legacy(page: Page, signedIn: boolean, stock = false, sales = false) {
+  const text = sales ? readFileSync(resolve("../references/index.smart-import.html"), "utf8").replaceAll("\r\n", "\n") : original;
+  expect(createHash("sha256").update(text).digest("hex")).toBe(sales
+    ? "4fe2b697685e30502edfa865f980f882346a0a02e8ecdeed82d947c8fddabc8a" : fingerprint);
+  const html = text.replace(/<script src="https:\/\/cdn\.jsdelivr\.net[^]*?<\/script>\s*<script>[^]*?<\/script>/, `
     <script>
       const FLOCKTOW_SUPABASE_CONFIG = {url: "https://fixture.supabase.co", publishableKey: "fixture"};
-      const fixture = {id:"synthetic", email:${JSON.stringify(account.email)}};
+      const fixture = {id:"synthetic", email:${JSON.stringify(sales ? "sales@example.invalid" : account.email)}};
       window.supabase = {createClient: () => ({
         auth: {
           getUser: async () => (${signedIn ? "{data:{user:fixture}}" : "{data:{user:null},error:{message:'Auth session missing!'}}"}),
@@ -35,7 +38,7 @@ async function legacy(page: Page, signedIn: boolean, stock = false) {
   await page.context().route("**/*", (route) => route.request().url() === origin
     ? route.fulfill({ contentType: "text/html; charset=utf-8", body: html })
     : route.abort());
-  await page.goto(stock ? `${origin}#stok` : origin);
+  await page.goto(sales ? `${origin}#penjualan` : stock ? `${origin}#stok` : origin);
   expect(await page.pageErrors()).toEqual([]);
 }
 
@@ -51,6 +54,33 @@ test("HTML breakpoints", async ({ page, context }) => {
 for (const size of sizes) {
   for (const theme of themes) {
     const suffix = `${size.width}-${theme}`;
+    test(`HTML penjualan ${suffix}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await prepare(page, theme);
+      const products = inventoryRows.products.map(p => ({ id: p.id, sku: p.sku, name: p.name,
+        variant: p.variant, price: p.selling_price, cost: p.cost_price, stock: p.stock_qty, active: true, minimum: 5 }));
+      const orders = salesExamples.map(({ key, lines, ...order }) => ({ ...order,
+        id: `ORD-${key.replaceAll("-", "").slice(0, 16)}`, date: "2026-12-19", state: "Selesai", stockApplied: true,
+        items: lines.map(({ product, qty, price }) => {
+          const p = products[product];
+          p.stock -= qty;
+          return { productId: p.id, sku: p.sku, name: p.name, variant: p.variant, qty, price, cost: p.cost };
+        }),
+      }));
+      await page.addInitScript(data => {
+        localStorage.setItem("flocktow_period", "today");
+        localStorage.setItem("flocktow_business_dashboard_v1_user_synthetic", JSON.stringify(data));
+      }, { products, orders, smart: { ledger: [], returns: [] }, expenses: [], campaigns: [], attendance: [],
+        assets: [{ date: "2026-04-05", cost: 1850000, residual: 150000, life: 3 },
+          { date: "2026-05-08", cost: 12500000, residual: 1000000, life: 4 },
+          { date: "2026-06-12", cost: 4200000, residual: 200000, life: 5 },
+          { date: "2026-07-17", cost: 7800000, residual: 800000, life: 4 },
+          { date: "2026-08-03", cost: 2850000, residual: 250000, life: 5 },
+          { date: "2026-09-09", cost: 16000000, residual: 2000000, life: 8 },
+          { date: "2026-10-14", cost: 2200000, residual: 100000, life: 3 }] });
+      await legacy(page, true, false, true);
+      await salesScreens(page, suffix);
+    });
     test(`HTML stok ${suffix}`, async ({ page }) => {
       await page.setViewportSize(size);
       await prepare(page, theme);

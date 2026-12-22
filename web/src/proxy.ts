@@ -7,6 +7,11 @@ export async function proxy(request: NextRequest) {
   // The protected layout uses this only to restore the requested menu after login.
   request.headers.set("x-flocktow-path", request.nextUrl.pathname);
   const settings = configuration();
+  if (settings.mode === "demo" && request.nextUrl.pathname === "/penjualan") {
+    const preview = request.nextUrl.clone();
+    preview.pathname = "/pratinjau-impor";
+    return NextResponse.rewrite(preview);
+  }
   let response = NextResponse.next({ request });
   if (settings.mode === "supabase" && request.cookies.getAll().some(c => c.name.startsWith(settings.cookie))) {
     const client = sessionClient(settings, {

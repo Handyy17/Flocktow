@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { csv } from "../../lib/csv";
 import type { Tables } from "../../lib/supabase/database.types";
 import type { Product } from "../dashboard/model";
 
@@ -71,13 +72,8 @@ export function masterValues(input: Exclude<Command, { kind: "adjust" }>) {
 }
 
 export function stockCsv(rows: StockProduct[]) {
-  function escape(value: string | number) {
-    const text = String(value);
-    const prefix = /^[\s]*[=+@-]/.test(text) ? "'" : "";
-    return `"${prefix}${text.replaceAll('"', '""')}"`;
-  }
   const header = ["Barcode", "SKU", "Produk", "Varian", "Kategori", "Lokasi", "Stok", "Minimum", "HPP Unit", "Harga Unit", "Status"];
   const values = rows.map(p => [p.barcode, p.sku, p.name, p.variant, p.category, p.location,
     p.stock, p.minimum, p.cost, p.price, stockStatus(p)]);
-  return "\ufeff" + [header, ...values].map(row => row.map(escape).join(",")).join("\r\n");
+  return csv([header, ...values]);
 }

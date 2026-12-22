@@ -1,8 +1,9 @@
-# Flocktow · Auth dan Data Stok · Tahap 2
+# Flocktow · Auth, Data Stok dan Penjualan · Tahap 3
 
-Next.js 16 App Router dan TypeScript strict. Login dan Data Stok memakai
-Supabase uji lokal. Dashboard, Penjualan, Smart Import, Undo dan modul lain
-masih memakai transaksi demo. Gunakan **akun dan data sintetis saja**.
+Next.js 16 App Router dan TypeScript strict. Login, Data Stok dan Penjualan
+manual memakai Supabase uji lokal. Dashboard, laba bersih di sidebar, Smart
+Import, Riwayat Import, Undo dan modul lain masih memakai transaksi demo.
+Gunakan **akun dan data sintetis saja**.
 
 ## Menjalankan
 
@@ -17,12 +18,15 @@ pnpm build
 pnpm start:local
 ```
 
-Buka [http://127.0.0.1:3001/stok](http://127.0.0.1:3001/stok).
+Buka [Penjualan](http://127.0.0.1:3001/penjualan) dengan `sales@example.invalid`
+atau [Data Stok](http://127.0.0.1:3001/stok) dengan `owner@example.invalid`.
 `start:local` mengisi konfigurasi saat proses berjalan. Tidak perlu menyalin
 `.env.local`. Setiap eksekusi membuat **database sementara baru**. Refresh
 browser mempertahankan sesi dan perubahan. Menghentikan proses dengan Ctrl+C
-mengakhiri lingkungan beserta data uji tersebut. Jalankan hanya satu skrip
-native pada satu waktu. Untuk pengembangan dengan pemuatan ulang kode,
+mengakhiri lingkungan beserta data uji tersebut. Jika server lama masih
+berjalan, pertahankan direktori build dan klasternya selama eksperimen
+masih dibutuhkan. Lihat [pengujian terpisah](#verifikasi-tahap-3).
+Untuk pengembangan dengan pemuatan ulang kode,
 `pnpm dev:local` dapat menggantikan build dan start jika tidak ada `next dev`
 lain di direktori ini. Next.js membatasi satu server dev per direktori.
 
@@ -31,6 +35,7 @@ lain di direktori ini. Next.js membatasi satu server dev per direktori.
 | `owner@example.invalid` | Flocktow Uji A: tiga SKU, 15 unit, tiga mutasi |
 | `other@example.invalid` | Flocktow Uji B: katalog kosong, dapat menambah produk |
 | `empty@example.invalid` | Akun tanpa bisnis, pesan kesalahan dan penulisan diblokir |
+| `sales@example.invalid` | Flocktow Uji Penjualan: tiga SKU, dua pesanan selesai tanggal 19 Desember 2026, saldo 9, 2 dan 0 unit |
 
 Lihat [penyiapan database dan alternatif Docker](../supabase/README.md).
 Aplikasi dibatasi ke localhost. API hanya menerima `127.0.0.1` atau `localhost`
@@ -46,7 +51,7 @@ hanya berlaku di mode ini; stok demo hanya dapat ditinjau.
 - `src/app/`, `src/features/auth/`, `src/proxy.ts`, `src/lib/supabase/`:
   login, logout, cookie HttpOnly, penyegaran sesi, pengecekan `getUser()` per
   permintaan dan dukungan URL lama. Perubahan sesi diberitahukan ke tab lain.
-  Login serta akses inventaris dari aplikasi melewati Next.js. Klien browser
+  Login serta akses inventaris dan penjualan melewati Next.js. Klien browser
   terpisah, tanpa persistensi, digunakan untuk menguji izin publik Data API.
   `next.config.ts` menonaktifkan pencatatan argumen Server Functions dan cache
   respons saat kode diperbarui di mode pengembangan.
@@ -59,6 +64,19 @@ hanya berlaku di mode ini; stok demo hanya dapat ditinjau.
   katalog, mengedit kolom master atau memanggil satu RPC. Stok tidak diubah
   lewat edit master. Bila respons penyimpanan hilang, periksa riwayat sebelum
   mengulang. RPC asli tidak memiliki kunci idempotensi untuk permintaan terpisah.
+- `src/app/(dashboard)/penjualan/`, `src/features/sales/`: katalog bisnis yang
+  sama dengan Data Stok, daftar pesanan manual, detail, tambah, edit, pembatalan,
+  status pengiriman/pembayaran, empat KPI, pencarian, filter dan ekspor CSV.
+  Server membaca pesanan beserta rincian dan versi dalam satu kueri per halaman
+  PostgREST. Rincian tidak lengkap, katalog gagal, atau akun tanpa bisnis
+  memblokir formulir. Batas lokal: 10.000 pesanan manual dan 100 baris per
+  pesanan. Filter periode, pencarian dan pagination diterapkan di browser.
+- `src/components/table.tsx`, `src/lib/csv.ts`: pengurutan pada halaman aktif,
+  10 baris per halaman dan ekspor seluruh hasil filter. CSV Penjualan memakai
+  kolom HTML lama: satu baris per item, diskon dan biaya tingkat pesanan
+  diulangi pada setiap baris. Hitung keduanya sekali per nomor pesanan.
+  Format ini tidak memuat status transaksi, sehingga ekspor hanya mencakup
+  pesanan selesai.
 - `src/components/`, `src/lib/`: sidebar, topbar, tema, periode, notifikasi,
   toast, dialog, drawer dan format Indonesia. `src/styles/flocktow.css`
   berasal dari `../index.html` melalui `scripts/extract-styles.mjs`.
@@ -67,11 +85,13 @@ hanya berlaku di mode ini; stok demo hanya dapat ditinjau.
   campaign menggunakan React Hook Form dan Zod. Grafik mingguan dan bulanan
   dapat menampilkan periode kosong. Detail Produk Terlaris memakai katalog
   demo yang sama dengan peringkat. Slot ikon yang kosong pada acuan dipertahankan.
-- `src/app/[menu]/route.ts`, `src/features/preview/legacy.ts`: lima menu lain
-  membuka pratinjau HTML sementara. Penjualan, Operasional, Investasi, Keuangan dan
-  Absensi memakai `../references/index.smart-import.html`. Fitur lokal HTML
-  seperti Smart Import dan Undo tetap berjalan di penyimpanan demo browser.
-  Migrasi modul-modul ini mengikuti Tahap 3–6.
+- `src/app/[menu]/route.ts`, `src/features/preview/legacy.ts`: Operasional,
+  Investasi, Keuangan dan Absensi memakai `../references/index.smart-import.html`.
+  **Smart Import** dan **Riwayat Import** di Penjualan membuka
+  `/pratinjau-impor?buka=impor` atau `?buka=riwayat`. Impor dan Undo hanya
+  memengaruhi demo lokal per akun. **Kembali ke Penjualan Supabase** membuka
+  daftar manual. Dalam mode demo Tahap 1, `/penjualan` tetap membuka HTML
+  lewat penulisan ulang URL di proxy.
 - `package.json`, `pnpm-lock.yaml` dan konfigurasi di `web/` mengunci perangkat
   build dan pengujian. Lihat [bukti Tahap 0](tests/ACUAN.md) dan
   [roadmap](../FLOCKTOW_HANDOFF.md).
@@ -86,7 +106,7 @@ ada di `../backup/example-csv/`.
 Preferensi memakai `flocktow_theme` dan `flocktow_period`. Rentang tanggal,
 campaign dan transaksi demo memakai prefiks `flocktow_stage2_<id>_` per akun
 uji atau `flocktow_stage1_` untuk regresi demo. Reset hanya memulihkan demo
-dan periode. Stok Supabase tidak disimpan di `localStorage`. Kunci lama
+dan periode. Produk serta pesanan Supabase tidak disimpan di `localStorage`. Kunci lama
 `flocktow_business_dashboard_v1_user_<id>` tidak diakses. Pengujian HTML asli
 menonaktifkan jaringan dan mengganti konfigurasi dalam memori; jangan membuka
 HTML asli secara langsung karena bisa menghubungi proyek aktif.
@@ -202,3 +222,81 @@ SQL arsip, empat XLSX, CSS aplikasi dan data pengguna tetap di tempatnya.
 Untuk mengakhiri uji, hentikan proses lokal. Untuk meninjau Tahap 1, jalankan
 mode demo atau gunakan salinan Git `e0f6642` terpisah. Tidak ada perubahan
 database produksi yang perlu dipulihkan.
+
+## Verifikasi Tahap 3
+
+Basis `development` di `eccb1f9`, 22 Desember 2026. Gunakan salinan terpisah
+dari sumber kerja beserta `../supabase/`, `../index.html`, `../references/`
+dan `../backup/example-csv/` bila ada `start:local` yang masih dipakai.
+Jangan salin `.env.local`, `.next` atau `node_modules`. Jalankan dari `web/`
+dengan Chromium Playwright sudah terpasang:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm exec eslint .
+pnpm typecheck
+pnpm exec vitest run
+pnpm build
+pnpm exec playwright test
+pnpm test:db --alternate
+pnpm test:local --alternate
+```
+
+Opsi `--alternate` memilih port lokal `54321`–`54324`. Jalankan kedua
+perintah tersebut bergantian. Masing-masing membuat klaster kosong, memuat
+migrasi inventaris lalu `20261222010000_sales.sql` dan seed, serta menghapus
+klaster saat selesai. Playwright memakai `3210` untuk demo dan `3211` untuk
+aplikasi Supabase. Pada pengujian Windows, instalasi offline memakai store
+pnpm yang sudah terisi. Next.js mengabaikan `package-lock.json` di direktori
+home di luar salinan uji.
+
+### Penjualan manual
+
+- Di `sales@example.invalid`, pilih **Bulan terakhir data** atau rentang
+  yang mencakup 19 Desember 2026. Daftar awal berisi dua pesanan, omzet
+  Rp139.000, HPP Rp128.000, laba kotor Rp11.000 dan margin 7,9%. Periode
+  terbaru Penjualan mengikuti pesanan bisnis. Dashboard dan laba sidebar
+  masih mengikuti periode data demo. Tanggal custom dibagi per akun.
+- Pilihan standar **Semua status** mengikuti daftar pesanan selesai di HTML.
+  Gunakan **Draft** atau **Batal** untuk membuka riwayat tersebut secara
+  terpisah. Kedua status ini tidak menambah omzet atau HPP. Pembatalan
+  bersifat final. Profit kotor adalah subtotal dikurangi diskon dan HPP;
+  biaya platform ditampilkan terpisah. Perhitungan memakai satuan 0,01 rupiah.
+- Contoh uji dua SKU: saldo 9 dan 2. Permintaan 2 dan 3 unit ditolak seluruhnya.
+  Menyimpan 2 dan 1 unit mengubah saldo menjadi 7 dan 1. Edit SKU pertama
+  menjadi 3 unit mengubah saldo menjadi 6 dan 1. Pembatalan memulihkan 9 dan 2.
+  Perubahan HPP master Rp32.000 → Rp37.000 hanya berlaku pada baris baru.
+- Satu formulir tambah memakai satu UUID permintaan. Jika respons hilang,
+  ulangi isi yang sama tanpa menutup formulir atau periksa daftar dan mutasi
+  sebelum membuka formulir baru. Edit dan pembatalan yang berkonflik dengan
+  perubahan di tab lain ditolak. Muat ulang dan periksa versi terkini.
+- Impor empat XLSX dan Undo di pratinjau memeriksa 24 pesanan dan laba
+  Rp980.115. Pengujian membandingkan pesanan, item, produk dan mutasi
+  Supabase sebelum impor, sesudah impor dan sesudah Undo. Parser masih
+  berasal dari HTML Smart Import. Tahap 4 dan 5 belum dimulai.
+
+### Hasil dan pemulihan Tahap 3
+
+| Pemeriksaan | Hasil lokal |
+|---|---|
+| Instalasi dengan lockfile, ESLint, TypeScript strict, `next build` | Lulus |
+| Vitest | 25/25, termasuk enam tes perhitungan, validasi, periode dan CSV Penjualan |
+| Playwright HTML dan demo | 57/57: 31 skenario HTML dan 26 skenario aplikasi |
+| Playwright Supabase lokal | 36/36: 16 Auth/inventaris dan 20 Penjualan |
+| pgTAP | 86/86: 32 inventaris dan 54 penjualan, lulus juga pada klaster kedua |
+| Chromium Windows | [59/59 acuan](tests/ACUAN.md#tambahan-tahap-3--penjualan), termasuk 16 Penjualan, dua tema dan tiga ukuran |
+
+Uji integrasi mencakup respons HTTP 503 setelah transaksi berhasil, submit
+ganda, edit dan pembatalan bersamaan, dua keranjang dengan urutan SKU
+berlawanan, penolakan akses lintas Owner, pergantian akun, tab lama,
+produk nonaktif serta kegagalan pembacaan katalog. Uji visual memerlukan
+kecocokan dengan ambang warna nol untuk seluruh tampilan awal dan halaman
+penuh. Perbedaan pembulatan Chromium dan batas pengulangan dicatat di
+[acuan visual](tests/ACUAN.md#perbandingan-chromium-windows).
+
+Pengujian hanya memakai akun sintetis, Auth dan PostgREST lokal serta
+PostgreSQL sementara di Windows. Supabase hosted, Docker, scanner fisik,
+migrasi pengguna dan deployment belum diuji. Untuk meninjau Tahap 2, gunakan
+salinan Git `eccb1f9` dan klaster kosong terpisah dengan migrasi dan seed
+dari revisi tersebut. Jangan memakai ulang klaster eksperimen atau menurunkan
+versi skema yang menyimpan data. Tidak ada perubahan produksi untuk dipulihkan.

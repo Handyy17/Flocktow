@@ -28,7 +28,6 @@ if (TEMP / "opencode").is_dir():
     TEMP /= "opencode"
 CACHE = TEMP / "flocktow-tools-v2"
 HOST = "127.0.0.1"
-API = f"http://{HOST}:55431"
 KEY = "sb_publishable_" + secrets.token_urlsafe(24)
 
 
@@ -41,7 +40,7 @@ def download(name, url, digest):
     return file
 
 
-def tools():
+def tools(work):
     CACHE.mkdir(parents=True, exist_ok=True)
     auth = CACHE / "auth-2.200.0.exe"
     if not auth.exists():
@@ -63,10 +62,10 @@ def tools():
     rest = download("postgrest.zip", "https://github.com/PostgREST/postgrest/releases/download/v16.8/postgrest-v16.8-windows-x86-64.zip",
                     "e78d098287053bd4cdc81158a96028f45257210a2509e4f47828c22ac648e750")
     with zipfile.ZipFile(rest) as archive:
-        archive.extract("postgrest.exe", CACHE)
+        archive.extract("postgrest.exe", work)
     tap = download("pgtap.sql.in", "https://raw.githubusercontent.com/theory/pgtap/v1.3.4/sql/pgtap.sql.in",
                    "383ecd73edfd1c7ed5f3b835134ee1fe74e201ee31599346c92ea029b65dcdce")
-    return auth, CACHE / "postgrest.exe", tap.read_text(encoding="utf8")
+    return auth, work / "postgrest.exe", tap.read_text(encoding="utf8")
 
 
 class Gateway(http.server.BaseHTTPRequestHandler):
@@ -86,9 +85,15 @@ class Gateway(http.server.BaseHTTPRequestHandler):
                    if k.lower() not in ("host", "connection", "accept-encoding", "apikey")
                    and v != "Bearer " + KEY}
         body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
-        with contextlib.closing(http.client.HTTPConnection(HOST, 55433 if prefix == "auth" else 55434, timeout=15)) as upstream:
+        port = self.server.server_port + (2 if prefix == "auth" else 3)
+        with contextlib.closing(http.client.HTTPConnection(HOST, port, timeout=15)) as upstream:
             upstream.request(self.command, "/" + path, body, headers)
             res = upstream.getresponse()
+            # Simulate a lost acknowledgement only after PostgreSQL committed.
+            if (self.command == "POST" and prefix == "rest" and path.split("?")[0] == "rpc/flocktow_create_sale"
+                    and 200 <= res.status < 300 and self.server.sale_response_marker and self.server.sale_response_marker.exists()):
+                res.read()
+                return self.send_error(503)
             self.send_response(res.status)
             for name, value in res.getheaders():
                 if name.lower() not in ("connection", "transfer-encoding", "server", "date"):
@@ -117,12 +122,19 @@ def start(stack, executable, env, port, work):
     raise RuntimeError(f"Timeout starting {executable.name}")
 
 
-def run(task, stack):
-    auth, rest, tap = tools()
-    for port in range(55431, 55435):
+def run(task, stack, alternate=False):
+    # An interactive instance may contain unsaved user experiments. Never
+    # reuse its cluster, executable, or ports for integration tests.
+    if alternate and task in ("start", "dev"):
+        raise ValueError("Alternate ports are for automated checks only")
+    api_port = 54321 if alternate else 55431
+    db_port, auth_port, rest_port = range(api_port + 1, api_port + 4)
+    api = f"http://{HOST}:{api_port}"
+    for port in range(api_port, api_port + 4):
         with socket.socket() as sock:
             sock.bind((HOST, port))
     work = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="flocktow-", dir=TEMP)))
+    auth, rest, tap = tools(work)
     db = work / "pg"
     pw, jwt = secrets.token_hex(24), secrets.token_hex(32)
     password = work / "pw"
@@ -133,12 +145,12 @@ def run(task, stack):
     env["PATH"] = pg_bin + os.pathsep + env["PATH"]
     subprocess.run(["initdb", "-D", db, "-U", "postgres", "--pwfile", password, "-A", "scram-sha-256",
                     "-E", "UTF8", "--locale=C"], check=True, env=env, stdout=subprocess.DEVNULL)
-    subprocess.run(["pg_ctl", "-D", db, "-l", work / "pg.log", "-o", f"-h {HOST} -p 55432", "-w", "start"],
+    subprocess.run(["pg_ctl", "-D", db, "-l", work / "pg.log", "-o", f"-h {HOST} -p {db_port}", "-w", "start"],
                    check=True, env=env, stdout=subprocess.DEVNULL)
     stack.callback(subprocess.run, ["pg_ctl", "-D", db, "-m", "fast", "-w", "stop"], env=env, check=True)
 
     def sql(text):
-        return subprocess.run(["psql", "-XqAt", "-v", "ON_ERROR_STOP=1", "-h", HOST, "-p", "55432",
+        return subprocess.run(["psql", "-XqAt", "-v", "ON_ERROR_STOP=1", "-h", HOST, "-p", str(db_port),
                                "-U", "postgres", "-d", "postgres"], check=True, input=text, encoding="utf8",
                               env=dict(env, PGPASSWORD=pw, PGCLIENTENCODING="UTF8"), stdout=subprocess.PIPE).stdout
 
@@ -154,9 +166,9 @@ def run(task, stack):
         create extension pgcrypto with schema extensions;
         grant usage on schema auth, extensions to anon, authenticated;
     """)
-    uri = f":{pw}@{HOST}:55432/postgres?sslmode=disable"
+    uri = f":{pw}@{HOST}:{db_port}/postgres?sslmode=disable"
     auth_env = dict(env, DATABASE_URL="postgres://supabase_auth_admin" + uri, GOTRUE_DB_DRIVER="postgres",
-                    GOTRUE_API_HOST=HOST, PORT="55433", API_EXTERNAL_URL=API + "/auth/v1",
+                    GOTRUE_API_HOST=HOST, PORT=str(auth_port), API_EXTERNAL_URL=api + "/auth/v1",
                     GOTRUE_SITE_URL="http://127.0.0.1:3001", GOTRUE_DISABLE_SIGNUP="true",
                     GOTRUE_EXTERNAL_EMAIL_ENABLED="true", GOTRUE_JWT_SECRET=jwt, GOTRUE_JWT_EXP="3600",
                     GOTRUE_JWT_AUD="authenticated", GOTRUE_JWT_DEFAULT_GROUP_NAME="authenticated",
@@ -167,9 +179,9 @@ def run(task, stack):
     sql((SQL / "seed.sql").read_text(encoding="utf8"))
     if task == "types":
         result = subprocess.run(["node", "node_modules/supabase/dist/supabase.js", "gen", "types", "--schema", "public",
-                                 f"--remote=postgresql://postgres@{HOST}:55432/postgres?sslmode=disable"],
+                                 f"--remote=postgresql://postgres@{HOST}:{db_port}/postgres?sslmode=disable"],
                                 cwd=WEB, env=dict(env, PGPASSWORD=pw), stdout=subprocess.PIPE)
-        if result.returncode or b"flocktow_change_stock" not in result.stdout:
+        if result.returncode or b"flocktow_change_stock" not in result.stdout or b"flocktow_create_sale" not in result.stdout:
             raise RuntimeError("Type generation failed")
         (WEB / "src/lib/supabase/database.types.ts").write_bytes(result.stdout)
         return
@@ -184,18 +196,20 @@ def run(task, stack):
             raise RuntimeError(test.name)
     if task == "db":
         return
-    start(stack, auth, auth_env, 55433, work)
+    start(stack, auth, auth_env, auth_port, work)
     start(stack, rest, dict(env, PGRST_DB_URI="postgres://authenticator" + uri, PGRST_DB_ANON_ROLE="anon",
-                           PGRST_JWT_SECRET=jwt, PGRST_SERVER_HOST=HOST, PGRST_SERVER_PORT="55434",
-                           PGRST_DB_MAX_ROWS="1000", PGRST_LOG_LEVEL="error"), 55434, work)
-    gateway = stack.enter_context(http.server.ThreadingHTTPServer((HOST, 55431), Gateway))
+                           PGRST_JWT_SECRET=jwt, PGRST_SERVER_HOST=HOST, PGRST_SERVER_PORT=str(rest_port),
+                           PGRST_DB_MAX_ROWS="1000", PGRST_LOG_LEVEL="error"), rest_port, work)
+    gateway = stack.enter_context(http.server.ThreadingHTTPServer((HOST, api_port), Gateway))
     gateway.outage_marker = work / "catalog-offline" if task == "test" else None
+    gateway.sale_response_marker = work / "sale-response-lost" if task == "test" else None
     threading.Thread(target=gateway.serve_forever, daemon=True).start()
     stack.callback(gateway.shutdown)
-    app = dict(env, NEXT_PUBLIC_SUPABASE_URL=API, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=KEY,
+    app = dict(env, NEXT_PUBLIC_SUPABASE_URL=api, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=KEY,
                NEXT_TELEMETRY_DISABLED="1", FLOCKTOW_MODE="supabase")
     if gateway.outage_marker:
         app["FLOCKTOW_TEST_OUTAGE_MARKER"] = str(gateway.outage_marker)
+        app["FLOCKTOW_TEST_SALE_RESPONSE_MARKER"] = str(gateway.sale_response_marker)
     command = (["node_modules/next/dist/bin/next", task, "-H", HOST, "-p", "3001"] if task in ("start", "dev") else
                ["node_modules/@playwright/test/cli.js", "test", "--config=playwright.supabase.config.ts"])
     raise SystemExit(subprocess.call(["node", *command], cwd=WEB, env=app))
@@ -204,5 +218,7 @@ def run(task, stack):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("task", choices=["dev", "start", "test", "db", "types"])
+    parser.add_argument("--alternate", action="store_true", help="Use free loopback ports 54321–54324 for tests")
+    args = parser.parse_args()
     with contextlib.ExitStack() as cleanup:
-        run(parser.parse_args().task, cleanup)
+        run(args.task, cleanup, args.alternate)

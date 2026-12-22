@@ -100,6 +100,145 @@ export type Database = {
           },
         ];
       };
+      sales_order_items: {
+        Row: {
+          business_id: string;
+          id: string;
+          name: string;
+          order_id: string;
+          position: number;
+          product_id: string;
+          qty: number;
+          sku: string;
+          unit_cost: number;
+          unit_price: number;
+          variant: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          business_id: string;
+          id?: string;
+          name: string;
+          order_id: string;
+          position: number;
+          product_id: string;
+          qty: number;
+          sku: string;
+          unit_cost: number;
+          unit_price: number;
+          variant: string;
+        };
+        Update: {
+          business_id?: string;
+          id?: string;
+          name?: string;
+          order_id?: string;
+          position?: number;
+          product_id?: string;
+          qty?: number;
+          sku?: string;
+          unit_cost?: number;
+          unit_price?: number;
+          variant?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "sales_order_items_business_id_order_id_fkey";
+            columns: ["business_id", "order_id"];
+            isOneToOne: false;
+            referencedRelation: "sales_orders";
+            referencedColumns: ["business_id", "id"];
+          },
+          {
+            foreignKeyName: "sales_order_items_business_id_product_id_fkey";
+            columns: ["business_id", "product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["business_id", "id"];
+          },
+        ];
+      };
+      sales_orders: {
+        Row: {
+          business_id: string;
+          created_at: string;
+          created_by: string;
+          customer: string;
+          discount: number;
+          fee: number;
+          id: string;
+          item_count: number;
+          method: string;
+          notes: string;
+          order_date: string;
+          order_number: string;
+          pay_status: string;
+          platform: string;
+          request_hash: string | null;
+          request_id: string | null;
+          ship_status: string;
+          source: string;
+          state: string;
+          updated_at: string;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          business_id: string;
+          created_at?: string;
+          created_by: string;
+          customer: string;
+          discount: number;
+          fee: number;
+          id?: string;
+          item_count: number;
+          method: string;
+          notes: string;
+          order_date: string;
+          order_number: string;
+          pay_status: string;
+          platform: string;
+          request_hash?: string | null;
+          request_id?: string | null;
+          ship_status: string;
+          source: string;
+          state: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Update: {
+          business_id?: string;
+          created_at?: string;
+          created_by?: string;
+          customer?: string;
+          discount?: number;
+          fee?: number;
+          id?: string;
+          item_count?: number;
+          method?: string;
+          notes?: string;
+          order_date?: string;
+          order_number?: string;
+          pay_status?: string;
+          platform?: string;
+          request_hash?: string | null;
+          request_id?: string | null;
+          ship_status?: string;
+          source?: string;
+          state?: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "sales_orders_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: false;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       stock_movements: {
         Row: {
           actor_id: string;
@@ -163,6 +302,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      flocktow_cancel_sale: {
+        Args: { p_business_id: string; p_order_id: string; p_version: number };
+        Returns: string;
+      };
       flocktow_change_stock: {
         Args: {
           p_delta: number;
@@ -188,6 +331,19 @@ export type Database = {
           p_size?: string;
           p_sku: string;
           p_variant?: string;
+        };
+        Returns: string;
+      };
+      flocktow_create_sale: {
+        Args: { p_business_id: string; p_order: Json; p_request_id: string };
+        Returns: string;
+      };
+      flocktow_update_sale: {
+        Args: {
+          p_business_id: string;
+          p_order: Json;
+          p_order_id: string;
+          p_version: number;
         };
         Returns: string;
       };

@@ -30,7 +30,7 @@ export const currentSession = cache(async () => {
   return { account: { id: user.id, email: user.email }, client };
 });
 
-export async function requireSession(next?: "stok") {
+export async function requireSession(next?: "stok" | "penjualan") {
   const session = await currentSession();
   if (!session) redirect(next ? `/login?next=${next}` : "/login");
   return session;

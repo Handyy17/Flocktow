@@ -5,7 +5,7 @@ import { menus } from "@/lib/navigation";
 
 export async function GET(_request: Request, context: RouteContext<"/[menu]">) {
   const { menu } = await context.params;
-  const slug = menus.find(([id]) => id === menu)?.[0];
+  const slug = menu === "pratinjau-impor" ? "penjualan" : menus.find(([id]) => id === menu)?.[0];
   if (!slug || slug === "dashboard" || slug === "stok") notFound();
   const session = await currentSession();
   if (!session) redirect(`/login?next=${slug}`);

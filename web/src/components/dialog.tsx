@@ -5,8 +5,8 @@ import { Icon } from "./icon";
 
 const focusable = "button:enabled, input:enabled, select:enabled, textarea:enabled, a[href]";
 
-export function Dialog({ title, children, close, drawer = false, footer }: {
-  title: string; children: ReactNode; close: () => void; drawer?: boolean; footer?: ReactNode;
+export function Dialog({ title, children, close, drawer = false, wide = false, footer }: {
+  title: string; children: ReactNode; close: () => void; drawer?: boolean; wide?: boolean; footer?: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -34,7 +34,7 @@ export function Dialog({ title, children, close, drawer = false, footer }: {
   return (
     <div className={drawer ? "drawer-overlay" : "overlay"} ref={root}
       onClick={e => { if (e.target === e.currentTarget) close(); }} onKeyDown={handleKey}>
-      <section className={drawer ? "drawer" : "modal"} role="dialog" aria-modal="true" aria-label={title}>
+      <section className={drawer ? "drawer" : wide ? "modal wide" : "modal"} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">
           <h2>{title}</h2>
           <button className="iconbtn" aria-label={drawer ? "Tutup detail" : "Tutup dialog"} onClick={close}>

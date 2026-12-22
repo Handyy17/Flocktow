@@ -76,3 +76,46 @@ Tidak ada gambar acuan yang dibuat ulang dari Next.js.
 `pnpm test:e2e` membandingkan login serta dashboard dan `pnpm test:local`
 membandingkan Data Stok dengan data Supabase lokal. Tes menunggu pemuatan
 selesai dan memeriksa hanya ada satu judul sebelum membandingkan tampilan.
+
+## Tambahan Tahap 3 · Penjualan
+
+`reference.spec.ts` memeriksa SHA-256 `../../references/index.smart-import.html`
+dan mengganti klien jaringan dalam memori. Sebelum implementasi React,
+`sales-screens.ts` merekam 16 gambar `penjualan-*.png` dari HTML ini:
+enam area pandang, enam halaman penuh, drawer detail, edit, tambah, serta
+tabel kosong sesudah pencarian. Ukuran, waktu, bahasa, tema dan skala
+mengikuti Tahap 0. Pengujian juga mencakup lebar tepat di sekitar 1330,
+1080, 760 dan 420 px, modal 1000 px, drawer 550 px, fokus dan Escape.
+
+Pilih **Hari ini**, 19 Desember 2026 waktu Jakarta. Dua pesanan sintetis
+menghasilkan omzet Rp139.000, HPP Rp128.000, laba kotor Rp11.000 dan margin
+7,9%. Biaya platform Rp11.000 membuat kontribusi bersih kedua order nol
+sehingga laba demo di sidebar bisa dibandingkan. HTML membaca fixture lokal
+dan Next.js membaca bisnis `sales@example.invalid` dari `seed.sql` melalui
+Supabase uji. Pengujian visual dijalankan sebelum tes yang mengubah fixture.
+
+### Perbandingan Chromium Windows
+
+- Total 59 PNG. `maxDiffPixels: 0` untuk semua gambar, ambang warna `0`
+  untuk 51 gambar termasuk seluruh area pandang awal dan halaman penuh.
+  Delapan keadaan interaktif memakai `0.01`: tujuh dari tahap sebelumnya
+  dan `penjualan-kosong` (teramati delapan piksel di sudut panel dengan
+  perbedaan satu tingkat RGB setelah input pencarian).
+- Pada HTML asli, hasil potong halaman penuh dan gambar area pandang
+  juga bisa berbeda satu tingkat warna: stok 1024, penjualan 1024 dan 390
+  dalam kedua tema. Di Next.js perbedaan tepi setelah render parsial
+  mencapai dua tingkat, termasuk di sekitar topbar Penjualan.
+- `screens.ts` membatasi pemuatan ulang ke pengujian Supabase untuk area
+  pandang awal Penjualan dan stok 1024. Playwright mencatat `repaint` pada
+  setiap pengulangan dan memberi waktu maksimal 12 detik untuk memperoleh
+  kecocokan pada ambang nol. Halaman penuh diuji sesudahnya pada kunjungan
+  yang sama. Pengulangan ini tidak mencakup HTML acuan, dialog, interaksi,
+  atau transaksi. Tidak ada CSS yang diganti, area yang disembunyikan, atau
+  PNG yang dihasilkan dari Next.js untuk acuan.
+- Pemeriksaan berulang terpisah: 24/24 skenario HTML stok dan penjualan
+  (dua putaran) serta 48/48 skenario visual Supabase (empat putaran).
+  Dalam pengujian lengkap terakhir, `stok-1024-dark` dan `penjualan-390-dark`
+  memerlukan pemuatan ulang. Selisih awal masing-masing maksimal satu dan
+  dua tingkat RGB. Keduanya kemudian lulus dengan ambang warna `0`.
+  Jalankan `pnpm test:reference` untuk memeriksa semua 31 skenario HTML.
+  [Panduan pengujian Tahap 3](../README.md#verifikasi-tahap-3).

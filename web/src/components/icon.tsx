@@ -20,7 +20,8 @@ const symbols = {
   eye: <><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></>,
   logout: <path d="M10 17l5-5-5-5M15 12H3M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" />,
   search: <><circle cx="11" cy="11" r="7" /><path d="m16 16 5 5" /></>,
-  download: null, "scan-line": null,
+  clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l4 2" /></>,
+  upload: null, download: null, "scan-line": null,
   plus: null, menu: null, x: null, check: null, "arrow-right": null, "trending-up": null, activity: null,
 };
 

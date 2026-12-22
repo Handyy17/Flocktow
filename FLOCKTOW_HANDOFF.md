@@ -4,9 +4,9 @@
 
 **Keputusan proyek** — Gunakan Next.js 16 App Router, TypeScript strict, dan Supabase. Pertahankan tampilan dan alur kerja Flocktow. Mulai dari login serta Data Stok, lanjutkan ke Penjualan, Smart Import, Riwayat Import, dan Undo Import. Impor Excel Shopee dan TikTok Shop tetap menjadi prioritas.
 
-**Status** — Tahap 0–2 lulus di lingkungan lokal. [Aplikasi dan hasil pengujian](web/README.md#verifikasi-tahap-2) tersedia di `web/`. Login dan Data Stok memakai Supabase uji dengan akun sintetis. Dashboard, Penjualan, Smart Import dan Undo masih memakai data demo per akun. Kedua HTML asli tetap terpisah: versi inventaris di root dan versi Smart Import beserta Undo di `references/`. Tidak ada akses ke database produksi.
+**Status** — Tahap 0–3 lulus di lingkungan lokal. [Aplikasi dan hasil pengujian](web/README.md#verifikasi-tahap-3) tersedia di `web/`. Login, Data Stok dan Penjualan manual memakai Supabase uji dengan akun sintetis. Dashboard, laba sidebar, Smart Import, Riwayat Import dan Undo masih memakai data demo per akun. Kedua HTML asli tetap terpisah: versi inventaris di root dan versi Smart Import beserta Undo di `references/`. Tidak ada akses ke database produksi.
 
-**Titik lanjut** — Tahap 3 belum dimulai. Langkah pertama saat tahap itu disetujui: petakan produk demo pada formulir Penjualan ke UUID katalog bisnis dan susun uji transaksi manual, pembatalan dan HPP historis di database sementara.
+**Titik lanjut** — Tahap 4 belum dimulai. Setelah disetujui, mulai dari pengujian deteksi lembar dan pemetaan kolom empat XLSX sintetis terhadap parser HTML Smart Import. Pertahankan pratinjau terisolasi hingga alur impor dan Undo lulus di database uji. Jangan menghentikan server interaktif yang masih dipakai untuk eksperimen.
 
 ## 1. Mulai di OpenCode
 
@@ -196,9 +196,13 @@ Jalankan bertahap dan simpan setiap tahap sebagai perubahan yang bisa ditinjau t
 
 ### Tahap 3–5 · Penjualan, Smart Import, dan Undo
 
-- [ ] **3 · Penjualan dan katalog tunggal.** Buat migrasi tambahan di lokal, kebijakan RLS, dan RPC penjualan. Petakan `db.products` ke produk bisnis aktif di semua form. Pisahkan pesanan manual, CSV Flocktow, dan riwayat marketplace. **Lulus bila** penjualan manual selesai memotong stok satu kali, pembatalan mengembalikannya satu kali, dan stok tidak cukup menggagalkan seluruh transaksi. Pastikan HPP lama tetap saat master berubah.
+- [x] **3 · Penjualan dan katalog tunggal.** Buat migrasi tambahan di lokal, kebijakan RLS, dan RPC penjualan. Petakan `db.products` ke produk bisnis aktif di semua form. Pisahkan pesanan manual, CSV Flocktow, dan riwayat marketplace. **Lulus bila** penjualan manual selesai memotong stok satu kali, pembatalan mengembalikannya satu kali, dan stok tidak cukup menggagalkan seluruh transaksi. Pastikan HPP lama tetap saat master berubah. [Bukti Tahap 3](web/README.md#verifikasi-tahap-3).
 - [ ] **4 · Smart Import.** Pindahkan parser dan aturan bisnis ke modul yang bisa diuji tanpa DOM. Selesaikan mode pratinjau dahulu, lalu pengiriman per bagian dan konfirmasi transaksi di database uji. **Lulus bila** semua angka bagian 8 cocok, penghasilan bisa masuk lebih dahulu, impor ulang aman, dan stok historis tetap.
 - [ ] **5 · Riwayat dan Undo.** Selesaikan tampilan riwayat dan RPC pembatalan. Uji lintas sesi dan lintas perangkat pada akun uji yang sama. **Lulus bila** perubahan yang tidak terkait, termasuk edit manual dan stok, tetap utuh. Konflik dan klik ganda tidak menghasilkan pembatalan sebagian. Rilis impor yang bisa menulis data bersama kemampuan Undo setelah keduanya lolos.
+
+**Catatan Tahap 3 (22 Desember 2026)** — Basis `development` di `eccb1f9`. [Migrasi lokal](supabase/migrations/20261222010000_sales.sql) menambah pesanan, rincian, RLS dan RPC buat/edit/batal. [Modul Penjualan](web/src/features/sales/) memakai UUID produk Data Stok, HPP historis per baris, kunci permintaan dan versi pesanan. Satu mutasi per perubahan saldo SKU, termasuk saat permintaan diulang setelah respons hilang. RPC manual menolak sumber `flocktow_csv` dan `marketplace`. Ekspor CSV hanya untuk pesanan selesai. `/pratinjau-impor` menjalankan HTML terisolasi untuk Smart Import, Riwayat dan Undo.
+
+Validasi Windows dengan salinan build dan klaster sementara terpisah: instalasi terkunci, lint, TypeScript strict, build, 25 tes unit, 57 tes HTML/demo, 36 tes Supabase dan 86 pemeriksaan pgTAP lulus. [59 acuan visual](web/tests/ACUAN.md#tambahan-tahap-3--penjualan) termasuk 16 gambar Penjualan dari HTML asli. Perbedaan warna tepi Chromium, pengulangan terbatas dan cara kembali ke Tahap 2 tercatat di `web/`. Belum ada verifikasi hosted, Docker atau scanner fisik.
 
 ### Tahap 6–8 · Laporan dan peralihan
 
@@ -240,7 +244,7 @@ Rp980.115 masih sebelum biaya operasional dan penyusutan. Tarif dalam data uji a
 
 ## 9. Daftar uji penerimaan
 
-Pengujian logika JavaScript versi lokal dengan simulasi DOM dan penyimpanan telah berhasil untuk skenario berikut. Kotak di bawah melacak pengujian ulang setelah migrasi fitur terkait ke Next.js. Hingga Tahap 2, pengujian impor dan Undo masih menggunakan parser HTML lama dengan penyimpanan demo terisolasi. Pengujian Supabase lokal mencakup Auth dan inventaris.
+Pengujian logika JavaScript versi lokal dengan simulasi DOM dan penyimpanan telah berhasil untuk skenario berikut. Kotak di bawah melacak pengujian ulang setelah migrasi fitur terkait ke Next.js. Hingga Tahap 3, pengujian impor dan Undo masih menggunakan parser HTML lama dengan penyimpanan demo terisolasi. Pengujian Supabase lokal mencakup Auth, inventaris, penjualan manual dan verifikasi bahwa pratinjau impor tidak mengubah keempat tabel produk, mutasi, pesanan serta rincian.
 
 - [ ] Impor empat file sekaligus. Cocokkan jumlah dan nominal pada bagian 8. Stok fisik tetap.
 - [ ] Impor ulang file identik. Tidak ada perubahan atau duplikasi.
@@ -260,7 +264,7 @@ Pengujian logika JavaScript versi lokal dengan simulasi DOM dan penyimpanan tela
 
 ### Perintah pemeriksaan untuk OpenCode
 
-Gunakan dari `web/` setelah dependensi dan Chromium tersedia. Dua perintah terakhir membuat klaster sementara masing-masing di Windows. Hentikan `start:local` atau `dev:local` dahulu. Alternatif dengan Docker dan perintah CLI lokal `pnpm exec supabase test db --workdir ..` dijelaskan di [panduan Supabase uji](supabase/README.md).
+Gunakan dari `web/` setelah dependensi dan Chromium tersedia. Jika `start:local` atau `dev:local` sedang dipakai, gunakan salinan sumber dan build terpisah. Dua perintah terakhir membuat klaster sementara masing-masing di Windows pada port `54321`–`54324`; jalankan bergantian. Alternatif Docker dan perintah CLI lokal `pnpm exec supabase test db --workdir ..` dijelaskan di [panduan Supabase uji](supabase/README.md).
 
 ```sh
 pnpm exec eslint .
@@ -268,8 +272,8 @@ pnpm typecheck
 pnpm exec vitest run
 pnpm build
 pnpm exec playwright test
-pnpm test:db
-pnpm test:local
+pnpm test:db --alternate
+pnpm test:local --alternate
 ```
 
 Jika satu alat belum tersedia, laporkan tes yang belum berjalan dan selesaikan pemeriksaan lain yang tidak bergantung padanya. Pada akhir setiap sesi, catat tahap terakhir yang terbukti lulus, berkas yang berubah, hasil uji nyata, dan tugas terkecil yang dapat dilanjutkan.

@@ -41,6 +41,13 @@ export async function legacyPreview(menu: PreviewMenu, account: Account) {
   script = cut(script, "function navPage(", "function render()");
   script = cut(script, "window.addEventListener('hashchange'", "setInterval(");
   script = script.replace("db=demoData();save();appState.filters={}", "resetPreview();appState.filters={}");
+  const importPreview = menu === "penjualan" && account.id !== "synthetic";
+  if (importPreview) {
+    // Keep the original controls in place. The preview cannot create manual
+    // orders; both add buttons lead back to the business catalog instead.
+    script = script.replaceAll("'Tambah Penjualan'", "'Kembali ke Penjualan Supabase'")
+      .replace("'Kelola transaksi dan status pesanan'", "'Pratinjau demo lokal · Impor dan Undo tidak mengubah stok Supabase'");
+  }
   if (/authClient|FLOCKTOW_SUPABASE_CONFIG|sb_publishable_|supabase\.co|cdn\.jsdelivr|flocktow_business_dashboard_v1|<\/script/i.test(styles + script)) {
     throw Error("Pratinjau tidak terisolasi.");
   }
@@ -113,6 +120,17 @@ export async function legacyPreview(menu: PreviewMenu, account: Account) {
       authChanges.onmessage = () => location.reload();
       useHash();
       render();
+      if (${importPreview}) {
+        document.addEventListener("click", event => {
+          if (event.target.closest('[data-action="openOrder"], [data-action="edit"][data-kind="order"]')) {
+            event.stopImmediatePropagation();
+            navPage("penjualan");
+          }
+        }, true);
+        if (query.get("buka") === "riwayat") Smart.historyView();
+        if (query.get("buka") === "impor") Smart.open();
+        toast("Pratinjau demo lokal. Impor dan Undo tidak mengubah penjualan atau stok Supabase.");
+      }
       if (query.get("welcome") === "1") {
         history.replaceState(null,"",location.pathname);
         toast("Login berhasil. Selamat datang di Flocktow.");

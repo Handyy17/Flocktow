@@ -6,8 +6,8 @@ import { today } from "@/lib/format";
 import { WorkspaceProvider } from "@/components/workspace";
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
-  const stock = (await headers()).get("x-flocktow-path") === "/stok";
-  const { account } = await requireSession(stock ? "stok" : undefined);
+  const path = (await headers()).get("x-flocktow-path");
+  const { account } = await requireSession(path === "/stok" ? "stok" : path === "/penjualan" ? "penjualan" : undefined);
   return (
     <WorkspaceProvider key={account.id} account={account} initial={demoData()} day={today()}>
       {children}

@@ -9,7 +9,7 @@ import { useWorkspace } from "./workspace";
 import { Icon } from "./icon";
 
 function Sidebar({ open, settings, close, active }: {
-  open: boolean; settings: () => void; close: () => void; active: "dashboard" | "stok";
+  open: boolean; settings: () => void; close: () => void; active: "dashboard" | "stok" | "penjualan";
 }) {
   const { email, stats, toast } = useWorkspace();
   const [start, end] = stats.range;
@@ -100,13 +100,15 @@ function PeriodSelect() {
 
 type Dropdown = "notifications" | "settings" | null;
 
-export function Shell({ children, stock }: {
+export function Shell({ children, stock, sales }: {
   children: ReactNode;
   stock?: { add?: () => void; disabled: boolean; low: number };
+  sales?: { add?: () => void; disabled: boolean; low: number; unsent: number };
 }) {
   const { light, toggleTheme, reset, data, currentDay } = useWorkspace();
-  const { low: demoLow, unsent, late } = notifications(data, currentDay);
-  const low = stock?.low ?? demoLow;
+  const { low: demoLow, unsent: demoUnsent, late } = notifications(data, currentDay);
+  const low = stock?.low ?? sales?.low ?? demoLow;
+  const unsent = sales?.unsent ?? demoUnsent;
   const [mobile, setMobile] = useState(false);
   const [drop, setDrop] = useState<Dropdown>(null);
   const menu = useRef<HTMLButtonElement>(null);
@@ -135,7 +137,7 @@ export function Shell({ children, stock }: {
 
   return (
     <div className="app">
-      <Sidebar active={stock ? "stok" : "dashboard"} open={mobile}
+      <Sidebar active={stock ? "stok" : sales ? "penjualan" : "dashboard"} open={mobile}
         settings={() => { setMobile(false); toggle("settings"); }} close={close} />
       <main className="main">
         <header className="topbar">
@@ -145,8 +147,9 @@ export function Shell({ children, stock }: {
               <Icon name="menu" size={20} />
             </button>
             <div className="topbar-left">
-              <h1>{stock ? "Data Stok" : "Dashboard"}</h1>
-              <p>{stock ? "Kelola SKU, persediaan, dan mutasi barang" : "Pantau performa dan perkembangan bisnis Anda"}</p>
+              <h1>{stock ? "Data Stok" : sales ? "Penjualan" : "Dashboard"}</h1>
+              <p>{stock ? "Kelola SKU, persediaan, dan mutasi barang" : sales ? "Kelola transaksi dan status pesanan"
+                : "Pantau performa dan perkembangan bisnis Anda"}</p>
             </div>
           </div>
           <div className="top-actions">
@@ -190,7 +193,11 @@ export function Shell({ children, stock }: {
                 </div>
               )}
             </div>
-            {stock ? (
+            {sales ? (
+              <button className="btn primary" onClick={sales.add} disabled={sales.disabled}>
+                <Icon name="plus" size={15} /> Tambah Penjualan
+              </button>
+            ) : stock ? (
               <button className="btn primary" onClick={stock.add} disabled={stock.disabled}>
                 <Icon name="plus" size={15} /> Tambah Produk
               </button>

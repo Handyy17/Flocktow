@@ -54,7 +54,7 @@ export function sum<T>(items: T[], value: (row: T) => number) {
   return items.reduce((result, row) => result + value(row), 0);
 }
 
-export function getRange(data: DashboardData, period: Period, now: string, custom: Range): Range {
+export function getRange(data: { orders: { date: string }[]; expenses: { date: string }[] }, period: Period, now: string, custom: Range): Range {
   switch (period) {
     case "custom": return custom;
     case "today": return [now, now];
