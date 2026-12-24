@@ -5,13 +5,15 @@ import { menus } from "@/lib/navigation";
 
 export async function GET(_request: Request, context: RouteContext<"/[menu]">) {
   const { menu } = await context.params;
+  const session = await currentSession();
   const slug =
     menu === "pratinjau-impor"
       ? "penjualan"
+      : menu === "pratinjau-operasional" ? "operasional"
       : menus.find(([id]) => id === menu)?.[0];
   if (!slug || slug === "dashboard" || slug === "stok") notFound();
-  const session = await currentSession();
   if (!session) redirect(`/login?next=${slug}`);
+  if (menu === "pratinjau-operasional" && session.account.id !== "synthetic") notFound();
   try {
     return await legacyPreview(slug, session.account);
   } catch (error) {

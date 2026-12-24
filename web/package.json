@@ -15,8 +15,10 @@
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "check:cloud": "node --experimental-strip-types scripts/check-cloud.mjs",
     "test:reference": "playwright test --project=reference",
     "test:e2e": "playwright test --project=next",
+    "test:expenses": "playwright test --config=playwright.expenses.config.ts",
     "test:db": "python -B -X utf8 scripts/native-supabase.py db",
     "test:local": "python -B -X utf8 scripts/native-supabase.py test",
     "test:supabase": "playwright test --config=playwright.supabase.config.ts"

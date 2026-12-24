@@ -3,8 +3,8 @@ import shared from "./playwright.config";
 import { configuration } from "./src/lib/supabase/config";
 
 const local = configuration();
-if (local.mode !== "supabase" || process.env.FLOCKTOW_MODE !== "supabase") {
-  throw Error("Gunakan pnpm test:local atau Supabase CLI lokal dengan fixture Tahap 5.");
+if (local.mode !== "supabase" || local.target !== "local" || process.env.FLOCKTOW_MODE !== "supabase") {
+  throw Error("Suite fixture hanya menerima Supabase lokal sekali pakai, bukan Supabase Cloud.");
 }
 const baseURL = "http://127.0.0.1:3211";
 
@@ -20,6 +20,7 @@ export default defineConfig({
     env: {
       NEXT_TELEMETRY_DISABLED: "1", FLOCKTOW_MODE: "supabase",
       NEXT_PUBLIC_SUPABASE_URL: local.url, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: local.key,
+      FLOCKTOW_APP_URL: "",
     },
     reuseExistingServer: false,
   },

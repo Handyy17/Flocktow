@@ -1,15 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { configuration, localHost } from "@/lib/supabase/config";
+import { applicationOrigin, configuration } from "@/lib/supabase/config";
 import { sessionClient } from "@/lib/supabase/server";
 
 export async function proxy(request: NextRequest) {
-  if (!localHost(request.headers.get("host"))) return new NextResponse(null, { status: 404 });
+  const settings = configuration();
+  if (!applicationOrigin(request.headers.get("host"), settings)) return new NextResponse(null, { status: 404 });
   // The protected layout uses this only to restore the requested menu after login.
   request.headers.set("x-flocktow-path", request.nextUrl.pathname);
-  const settings = configuration();
-  if (settings.mode === "demo" && request.nextUrl.pathname === "/penjualan") {
+  if (settings.mode === "demo" && ["/penjualan", "/operasional"].includes(request.nextUrl.pathname)) {
     const preview = request.nextUrl.clone();
-    preview.pathname = "/pratinjau-impor";
+    preview.pathname = request.nextUrl.pathname === "/operasional" ? "/pratinjau-operasional" : "/pratinjau-impor";
     return NextResponse.rewrite(preview);
   }
   let response = NextResponse.next({ request });

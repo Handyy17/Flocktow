@@ -12,7 +12,10 @@ export function sessionClient(config: Connection, methods: CookieMethodsServer) 
   return createServerClient<Database>(config.url, config.key, {
     cookies: methods,
     db: { retry: false },
-    cookieOptions: { name: config.cookie, path: "/", httpOnly: true, sameSite: "lax" },
+    cookieOptions: {
+      name: config.cookie, path: "/", httpOnly: true, sameSite: "lax",
+      secure: config.appOrigin?.startsWith("https:") ?? false,
+    },
     global: {
       fetch(input, init) {
         const timeout = AbortSignal.timeout(12_000);

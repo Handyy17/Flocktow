@@ -4,7 +4,7 @@ Gunakan bahasa Indonesia untuk komunikasi dan teks antarmuka. Gunakan IDR, forma
 
 ## Mulai setiap sesi
 
-1. Baca [FLOCKTOW_HANDOFF.md](./FLOCKTOW_HANDOFF.md), terutama bagian yang terkait dengan tugas. Bagian 1–3 menjelaskan sumber dan aturan bisnis, 4–5 arsitektur, 6 UI/UX, 7 roadmap, dan 8–9 pengujian. Prompt sesi pertama hanya untuk memulai proyek.
+1. Baca [FLOCKTOW_HANDOFF.md](../FLOCKTOW_HANDOFF.md), terutama bagian yang terkait dengan tugas. Bagian 1–3 menjelaskan sumber dan aturan bisnis, 4–5 arsitektur, 6 UI/UX, 7 roadmap, dan 8–9 pengujian. Prompt sesi pertama hanya untuk memulai proyek.
 2. Periksa `git status --short`, instruksi tambahan di direktori terkait, paket aplikasi, skrip, migrasi, dan tes yang tersedia. Jaga perubahan pengguna. Bedakan fitur yang sudah berjalan dari rancangan dalam dokumen.
 3. Ikuti tugas terbaru pengguna. Jika diminta melanjutkan migrasi, temukan tahap terakhir yang terbukti lulus dan kerjakan langkah berikutnya. Mulai dari tahap 0 jika belum ada bukti. Jangan mengulang pekerjaan yang sudah terverifikasi.
 4. Jelaskan singkat lingkup perubahan dan cara mengujinya. Batasi perubahan pada tugas tersebut. Jika ada referensi yang hilang, laporkan dampaknya dan lanjutkan bagian yang dapat diverifikasi.
@@ -33,6 +33,7 @@ Nama salinan dapat berbeda. Cocokkan fungsi dan identitas berkas melalui handoff
 
 ## Supabase dan batas akses
 
+- Keputusan Tahap 6.0: development dan deployment memakai **proyek Supabase Cloud lama yang sama**. Docker, WSL dan Supabase/PostgreSQL lokal tidak diperlukan. Ikuti [panduan Cloud](../supabase/cloud/README.md); pertahankan instalasi/server eksperimen yang masih digunakan. Data uji transaksi berada pada akun/bisnis terpisah di proyek yang sama.
 - Gunakan `@supabase/ssr` dan `@supabase/supabase-js`, klien server per permintaan, serta `src/proxy.ts` untuk penyegaran sesi. Periksa identitas dan hak atas bisnis aktif pada setiap aksi, endpoint privat, dan RPC. Jangan percaya `business_id` dari browser tanpa verifikasi.
 - Terapkan RLS untuk data bisnis, staging, dan riwayat. Batasi izin eksekusi RPC. Pisahkan cache per akun dan bisnis. Jangan mengekspos secret, token toko, data pelanggan, atau `service_role` dalam bundle klien, log, Git, maupun tangkapan layar.
 - Simpan perubahan skema sebagai migrasi tambahan di `supabase/migrations/`. Uji secara lokal atau di lingkungan uji. Pastikan target benar sebelum menulis. Jangan menjalankan migrasi, mengubah data, atau melakukan deployment produksi tanpa persetujuan eksplisit pemilik.
@@ -52,7 +53,7 @@ Untuk Excel, gunakan SheetJS CE di Web Worker dengan batas 24 MB per file. Prati
 
 ## Verifikasi dan penutupan sesi
 
-Gunakan skrip yang tersedia di paket terkait. Jalankan pemeriksaan yang relevan dengan perubahan. Untuk migrasi aplikasi, periksa juga build. Jalankan tes database dari root Supabase dengan target lokal.
+Gunakan skrip yang tersedia di paket terkait. Jalankan pemeriksaan yang relevan dengan perubahan. Untuk migrasi aplikasi, periksa juga build. Unit test dan HTML/demo Playwright tidak membutuhkan database. `pnpm check:cloud` hanya GET baca-saja; audit skema melalui SQL Editor. Tes database/fixture lama khusus klaster sekali pakai, jangan dijalankan pada Cloud bersama. Pengujian transaksi Cloud harus memakai bisnis uji yang sudah disiapkan, bukan bisnis pemilik.
 
 ```sh
 pnpm exec eslint .
@@ -60,9 +61,27 @@ pnpm exec tsc --noEmit
 pnpm exec vitest run
 pnpm build
 pnpm exec playwright test
-pnpm exec supabase test db
+pnpm check:cloud
 ```
 
 - **Impor dan keuangan.** Uji empat XLSX sesuai bagian 8 dengan HPP acuan. Harapkan 24 pesanan unik, 18 diakui, 19 rincian keuangan, penjualan bersih Rp3.292.000, dan laba setelah HPP serta biaya marketplace Rp980.115 sebelum biaya operasional dan penyusutan. Uji urutan terbalik, duplikasi, konflik, dan Undo untuk data campuran.
 - **Database.** Uji tanpa login, Owner A, dan Owner B. Pastikan akses lintas bisnis ditolak, kegagalan tidak meninggalkan transaksi parsial, dan dua sesi tidak menggandakan stok atau pembayaran.
 - **Kontinuitas.** Tinjau `git diff` dan `git status --short`. Laporkan berkas berubah, tes yang benar-benar dijalankan, hasil, bagian yang belum teruji, dan langkah berikutnya. Jika tahap migrasi selesai, perbarui checklist bagian 7 di handoff beserta bukti singkat. Jangan centang tahap yang belum memenuhi kriteria.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

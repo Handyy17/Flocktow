@@ -1,9 +1,9 @@
 import { logout } from "@/features/auth/actions";
+import { sameOrigin } from "@/lib/supabase/config";
 
 // The temporary HTML previews submit a native form, outside the React tree.
 export async function POST(request: Request) {
-  const origin = request.headers.get("origin");
-  if (!origin || origin !== `http://${request.headers.get("host")}`) {
+  if (!sameOrigin(request.headers)) {
     return new Response(null, { status: 403 });
   }
   await logout();

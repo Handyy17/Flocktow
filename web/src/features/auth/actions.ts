@@ -4,25 +4,27 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { configuration } from "@/lib/supabase/config";
 import { serverClient } from "@/lib/supabase/server";
-import { demoCookie, demoEmail, requireLocalHost } from "./session";
+import { demoCookie, demoEmail, requireAppHost } from "./session";
 
 const credentials = z.object({ email: z.string().trim().toLowerCase().max(254).pipe(z.email()), password: z.string().min(1).max(4096) });
 const invalid = "Login gagal: Invalid login credentials";
 
 export async function login(email: string, password: string) {
-  await requireLocalHost();
+  await requireAppHost();
   const settings = configuration();
-  if (settings.mode === "invalid") return "Konfigurasi Supabase lokal tidak valid. Periksa .env.local.";
+  if (settings.mode === "invalid") return "Konfigurasi Supabase tidak valid. Periksa variabel lingkungan aplikasi.";
   const parsed = credentials.safeParse({ email, password });
   if (!parsed.success) return invalid;
   if (settings.mode === "demo") {
     if (parsed.data.email !== demoEmail || password !== "demo-flocktow") return invalid;
-    (await cookies()).set(demoCookie, "preview", { httpOnly: true, sameSite: "lax", path: "/" });
+    (await cookies()).set(demoCookie, "preview", {
+      httpOnly: true, sameSite: "lax", path: "/", secure: settings.appOrigin?.startsWith("https:") ?? false,
+    });
   } else {
     const client = await serverClient(settings, true);
     const { data, error } = await client.auth.signInWithPassword(parsed.data);
     if (error || !data.user || !data.session) {
-      return error?.code === "invalid_credentials" ? invalid : "Login gagal: Periksa akun dan koneksi Supabase lokal.";
+      return error?.code === "invalid_credentials" ? invalid : "Login gagal: Periksa akun dan koneksi Supabase.";
     }
     (await cookies()).delete(demoCookie);
   }
@@ -30,7 +32,7 @@ export async function login(email: string, password: string) {
 }
 
 export async function logout() {
-  await requireLocalHost();
+  await requireAppHost();
   const store = await cookies();
   const settings = configuration();
   if (settings.mode === "supabase") {

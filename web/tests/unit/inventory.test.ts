@@ -22,7 +22,7 @@ describe("Batas Supabase uji", () => {
       expect(configuration(env).mode).toBe("invalid");
     }
   });
-  it("hanya menerima kunci publik dan port API lokal yang dialokasikan", () => {
+  it("tetap menerima port API uji yang dialokasikan dan menolak kunci secret", () => {
     expect(configuration({ ...url, ...key })).toMatchObject({ mode: "supabase", url: "http://127.0.0.1:54321" });
     for (const address of ["https://example.supabase.co", "http://localhost:5432", "http://127.0.0.1:55431/path"]) {
       expect(configuration({ NEXT_PUBLIC_SUPABASE_URL: address, ...key }).mode).toBe("invalid");

@@ -1,5 +1,14 @@
 # Tahap 0 · Acuan migrasi Flocktow
 
+**Verifikasi Tahap 6.0 · 23 Desember 2026:** setelah penambahan konfigurasi
+Cloud, 69/69 tes HTML/demo kembali lulus. HTML, CSS, 123 PNG dan toleransi
+acuan tidak diubah. Server suite memakai konfigurasi demo eksplisit meski
+checkout memiliki `.env` Cloud. Pengujian database Tahap 5 di bawah adalah
+bukti historis; suite fixture tidak dijalankan terhadap Cloud bersama.
+Pada mode Cloud, catatan login di area `.auth-note` menjelaskan bahwa Data
+Stok memakai Cloud sementara Dashboard/modul pendukung masih demo. Struktur
+dan CSS login sama; teks mode demo untuk perbandingan HTML tetap tersedia.
+
 Audit lokal, `development` pada `bef2f3d`. Tidak ada AGENTS.md, paket Next.js,
 migrasi Supabase CLI, atau tes otomatis di repo awal. Ketiga HTML tetap di luar
 `public/`. Berkas inventaris asli sudah dilacak Git di root, sehingga tidak perlu
@@ -192,3 +201,44 @@ Pada validasi Tahap 5, 69/69 skenario HTML/demo dan 53/53 skenario Supabase
 lulus. Riwayat juga diuji tepat pada lebar 539, 540 dan 541 px, beserta
 Batal, Escape, pemulihan fokus, rincian file/nomor, pagination dan konfirmasi
 ganda. [Hasil lengkap dan cara menjalankan](../README.md#verifikasi-tahap-5).
+
+## Tambahan Tahap 6A · Operasional
+
+24 Desember 2026: **30 PNG baru** dihasilkan hanya dari HTML Smart Import
+yang fingerprint-nya diverifikasi oleh `reference.spec.ts`. Sumber HTML
+asli dan 123 PNG tahap sebelumnya tetap. Data 30 pengeluaran sintetis
+September–November 2026 sama dengan fixture HTTP aplikasi; akun sintetis
+`sales@example.invalid`, bulan terakhir November, jam dan zona Jakarta tetap.
+
+| Keadaan | Nama PNG | Kombinasi |
+|---|---|---:|
+| Area pandang awal | `operasional-*` | 6 |
+| Halaman penuh | `operasional-full-*` | 6 |
+| Form tambah | `operasional-tambah-*` | 6 |
+| Pencarian tanpa hasil | `operasional-kosong-*` | 6 |
+| Kategori Gaji Karyawan | `operasional-filter-*` | 6 |
+
+Total keseluruhan **153 PNG**: 145 memakai ambang warna `0`, delapan
+keadaan lama tetap `0.01`. Semua memakai `maxDiffPixels: 0`.
+
+Normalisasi HTML terbatas pada satu kalimat catatan: menghapus kata
+“demo” dari “laba rugi demo”, sesuai teks modul biaya. Data, label lain,
+CSS, font, tata letak dan nominal tidak diubah. Normalisasi dijalankan
+sesudah render terakhir filter HTML; tidak diterapkan pada React.
+
+`expense-screens.ts` memakai langkah pengambilan sama pada kedua sumber:
+
+1. Render seluruh dokumen dengan screenshot pemanasan sebelum membandingkan
+   viewport. Pemeriksaan RGB menemukan selisih satu tingkat pada sudut kartu
+   dari paint parsial pertama; potongan full-page HTML identik dengan React.
+2. Sesudah filter, tunggu pemulihan fokus dari debounce HTML. Fokuskan kontrol
+   yang sama, tunggu gulir halus berhenti, lalu kembali ke atas secara instan
+   dan tunggu posisi stabil sebelum screenshot halaman penuh. Ini mencegah
+   posisi header/sidebar melekat berbeda akibat autoscroll browser.
+
+Tidak ada masker, penghilangan area atau perubahan toleransi. Pengambilan
+awal yang belum stabil untuk 30 acuan baru direkam ulang **dari HTML saja**
+setelah penyebab selisih ditinjau. Hasil final: 6/6 skenario HTML, 13/13
+skenario aplikasi, 30/30 gambar Operasional cocok pada 1440×900, 1024×768 dan
+390×844, gelap/terang. Regresi gabungan HTML/demo lulus 75/75. Bukti ini
+memverifikasi UI dengan fixture HTTP; uji database dan akun Cloud belum dilakukan.

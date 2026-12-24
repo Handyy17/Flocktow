@@ -9,6 +9,27 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      operating_expenses: {
+        Row: {
+          id: string; business_id: string; request_id: string; request_payload: Json;
+          expense_date: string; category: string; description: string; amount: number; status: string; method: string;
+          version: number; created_by: string; created_at: string; updated_at: string; deleted_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      operating_expense_changes: {
+        Row: {
+          id: string; business_id: string; expense_id: string; actor: string; action: string;
+          before_data: Json | null; after_data: Json; created_at: string;
+        };
+        ComputedFields: never;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       businesses: {
         Row: {
           created_at: string;
@@ -664,6 +685,15 @@ export type Database = {
       };
     };
     Views: {
+      operating_expense_entries: {
+        Row: {
+          id: string; record_id: string; business_id: string; number: string; source: string; version: number;
+          expense_date: string; category: string; description: string; amount: number; status: string; method: string;
+          store_id: string | null; platform: string | null;
+        };
+        ComputedFields: never;
+        Relationships: [];
+      };
       import_batches: {
         Row: {
           actor: string;
@@ -801,6 +831,10 @@ export type Database = {
       };
     };
     Functions: {
+      flocktow_save_expense: {
+        Args: { p_business_id: string; p_command: Json };
+        Returns: string;
+      };
       flocktow_cancel_sale: {
         Args: { p_business_id: string; p_order_id: string; p_version: number };
         Returns: string;
