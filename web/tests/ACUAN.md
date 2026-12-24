@@ -1,0 +1,194 @@
+# Tahap 0 · Acuan migrasi Flocktow
+
+Audit lokal, `development` pada `bef2f3d`. Tidak ada AGENTS.md, paket Next.js,
+migrasi Supabase CLI, atau tes otomatis di repo awal. Ketiga HTML tetap di luar
+`public/`. Berkas inventaris asli sudah dilacak Git di root, sehingga tidak perlu
+menggandakan konfigurasi Supabase dalam salinan lain.
+
+| Sumber | Pemakaian |
+|---|---|
+| `../../index.html` | 144.956 byte, cocok dengan SHA-256 inventaris di handoff. Acuan login, kerangka, dashboard, dan stok. |
+| `../../backup/index.html` | Versi awal dengan stok dan CSV lokal. |
+| `../../references/index.smart-import.html` | 215.713 byte, cocok dengan SHA-256 Smart Import v2. Acuan Penjualan, HPP, pencairan, retur, riwayat, dan Undo. |
+| `../../backup/example-csv/` | Empat XLSX sintetis bagian 8. Keempat file dan HTML Smart Import sudah dilacak Git di `e0f6642`. |
+| `../../backup/sql/` | Tiga tabel, empat policy Owner, dua RPC inventaris. Bootstrap mengandung identitas pemilik. Hanya ditelaah sebagai teks. |
+
+`README.txt` dan `PANDUAN.md` menggambarkan versi lebih awal. HTML utama sudah
+memakai Supabase untuk login dan stok. Dashboard dan penjualan masih mengambil
+produk demo lokal. Tidak ada RPC penjualan dalam SQL. Kondisi server belum
+diverifikasi. Ketiga HTML berbagi `flocktow_business_dashboard_v1_user_<id>`
+pada origin yang sama. Entri pengguna bisa mencampur data nyata dengan demo.
+Isi profil pengguna tidak diperiksa, disalin, direset, atau dianggap data uji.
+
+## Reproduksi
+
+Sebelum memindahkan CSS, rekam HTML inventaris di Chromium 149 Playwright
+1.61.0, Windows, skala 1, `id-ID`, `Asia/Jakarta`, 19 Desember 2026 pukul 12.00.
+`reference.spec.ts` memeriksa sidik HTML setelah normalisasi CRLF, membuang
+konfigurasi dan CDN dari respons di memori, lalu menyediakan pengguna sintetis
+dan katalog server kosong. Semua permintaan lain diblokir. Tidak ada server
+yang menyajikan root repo.
+
+- 19 tes referensi lulus saat dijalankan ulang dengan `pnpm test:reference`.
+- 25 PNG dalam `baselines/win32/`: login, dashboard di area pandang dan halaman
+  penuh, masing-masing pada 1440×900, 1024×768, 390×844 dengan dua tema.
+  Termasuk login gagal, menu seluler, pengaturan, notifikasi, periode kosong,
+  form tambah dan detail campaign. Uji juga batas 1330, 1080, 850, 760, 420 px.
+- November 2026: 26 pesanan, omzet Rp7.064.000, laba kotor Rp3.245.000,
+  laba bersih −Rp6.213.062. Font dan ikon mengikuti hasil render sumber,
+  termasuk ruang kosong pada beberapa SVG yang hanya berisi teks path.
+- Temuan: grafik mingguan/bulanan gagal pada rentang kosong. Detail Produk
+  Terlaris memakai ID lokal untuk mencari produk Supabase. Catat penanganannya
+  secara terpisah dari perbandingan piksel.
+- Pemeriksaan terpisah HTML Smart Import dalam konteks Chromium sementara:
+  4 XLSX, 5 dari 10 lembar, 24 pesanan, 18 diakui, laba Rp980.115. Setelah
+  Undo, pesanan, produk, mutasi, dan pengeluaran sama dengan kondisi awal,
+  riwayat pembatalan tersimpan. Pengujian ini hanya mencakup HTML lama.
+
+Tes biasa tidak boleh menulis acuan. Untuk platform baru, jalankan sekali
+`pnpm exec playwright test --project=reference --update-snapshots=changed`
+hanya jika direktori acuan platform tersebut belum ada. Periksa gambarnya,
+lalu ulangi tanpa opsi pembaruan. Jangan menimpa acuan dari hasil Next.js.
+
+## Tambahan Tahap 2 · Data Stok
+
+Sebelum memindahkan Data Stok, `reference.spec.ts` merekam 18 gambar
+`stok-*.png` dari HTML inventaris yang sama. `stock-screens.ts` memberi
+respons sintetis untuk tiga SKU dan tiga mutasi hanya pada HTML acuan.
+KPI: tiga SKU aktif, 15 unit, Rp480.000, dua SKU menipis/habis. Halaman
+Next.js mengambil data pembanding langsung dari PostgreSQL melalui
+Supabase Auth dan PostgREST lokal, berdasarkan `../../supabase/seed.sql`.
+
+Enam kombinasi ukuran dan tema masing-masing memiliki gambar area pandang
+dan halaman penuh. Di 1440×900 tema gelap terdapat enam gambar tambahan:
+detail, edit, mutasi, tambah, hasil scan dan tabel kosong. Pointer dipindah
+ke pojok sebelum masuk ke halaman stok agar tombol yang sebelumnya berada
+di bawah pointer saat login tidak mengubah hasil render.
+
+Total 43 PNG di Windows. `maxDiffPixels` tetap `0`. Ambang warna `0` dipakai
+untuk seluruh area pandang awal, seluruh halaman penuh dan dialog stok.
+Pada tabel stok kosong sesudah pencarian, ambang `0.01` mengakomodasi
+pembulatan warna satu tingkat di tepi elemen. Bersama enam keadaan interaktif
+Tahap 1, ada tujuh gambar dengan ambang `0.01` dan 36 dengan ambang `0`.
+Tidak ada gambar acuan yang dibuat ulang dari Next.js.
+
+`pnpm test:reference` memeriksa 25 skenario HTML. Setelah `pnpm build`,
+`pnpm test:e2e` membandingkan login serta dashboard dan `pnpm test:local`
+membandingkan Data Stok dengan data Supabase lokal. Tes menunggu pemuatan
+selesai dan memeriksa hanya ada satu judul sebelum membandingkan tampilan.
+
+## Tambahan Tahap 3 · Penjualan
+
+`reference.spec.ts` memeriksa SHA-256 `../../references/index.smart-import.html`
+dan mengganti klien jaringan dalam memori. Sebelum implementasi React,
+`sales-screens.ts` merekam 16 gambar `penjualan-*.png` dari HTML ini:
+enam area pandang, enam halaman penuh, drawer detail, edit, tambah, serta
+tabel kosong sesudah pencarian. Ukuran, waktu, bahasa, tema dan skala
+mengikuti Tahap 0. Pengujian juga mencakup lebar tepat di sekitar 1330,
+1080, 760 dan 420 px, modal 1000 px, drawer 550 px, fokus dan Escape.
+
+Pilih **Hari ini**, 19 Desember 2026 waktu Jakarta. Dua pesanan sintetis
+menghasilkan omzet Rp139.000, HPP Rp128.000, laba kotor Rp11.000 dan margin
+7,9%. Biaya platform Rp11.000 membuat kontribusi bersih kedua order nol
+sehingga laba demo di sidebar bisa dibandingkan. HTML membaca fixture lokal
+dan Next.js membaca bisnis `sales@example.invalid` dari `seed.sql` melalui
+Supabase uji. Pengujian visual dijalankan sebelum tes yang mengubah fixture.
+
+### Perbandingan Chromium Windows
+
+- Total 59 PNG. `maxDiffPixels: 0` untuk semua gambar, ambang warna `0`
+  untuk 51 gambar termasuk seluruh area pandang awal dan halaman penuh.
+  Delapan keadaan interaktif memakai `0.01`: tujuh dari tahap sebelumnya
+  dan `penjualan-kosong` (teramati delapan piksel di sudut panel dengan
+  perbedaan satu tingkat RGB setelah input pencarian).
+- Pada HTML asli, hasil potong halaman penuh dan gambar area pandang
+  juga bisa berbeda satu tingkat warna: stok 1024, penjualan 1024 dan 390
+  dalam kedua tema. Di Next.js perbedaan tepi setelah render parsial
+  mencapai dua tingkat, termasuk di sekitar topbar Penjualan.
+- `screens.ts` membatasi pemuatan ulang ke pengujian Supabase untuk area
+  pandang awal Penjualan dan stok 1024. Playwright mencatat `repaint` pada
+  setiap pengulangan dan memberi waktu maksimal 12 detik untuk memperoleh
+  kecocokan pada ambang nol. Halaman penuh diuji sesudahnya pada kunjungan
+  yang sama. Pengulangan ini tidak mencakup HTML acuan, dialog, interaksi,
+  atau transaksi. Tidak ada CSS yang diganti, area yang disembunyikan, atau
+  PNG yang dihasilkan dari Next.js untuk acuan.
+- Pemeriksaan berulang terpisah: 24/24 skenario HTML stok dan penjualan
+  (dua putaran) serta 48/48 skenario visual Supabase (empat putaran).
+  Dalam pengujian lengkap terakhir, `stok-1024-dark` dan `penjualan-390-dark`
+  memerlukan pemuatan ulang. Selisih awal masing-masing maksimal satu dan
+  dua tingkat RGB. Keduanya kemudian lulus dengan ambang warna `0`.
+  Jalankan `pnpm test:reference` untuk memeriksa semua 31 skenario HTML.
+  [Panduan pengujian Tahap 3](../README.md#verifikasi-tahap-3).
+
+## Tambahan Tahap 4 · Smart Import
+
+`reference.spec.ts` menjalankan HTML Smart Import yang sidik berkasnya
+telah diperiksa. `import-screens.ts` memeriksa SHA-256 keempat XLSX dan
+menggunakan alur yang sama untuk HTML dan Next.js. Sebelum implementasi
+React, 22 PNG `impor-*.png` direkam dari HTML asli:
+
+- Area pilih file, modal setelah memuat 10 lembar dan empat kartu hasil
+  untuk 1440×900, 1024×768 dan 390×844, tema gelap dan terang.
+- Pada 1440×900 gelap: pemetaan kolom, validasi saat ID dilepas, pilihan
+  produk dan HPP untuk SKU baru `00098`, lalu footer siap konfirmasi.
+  Perilaku responsif tambahan diperiksa pada lebar 619, 620 dan 621 px.
+
+Tepi modal memperlihatkan sebagian tabel dan avatar di bawahnya. HTML
+menggunakan 26 pesanan November dari `demoData()`; Next.js menggunakan
+`sales-import@example.invalid` dengan inisial yang sama dan data sintetis
+dari `../../supabase/fixtures/november.sql`. Omzet awal Rp7.064.000, HPP
+Rp3.819.000 dan laba kotor Rp3.245.000. Akun `import@example.invalid`
+terpisah dipakai untuk pengujian rekonsiliasi dari kondisi kosong.
+
+Pemberitahuan lokasi penyimpanan menjelaskan Supabase uji pada versi
+React dan penyimpanan browser pada HTML. Perbandingan awal mencakup area
+pilih file. Modal sesudah pemuatan diperiksa utuh di area pandang. Tidak
+ada penggantian gambar acuan dengan hasil Next.js atau perubahan toleransi.
+Total 81 PNG: 73 memakai ambang warna `0`, termasuk seluruh gambar impor,
+dan delapan keadaan interaktif lama memakai `0.01`. `maxDiffPixels: 0`
+untuk semua gambar. [Cara menjalankan](../README.md#verifikasi-tahap-4).
+
+## Tambahan Tahap 5 · Riwayat, Undo dan CSV
+
+`history-screens.ts` menjalankan alur yang sama pada HTML Smart Import asli
+dan komponen React dengan Supabase lokal. Sidik HTML tetap diperiksa oleh
+`reference.spec.ts`; sumbernya tidak diedit. Sebanyak **42 PNG** tambahan
+direkam dari HTML, tujuh keadaan pada setiap kombinasi tiga ukuran dan
+dua tema:
+
+| Nama PNG | Area yang dibandingkan |
+|---|---|
+| `riwayat-kosong-*` | Panel kosong beserta ikon dan teks |
+| `csv-kolom-*` | Grid pemetaan sebelas kolom CSV |
+| `riwayat-aktif-*` | Kartu impor aktif, ringkasan, file/nomor dan tombol Undo |
+| `undo-dampak-*` | Isi dialog dampak sebelum konfirmasi |
+| `undo-konflik-*` | Isi dialog konflik karena ada impor terkait lebih baru |
+| `undo-konfirmasi-*` | Footer Batal/Konfirmasi Undo untuk pemulihan pesanan |
+| `riwayat-batal-*` | Kartu dengan status dan waktu pembatalan |
+
+Fixture memakai pesanan `HIST-01`, harga Rp50.000 lalu diperbarui menjadi
+Rp60.000. Undo pertama memulihkan Rp50.000; Undo kedua menghapus pesanan
+tersebut dan mengembalikan 26 pesanan manual November. CSV memakai
+`FLK-1002` yang berstok pada kedua sumber. Supabase membaca bisnis
+`sales-import@example.invalid`. Enam pemeriksaan riwayat kosong dijalankan
+sebelum satu skenario persisten yang membandingkan seluruh ukuran/tema
+pada setiap langkah, lalu dilanjutkan impor empat XLSX. Urutan ini menjaga
+jumlah kartu dan kondisi awal sesuai HTML.
+
+Waktu commit berasal dari PostgreSQL. Khusus perbandingan visual,
+`fixedHistoryClock` menstabilkan **format tampilan tanggal/jam riwayat**
+menjadi 19 Desember 2026 pukul 12.00 Jakarta. Ia tidak mengubah waktu
+database, revisi, isi RPC, logika konflik atau kedaluwarsa sesi. Tes
+integrasi lain memakai cap waktu sebenarnya. Teks lokasi penyimpanan
+Supabase pada header dan penjelasan transaksi CSV berada di luar area
+potong yang dibandingkan; interaksi dialog tetap diuji melalui browser.
+
+Total **123 PNG**: 115 memakai ambang warna `0`, delapan keadaan lama
+memakai `0.01`; `maxDiffPixels: 0` untuk seluruh gambar. Semua gambar
+tambahan memakai ambang `0`. Tidak ada pelonggaran toleransi atau
+penggantian acuan dengan hasil React. CSS asli tetap digunakan.
+
+Pada validasi Tahap 5, 69/69 skenario HTML/demo dan 53/53 skenario Supabase
+lulus. Riwayat juga diuji tepat pada lebar 539, 540 dan 541 px, beserta
+Batal, Escape, pemulihan fokus, rincian file/nomor, pagination dan konfirmasi
+ganda. [Hasil lengkap dan cara menjalankan](../README.md#verifikasi-tahap-5).

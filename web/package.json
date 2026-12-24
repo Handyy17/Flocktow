@@ -1,0 +1,52 @@
+{
+  "name": "flocktow-web",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.23.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1",
+    "dev:local": "python -B -X utf8 scripts/native-supabase.py dev",
+    "build": "next build",
+    "start": "next start --hostname 127.0.0.1",
+    "start:local": "python -B -X utf8 scripts/native-supabase.py start",
+    "lint": "eslint .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "test:reference": "playwright test --project=reference",
+    "test:e2e": "playwright test --project=next",
+    "test:db": "python -B -X utf8 scripts/native-supabase.py db",
+    "test:local": "python -B -X utf8 scripts/native-supabase.py test",
+    "test:supabase": "playwright test --config=playwright.supabase.config.ts"
+  },
+  "dependencies": {
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.121.0",
+    "@tanstack/react-table": "8.21.3",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-hook-form": "7.94.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.61.0",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.3",
+    "supabase": "3.7.0",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "sharp",
+      "esbuild"
+    ]
+  }
+}

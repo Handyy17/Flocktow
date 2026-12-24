@@ -1,0 +1,64 @@
+#si{font-size:12px;line-height:1.5}
+#si p,#si small,#si label,#si .siStat span,#siFooter{color:var(--muted);font-size:11.5px}
+#si p{margin:4px 0 9px}
+#si small{display:block;margin:3px 0 0}
+#si b,#si strong,#si summary{font-size:13px;color:var(--text)}
+#si .siTop,#si .siFile,#si .siDemo{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#si .siTop{margin-bottom:10px}
+#si .siTop b{font-size:15px}
+#si .siFile{margin:18px 0 8px}
+#si .siFile b{display:flex;align-items:center;gap:7px;overflow-wrap:anywhere;max-width:100%}
+#si .siFile svg{flex-shrink:0}
+#si .siDemo{justify-content:center;color:var(--muted);margin:9px auto 16px;gap:0}
+#si .siDemo button{color:var(--green)}
+#siDrop{background:var(--soft);display:flex;justify-content:center;align-items:center;gap:13px;padding:25px 10px;text-align:left;width:100%;border:1px dashed var(--muted);border-radius:13px;cursor:pointer}
+#siDrop:hover,#siDrop.over{border-color:var(--green);background:color-mix(in srgb,var(--green) 8%,var(--soft))}
+#si .siIcon{color:#151714;background:var(--accent);width:42px;height:42px;flex-shrink:0;display:grid;place-items:center;border-radius:12px}
+#siBusy:not(:empty){padding:12px 0;color:var(--green)}
+#si .siSheet,#si .siStat,#si .siCosts{border:1px solid var(--line);border-radius:11px;background:var(--soft);padding:12px;margin:7px 0}
+#si .siGrid,#si .siStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:10px;align-items:center}
+#si .siGrid>*{min-width:0;overflow-wrap:anywhere}
+#si .siGrid select,#si .siGrid .field{display:block;width:100%;max-width:100%;margin-top:4px;text-overflow:ellipsis}
+#si .skipped{padding:6px 12px;background:transparent}
+#si .skipped strong{color:var(--muted);font-size:12px}
+#si summary{cursor:pointer;font-size:12px;font-weight:600;padding:10px 0 4px}
+#si .siHelp{margin:9px 0 12px}
+#si .siCosts{max-height:285px;overflow:auto}
+#si .siCosts .siGrid+.siGrid{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}
+#si .siStat{margin:0;align-self:stretch}
+#si .siStat strong{display:block;font-size:17px;margin:4px 0;overflow-wrap:anywhere}
+#si .siStat:last-child strong{color:var(--green)}
+#si .siStats{margin-bottom:12px}
+#si .siProblem{color:var(--red);padding:10px 12px;background:color-mix(in srgb,currentColor 6%,var(--soft));border-radius:9px;margin:9px 0;overflow-wrap:anywhere}
+#si .siProblem.advice{color:var(--amber)}
+#si .siProblem div+div{margin-top:4px}
+#siFooter{margin-right:auto;align-self:center}
+#siConfirm:disabled{opacity:.45;cursor:not-allowed}
+#si .tablewrap{margin:10px 0 7px}
+#si .tbl td{padding:9px;font-size:11.5px}
+#si .tbl th{padding:10px}
+#si .tbl td:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
+.siSummary{display:flex;gap:12px 24px;flex-wrap:wrap;margin:0 0 14px;font-size:12px;color:var(--muted);background:var(--soft);border:1px solid var(--line);padding:12px;border-radius:10px}
+#si .ihEntry{padding:15px;margin:10px 0}
+#si .ihLine,#si .ihTitle,#si .ihSource,#si .ihDetails{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+#si .ihLine{justify-content:space-between}
+#si .ihTitle b,#si .ihLine small{margin:0;overflow-wrap:anywhere}
+#si .ihTitle b{font-size:14px}
+#si .ihSummary{margin:10px 0;line-height:1.65}
+#si .ihDetails{gap:6px 16px;flex:1;min-width:0;max-width:100%}
+#si .ihDetails:has(details[open]){flex-basis:100%;align-items:flex-start}
+#si .ihDetails details{min-width:0;max-width:100%}
+#si .ihDetails details[open]{width:100%}
+#si .ihEntry summary{padding:4px 0;color:var(--muted)}
+#si .ihEntry summary:hover{color:var(--green)}
+#si .ihSource{flex-wrap:nowrap;font-size:11.5px;overflow-wrap:anywhere;padding:3px 0}
+#si .ihSource svg{flex:none;color:var(--muted)}
+#si .ihRefs{display:flex;gap:5px 15px;flex-wrap:wrap;overflow:auto;max-height:150px;color:var(--muted);font-size:11.5px;overflow-wrap:anywhere;margin:5px 0}
+#si .ihEmpty{display:grid;justify-items:center;padding:30px 12px;border:1px dashed var(--line);border-radius:12px;text-align:center;margin:12px 0}
+#si .ihEmpty .siIcon{margin-bottom:13px}
+#si .ihImpact{margin:0;padding-left:18px;line-height:2}
+#si .ihImpact li::marker{color:var(--green)}
+@media(max-width:540px){#si .ihEntry{padding:12px}#si .ihDetails{flex-basis:100%}#si .ihLine .btn{margin-top:3px;width:100%}}
+
+.siSummary b{color:var(--text);margin-left:5px}
+@media(max-width:620px){#si .siGrid,#si .siStats{grid-template-columns:repeat(2,minmax(0,1fr))}#si .siSheet>.siGrid>div,#si .siCosts .siGrid>div{grid-column:1/-1}#si .siStat strong{font-size:14px}#siFooter{width:100%;font-size:10px}.modal-foot:has(#siConfirm){flex-wrap:wrap;padding:9px 12px;gap:5px}#siDrop{padding:15px 10px}#si .siTop{gap:1px}}
