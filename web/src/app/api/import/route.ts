@@ -1,5 +1,6 @@
 import { importOwner } from "@/features/smart-import/queries";
 import { chunk, confirmation } from "@/features/smart-import/schema";
+import { sameOrigin } from "@/lib/supabase/config";
 
 const limit = 512 * 1024;
 const reject = (status: number) => Response.json({ error: true }, { status });
@@ -29,8 +30,7 @@ async function body(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (request.headers.get("origin") !== `http://${request.headers.get("host")}`)
-    return reject(403);
+  if (!sameOrigin(request.headers)) return reject(403);
   if (request.headers.get("content-type")?.split(";")[0] !== "application/json")
     return reject(415);
   const parsed = chunk.safeParse(await body(request));

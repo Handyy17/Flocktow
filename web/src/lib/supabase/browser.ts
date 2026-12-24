@@ -8,7 +8,7 @@ export function browserClient(url: string, publishableKey: string) {
   const settings = configuration({
     NEXT_PUBLIC_SUPABASE_URL: url, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publishableKey,
   });
-  if (settings.mode !== "supabase") throw new Error("Supabase uji lokal diperlukan.");
+  if (settings.mode !== "supabase") throw new Error("Konfigurasi Supabase tidak valid.");
   return createBrowserClient<Database>(settings.url, settings.key, {
     isSingleton: false,
     auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false },

@@ -7,6 +7,7 @@ import { inventoryRows, stockScreens } from "./stock-screens";
 import { salesExamples, salesScreens } from "./sales-screens";
 import { importScreens } from "./import-screens";
 import { emptyHistoryScreens, fixedHistoryClock, historyScreens } from "./history-screens";
+import { expenseExamples, expenseNote, expenseScreens } from "./expense-screens";
 
 const source = readFileSync(resolve(process.cwd(), "../index.html"), "utf8");
 const original = source.replace(/\r?\n/g, "\r\n");
@@ -56,6 +57,18 @@ test("HTML breakpoints", async ({ page, context }) => {
 for (const size of sizes) {
   for (const theme of themes) {
     const suffix = `${size.width}-${theme}`;
+    test(`HTML operasional ${suffix}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await prepare(page, theme);
+      await legacy(page, true, false, true);
+      // Same values and generated references as the synthetic API fixture.
+      // The migration's factual note removes only the word "demo".
+      await page.evaluate(({ rows, note }) => {
+        eval(`db.expenses = ${JSON.stringify(rows.map(e => ({ ...e, id: e.number })))}; appState.page='operasional'; render();`);
+        document.querySelector(".panels .note-box")!.textContent = note;
+      }, { rows: expenseExamples, note: expenseNote });
+      await expenseScreens(page, suffix);
+    });
     test(`HTML riwayat ${suffix}`, async ({ page }) => {
       await page.setViewportSize(size);
       await prepare(page, theme);

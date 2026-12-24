@@ -1,14 +1,107 @@
-# Flocktow · Riwayat Import dan Undo Supabase · Tahap 5
+# Flocktow · Supabase Cloud · Tahap 6.0/6A
 
-Next.js 16 App Router dan TypeScript strict. Login, Data Stok, Penjualan
-manual memakai Supabase uji lokal. Dua bisnis sintetis juga menyediakan
-Smart Import, CSV Flocktow, Riwayat Import dan Undo di database yang sama.
-Dashboard, laba bersih di sidebar dan modul lain masih memakai transaksi
-demo hingga Tahap 6. Gunakan **data sintetis saja**.
+Next.js 16 App Router dan TypeScript strict. Development dan deployment
+menggunakan **proyek Supabase Cloud yang sudah dipakai HTML inventaris**.
+Login/Data Stok dapat memakai akun lama. Penjualan, Smart Import, CSV,
+Riwayat dan Undo memerlukan skema Tahap 3–5 yang sesuai. Operasional sudah
+diimplementasikan untuk skema Tahap 6A; penerimaan database masih menunggu
+audit Cloud. Dashboard, laba sidebar, Investasi, Keuangan dan Absensi masih demo.
 
 ## Menjalankan
 
-Di Windows, jalankan dari `web/` dengan Node.js 22.23.4, pnpm 10.23.0,
+Gunakan Node.js ≥22.12 dan pnpm 10.23.0. Konfigurasi `web/.env` yang sudah
+ada dapat dipakai; `.env.local` mengambil prioritas bila keduanya ada.
+Pada instalasi baru salin `.env.example` ke `.env.local`, lalu isi:
+
+```dotenv
+FLOCKTOW_MODE=supabase
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+FLOCKTOW_APP_URL=
+```
+
+Gunakan **publishable key** dari Supabase Dashboard, bukan secret,
+`service_role` atau legacy JWT. Tidak perlu mengganti key di HTML lama.
+URL diterima dalam bentuk `https://<project-ref>.supabase.co`, tanpa path,
+query atau kredensial. Key dan password tidak dimasukkan ke Git.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm check:cloud
+pnpm dev
+```
+
+Buka `http://127.0.0.1:3000/login?next=stok`. Gunakan akun Owner lama melalui
+form login. `check:cloud` hanya memeriksa Auth dan akses anon, tanpa login
+atau perubahan data; status skema yang belum tersedia menghasilkan exit 1.
+Ikuti [audit dan upgrade Cloud](../supabase/cloud/README.md) sebelum
+menggunakan Penjualan/Import pada bisnis asli. Pengujian transaksi memakai
+akun dan bisnis sintetis terpisah di proyek yang sama.
+
+Untuk menjalankan build: `pnpm build` lalu `pnpm start`. Docker, WSL,
+PostgreSQL lokal, Python dan Go tidak diperlukan pada alur Cloud.
+
+Jika `.next` sedang dipakai server interaktif, gunakan build terpisah.
+Contoh PowerShell dari `web/`:
+
+```powershell
+$env:FLOCKTOW_BUILD_DIR = '.next-6a'
+pnpm build
+pnpm exec next start --hostname 127.0.0.1 --port 3002
+```
+
+`FLOCKTOW_BUILD_DIR` harus sama saat build/typegen dan menjalankan server.
+Port 3000 saat ini masih memakai build sebelumnya; server 3001 adalah
+eksperimen Tahap 4. Menjalankan tes 6A tidak memperbarui kedua server itu.
+Direktori `.next-*` diabaikan Git/ESLint; Next mencatat tipe `.next-6a` pada
+`tsconfig.json`. Perintah di atas memakai konfigurasi Cloud yang sudah ada.
+
+### Domain aplikasi dan deployment
+
+`FLOCKTOW_APP_URL` kosong membatasi akses aplikasi ke loopback development.
+Saat deployment, isi origin HTTPS **persis**, misalnya
+`https://flocktow.vercel.app`. Host lain ditolak; tidak ada wildcard
+`*.vercel.app` atau kepercayaan pada `X-Forwarded-Host` dari pemanggil.
+Atur variabel URL/key yang sama di lingkungan deployment. Preview Vercel
+memerlukan origin preview sendiri. Cookie sesi Cloud terpisah per project
+ref, HttpOnly/SameSite=Lax dan Secure untuk aplikasi HTTPS. Impor dan logout
+memeriksa origin yang sama pada HTTP lokal maupun HTTPS.
+
+Login saat ini memakai email/password; tidak ada alur OAuth/reset password
+yang ditambahkan pada tahap ini. Selaraskan Site URL/redirect Supabase bila
+alur email tersebut kelak diaktifkan. Kode modul pratinjau masih membutuhkan
+HTML acuan di checkout lokal dan belum disiapkan untuk deployment seluruh
+modul. Deployment mengikuti Tahap 7 setelah migrasi modul dan rekonsiliasi.
+
+### Tes tanpa database lokal
+
+```sh
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm exec playwright test
+```
+
+Playwright HTML/demo menimpa konfigurasi server uji menjadi demo tanpa URL,
+key atau origin Cloud. Ia tidak menghubungi database Cloud. Suite fixture
+lama `test:supabase` **menolak target Cloud**; `test:local`/`test:db` adalah
+alat regresi historis, tidak diperlukan untuk development berikutnya.
+Jangan menjalankan fixture atau seed lama di Cloud.
+
+Untuk suite UI Operasional, buat build `.next-6a` terlebih dahulu, lalu
+`pnpm test:expenses`. Suite menjalankan aplikasi sementara di port **3212**
+dan fixture HTTP di **54321**, lalu menutupnya setelah tes. Kedua port harus
+kosong; server yang sudah aktif tidak digunakan ulang. Ini bukan database
+lokal: Auth/REST/RPC di fixture hanya respons sintetis. Data tidak dikirim
+ke Cloud. Regresi seluruh HTML/demo dapat memakai build yang sama dengan
+`FLOCKTOW_BUILD_DIR=.next-6a` saat menjalankan `pnpm exec playwright test`.
+
+### Arsip: lingkungan lokal Tahap 2–5
+
+Bagian ini mencatat reproduksi hasil lama, bukan prasyarat development.
+Server eksperimen port 3001 yang masih aktif dibiarkan tersedia.
+Di Windows, runner lama memakai Node.js 22.23.4, pnpm 10.23.0,
 Python 3.13, PostgreSQL 16 (`pg_config`, `initdb`, `pg_ctl`, `psql`) dan
 Go dalam `PATH`. Saat pengujian Go 1.25.6 mengunduh toolchain yang diperlukan
 Auth melalui `GOTOOLCHAIN=auto`.
@@ -42,14 +135,115 @@ lain di direktori ini. Next.js membatasi satu server dev per direktori.
 | `import@example.invalid` | Smart Import: 12 SKU acuan, tanpa pesanan atau mutasi awal, dua toko dan 43 catatan pembanding |
 | `sales-import@example.invalid` | Smart Import: dua toko berbeda, 18 SKU dengan stok dan 26 penjualan manual November 2026 |
 
-Lihat [penyiapan database dan alternatif Docker](../supabase/README.md).
-Aplikasi dibatasi ke localhost. API hanya menerima `127.0.0.1` atau `localhost`
-di port `54321` atau `55431` dan `sb_publishable_…`. Konfigurasi kosong,
-tidak lengkap atau mengarah ke host lain menolak login. Demo Tahap 1 masih
+Konfigurasi uji lokal lama tetap menerima `127.0.0.1` atau `localhost`
+di port `54321` atau `55431` dan `sb_publishable_…`. Konfigurasi kosong atau
+tidak lengkap menolak login. Demo Tahap 1 masih
 tersedia untuk regresi melalui `pnpm dev` di port 3000: set `FLOCKTOW_MODE=demo`
 dan kosongkan kedua variabel Supabase di `.env.local`. Kredensialnya
 `owner@example.invalid` / `demo-flocktow`. Cookie `flocktow_stage1_demo`
 hanya berlaku di mode ini; stok demo hanya dapat ditinjau.
+
+## Verifikasi Tahap 6.0
+
+Basis `development` di commit Tahap 5 `a921f52`. Pemeriksaan Cloud baca-saja
+pada 23 Desember 2026: URL sesuai proyek HTML inventaris, Auth HTTP 200,
+16 tabel/view menolak anon (401 / `42501`); `import_undos` belum tersedia
+di API (404 / `PGRST205`). Belum ada migrasi Cloud yang diterapkan.
+
+Audit skema dan ringkasan stok, prosedur upgrade kondisional, serta skrip
+penyiapan bisnis sintetis ada di [supabase/cloud](../supabase/cloud/README.md).
+Login Owner, RLS lintas Owner, saldo lama dan kelengkapan RPC masih menunggu
+hasil SQL Editor dan verifikasi akun melalui browser. Tahap 6.0 belum
+dinyatakan selesai penuh hanya berdasarkan tes konfigurasi/konektivitas.
+
+| Pemeriksaan implementasi | Hasil 23 Desember 2026 |
+|---|---|
+| ESLint, TypeScript strict dan build produksi | Lulus |
+| Unit test | 47/47, termasuk URL Cloud, origin HTTP/HTTPS, cookie sesi dan isolasi klien per permintaan |
+| Playwright HTML/demo | 69/69; gambar dan toleransi acuan tetap |
+| Regresi login setelah pembaruan catatan mode Cloud | 9/9 |
+| Smoke browser mode Cloud tanpa login | Enam kombinasi ukuran/tema, teks mode, tanpa overflow, cookie demo ditolak, host/origin asing ditolak |
+| Batas suite fixture | Konfigurasi Cloud ditolak sebelum suite berjalan (exit 1 yang diharapkan) |
+
+## Operasional · Tahap 6A
+
+`/operasional` memakai modul React `src/features/expenses/`. Mode Supabase
+membaca biaya bisnis aktif; mode demo tetap mengarah ke pratinjau HTML.
+Halaman gagal-baca menahan tambah/edit, tanpa mengganti hasil dengan biaya
+demo. Saldo/laba sidebar dan periode global masih berasal dari workspace
+demo sampai tahap laporan; periode **bulan terakhir data** pada tabel
+Operasional sendiri memakai tanggal biaya bisnis.
+
+- Tambah/edit/hapus biaya manual, kategori, nominal dua desimal, tanggal,
+  metode dan status pembayaran. Penghapusan memerlukan konfirmasi.
+- Pencarian, periode, kategori/status, pagination 10 baris, urutan halaman
+  aktif, klik grafik kategori dan CSV seluruh hasil filter.
+- Total/jumlah entri mengikuti filter tabel. Kategori terbesar, grafik dan
+  status pembayaran mencakup seluruh biaya dalam periode terpilih.
+- **Belum Dibayar** tetap masuk total beban; hanya **Lunas** masuk ringkasan
+  pembayaran lunas. Form belum memiliki tanggal pelunasan terpisah: angka
+  tersebut belum merupakan buku arus kas historis per tanggal pembayaran.
+- Biaya iklan dibaca dari `marketplace_expenses` melalui view gabungan,
+  berstatus Lunas/metode Saldo iklan. Rincian menunjukkan sumber Smart
+  Import. Pembaruan/Undo mengikuti laporan asal tanpa salinan biaya manual.
+  Biaya campaign pada Dashboard tidak otomatis menjadi beban atau omzet.
+- Bukti pembayaran hanya preview lokal dan tidak masuk payload RPC/Storage.
+  Tab kedua disegarkan saat ada perubahan; form yang sudah terbuka tetap
+  memakai versi semula agar perubahan terbaru tidak tertimpa.
+
+Migrasi tambahan `supabase/migrations/20261224000000_operating_expenses.sql`
+menyiapkan tabel biaya manual, audit sebelum/sesudah, RLS Owner, view
+`security_invoker` serta RPC `flocktow_save_expense`. Ia memakai UUID
+permintaan tambah, versi optimistis, penghapusan bertanda (*soft delete*)
+dan transaksi audit yang sama. Retry tambah identik tidak menggandakan
+biaya; edit versi lama ditolak; retry hapus tidak menggandakan audit.
+
+Pembaca dibatasi 10.000 entri gabungan dan total sen yang aman di JavaScript.
+Hasil parsial, identitas rangkap, nominal atau sumber tidak valid ditolak.
+RPC disiapkan untuk menolak penulisan manual yang melampaui kapasitas/total
+tersebut. Impor tetap mempunyai penjagaan tersendiri; jika sumber gabungan
+melewati batas, Operasional menampilkan gagal-baca hingga ditangani.
+
+### Verifikasi Tahap 6A
+
+24 Desember 2026, branch `development`, basis `a921f52`; perubahan 6.0/6A
+belum di-commit. Build produksi memakai `.next-6a`.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| ESLint, TypeScript strict, build produksi | Lulus |
+| Vitest | 54/54; tujuh skenario baru perhitungan, validasi, sumber biaya dan CSV |
+| HTML acuan Operasional | 6/6; 30 PNG pada tiga ukuran dan dua tema |
+| Regresi gabungan HTML/demo | 75/75, termasuk enam skenario HTML Operasional |
+| Browser Operasional / fixture HTTP | 13/13: enam skenario visual, tujuh skenario fungsional |
+| Visual Operasional | 30/30 cocok; `threshold: 0`, `maxDiffPixels: 0` |
+| Cloud GET baca-saja | Auth terhubung; 16 objek menolak anon; `import_undos` dan tiga objek 6A belum tersedia di API (404 / `PGRST205`, exit 1) |
+| Migrasi, pgTAP dan penerimaan Cloud terautentikasi | **Belum dijalankan** |
+
+Browser menguji CRUD, klik ganda, Batal/Escape/fokus, filter/periode/CSV,
+lampiran lokal, respons simpan hilang dan retry UUID yang sama, konflik dua
+tab, perubahan akun, sumber iklan/refresh sesudah Undo, serta data kosong,
+rusak, melampaui batas dan kegagalan akses. Breakpoint form 419/420/421 px
+juga diperiksa. [Bukti dan penanganan repaint](tests/ACUAN.md#tambahan-tahap-6a--operasional).
+
+Fixture HTTP memeriksa kontrak aplikasi, **tidak menjalankan PostgreSQL,
+RLS, Auth asli atau transaksi impor/Undo**. `supabase/tests/operating_expenses.sql`
+baru disiapkan untuk izin, retry, konflik, atomisitas audit, kapasitas,
+integrasi impor/Undo dan pelestarian stok pada harness sekali pakai.
+Tipe database 6A ditulis mengikuti rancangan migrasi, belum dihasilkan ulang
+dari skema terpasang. Tidak ada data transaksi Cloud yang ditulis.
+
+Penerimaan penuh masih menunggu [audit SQL dan bisnis uji Cloud](../supabase/cloud/README.md#6-operasional--tahap-6a).
+Dashboard/Keuangan serta penyusutan/absensi dilanjutkan pada tahap berikutnya.
+| API Cloud anonim | Auth tersedia; Tahap 5 belum lengkap di API, sehingga `check:cloud` exit 1 |
+| SQL Cloud dan login Owner | Menunggu hasil SQL Editor/verifikasi pengguna |
+
+Tidak ada dependensi baru atau klaster lokal baru. Hasil 53 tes Supabase
+dan 249 pgTAP pada bagian Tahap 5 adalah bukti sebelumnya, tidak dijalankan
+ulang terhadap Cloud.
+
+Build hasil perubahan ini dijalankan di `http://127.0.0.1:3000/login?next=stok`
+untuk verifikasi Owner. Server eksperimen lama di port 3001 tetap terpisah.
 
 ## Cakupan dan berkas
 

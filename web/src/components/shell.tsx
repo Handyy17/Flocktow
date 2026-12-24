@@ -9,7 +9,7 @@ import { useWorkspace } from "./workspace";
 import { Icon } from "./icon";
 
 function Sidebar({ open, settings, close, active }: {
-  open: boolean; settings: () => void; close: () => void; active: "dashboard" | "stok" | "penjualan";
+  open: boolean; settings: () => void; close: () => void; active: "dashboard" | "stok" | "penjualan" | "operasional";
 }) {
   const { email, stats, toast } = useWorkspace();
   const [start, end] = stats.range;
@@ -100,10 +100,11 @@ function PeriodSelect() {
 
 type Dropdown = "notifications" | "settings" | null;
 
-export function Shell({ children, stock, sales }: {
+export function Shell({ children, stock, sales, expenses }: {
   children: ReactNode;
   stock?: { add?: () => void; disabled: boolean; low: number };
   sales?: { add?: () => void; disabled: boolean; low: number; unsent: number };
+  expenses?: { add?: () => void; disabled: boolean };
 }) {
   const { light, toggleTheme, reset, data, currentDay } = useWorkspace();
   const { low: demoLow, unsent: demoUnsent, late } = notifications(data, currentDay);
@@ -137,7 +138,7 @@ export function Shell({ children, stock, sales }: {
 
   return (
     <div className="app">
-      <Sidebar active={stock ? "stok" : sales ? "penjualan" : "dashboard"} open={mobile}
+      <Sidebar active={stock ? "stok" : sales ? "penjualan" : expenses ? "operasional" : "dashboard"} open={mobile}
         settings={() => { setMobile(false); toggle("settings"); }} close={close} />
       <main className="main">
         <header className="topbar">
@@ -147,9 +148,9 @@ export function Shell({ children, stock, sales }: {
               <Icon name="menu" size={20} />
             </button>
             <div className="topbar-left">
-              <h1>{stock ? "Data Stok" : sales ? "Penjualan" : "Dashboard"}</h1>
+              <h1>{stock ? "Data Stok" : sales ? "Penjualan" : expenses ? "Operasional" : "Dashboard"}</h1>
               <p>{stock ? "Kelola SKU, persediaan, dan mutasi barang" : sales ? "Kelola transaksi dan status pesanan"
-                : "Pantau performa dan perkembangan bisnis Anda"}</p>
+                : expenses ? "Catat pengeluaran operasional secara terstruktur" : "Pantau performa dan perkembangan bisnis Anda"}</p>
             </div>
           </div>
           <div className="top-actions">
@@ -193,7 +194,11 @@ export function Shell({ children, stock, sales }: {
                 </div>
               )}
             </div>
-            {sales ? (
+            {expenses ? (
+              <button className="btn primary" onClick={expenses.add} disabled={expenses.disabled}>
+                <Icon name="plus" size={15} /> Tambah Pengeluaran
+              </button>
+            ) : sales ? (
               <button className="btn primary" onClick={sales.add} disabled={sales.disabled}>
                 <Icon name="plus" size={15} /> Tambah Penjualan
               </button>
