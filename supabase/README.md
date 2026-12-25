@@ -1,9 +1,20 @@
-# Supabase uji · Tahap 5
+# Supabase Cloud Flocktow · Tahap 6.0/6A
 
-Gunakan lingkungan uji lokal dan data sintetis. Jangan hubungkan CLI ke proyek
-produksi, menjalankan bootstrap arsip atau memasukkan data pemilik.
+Development dan deployment memakai proyek Supabase Cloud lama yang sudah
+terhubung ke HTML inventaris. Alur aktif **tanpa Docker/Supabase lokal** ada
+di [panduan Cloud](cloud/README.md): audit baca-saja, perbandingan inventaris,
+pilihan migrasi yang kurang, login Owner dan penyiapan bisnis sintetis.
+
+Migrasi/fixture dan hasil lokal Tahap 2–5 di bawah dipertahankan sebagai
+rekam verifikasi. Fixture hanya untuk klaster sekali pakai, tidak untuk
+proyek Cloud bersama. Tidak ada migrasi Cloud otomatis dari aplikasi.
 
 ## Memperbarui skema
+
+**Proyek Cloud lama:** mulai dari [audit skema](cloud/01_audit_readonly.sql)
+dan [panduan upgrade](cloud/README.md#3-memilih-migrasi-yang-belum-terpasang).
+Jangan mengulang baseline atau mengasumsikan skema kosong. Langkah berikut
+adalah dokumentasi historis untuk database uji lokal.
 
 1. Pastikan target **Supabase uji** dan buat cadangan bila ada data yang ingin
    dipertahankan. Periksa migrasi inventaris `20261222000000` dan penjualan
@@ -61,6 +72,10 @@ pesanan yang diubah pada impor lama yang hanya berisi penghasilan.
 - `migrations/20261222030000_import_history.sql` menambah `import_undos`,
   metadata penjagaan versi, rincian `import_batches`, serta tiga RPC untuk
   CSV, pratinjau Undo dan konfirmasi Undo.
+- `migrations/20261224000000_operating_expenses.sql` menyiapkan pengeluaran
+  manual, audit, view gabungan dengan iklan impor, dan RPC Owner
+  `flocktow_save_expense`. **Belum diterapkan atau diuji pada PostgreSQL**;
+  penerimaan mengikuti [Tahap 6A Cloud](cloud/README.md#6-operasional--tahap-6a).
 - `seed.sql` khusus database uji kosong. Enam akun Auth sintetis dan lima
   bisnis. `owner@example.invalid` memiliki tiga SKU dan tiga mutasi acuan
   Tahap 2. `other@example.invalid` memiliki katalog kosong, sedangkan
@@ -76,6 +91,9 @@ pesanan yang diubah pada impor lama yang hanya berisi penghasilan.
   akun dan contoh sintetis di atas dan juga menjalankan `rollback`.
   `tests/import_history.sql` menguji kelompok campuran, konflik, pemulihan
   snapshot/HPP, perlindungan SKU, kompensasi CSV dan atomisitas Undo.
+  `tests/operating_expenses.sql` menyiapkan pemeriksaan izin, retry, konflik,
+  atomisitas audit dan integrasi iklan/Undo; belum dijalankan. Skrip ini
+  memakai fixture lama dan bukan skrip penerimaan untuk proyek Cloud bersama.
   Lihat [hasil dan cara menjalankan aplikasi](../web/README.md).
 
 Pada 22 Desember 2026, `pnpm test:db --alternate` lulus 249/249 pemeriksaan
@@ -191,7 +209,7 @@ Seluruh pesanan, item, audit dan mutasi disimpan dalam satu transaksi.
   Riwayat Import. Snapshot CSV melindungi jumlah, HPP dan atribut transaksi
   dari perubahan sebelum kompensasi.
 
-## Windows tanpa Docker
+## Arsip pengujian Tahap 2–5 · Windows native
 
 Jalankan dari `web/`: `pnpm test:db` untuk pgTAP, atau `pnpm build` lalu
 `pnpm test:local` untuk pgTAP beserta Playwright. `pnpm start:local` setelah
@@ -231,19 +249,6 @@ Opsi `--remote` pada `gen types` CLI 3.7.0 menerima URI kustom. Skrip
 menguncinya ke klaster sementara `127.0.0.1:55432` atau `127.0.0.1:54322`
 dengan opsi `types --alternate`.
 
-## Alternatif Supabase CLI dengan Docker
-
-Konfigurasi `config.jsonc` ditujukan untuk proyek lokal kosong. Dari `web/`:
-
-```sh
-pnpm exec supabase start --workdir ..
-pnpm exec supabase test db --workdir ..
-```
-
-Gunakan hanya URL lokal `http://127.0.0.1:54321` dan **publishable key** dari
-stack tersebut untuk `web/.env.local`, mengikuti `.env.example`. Jalankan
-`pnpm dev`. Untuk `pnpm test:supabase`, ekspor ketiga variabel yang sama ke
-lingkungan shell Playwright setelah build. Tes mengubah produk, pesanan dan
-mutasi uji. Simulasi gangguan penerus HTTP hanya tersedia di runner native.
-Gunakan stack sekali pakai. Akhiri dengan
-`pnpm exec supabase stop --workdir ..`. Alur Docker belum diuji di mesin ini.
+Docker tidak dipakai dalam roadmap berikutnya. `config.jsonc` dan runner
+native tetap tersedia sebagai arsip pengujian. Suite Playwright Supabase
+lama menolak konfigurasi Cloud agar fixture tidak menulis pada proyek bersama.
