@@ -8,6 +8,7 @@ import { salesExamples, salesScreens } from "./sales-screens";
 import { importScreens } from "./import-screens";
 import { emptyHistoryScreens, fixedHistoryClock, historyScreens } from "./history-screens";
 import { expenseExamples, expenseNote, expenseScreens } from "./expense-screens";
+import { assetScreens } from "./asset-screens";
 import { brandPreview } from "../src/features/preview/branding";
 import { logoBackground } from "../src/lib/branding/logo";
 import symbols from "../src/lib/branding/material-symbols.json";
@@ -71,6 +72,22 @@ test("HTML breakpoints", async ({ page, context }) => {
   await legacy(page, true);
   await checkBreakpoints(page);
 });
+
+// Repaint complete Chromium tiles when a filter or drawer changes.
+const assetTest = test.extend({ launchOptions: { args: ["--disable-partial-raster"] } });
+for (const size of sizes) for (const theme of themes) {
+  const suffix = `${size.width}-${theme}`;
+  assetTest(`HTML investasi ${suffix}`, { tag: "@branding" }, async ({ page }) => {
+    await page.setViewportSize(size);
+    await prepare(page, theme);
+    await legacy(page, true, false, true);
+    // All seven purchases in the original HTML, including the oldest month.
+    await page.evaluate(() => {
+      eval("Object.assign(appState,{page:'investasi',period:'custom',customStart:'2026-04-01',customEnd:'2026-11-30'});render();");
+    });
+    await assetScreens(page, suffix);
+  });
+}
 
 for (const size of sizes) {
   for (const theme of themes) {

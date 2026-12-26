@@ -9,7 +9,7 @@ import { useWorkspace } from "./workspace";
 import { Icon } from "./icon";
 
 function Sidebar({ open, settings, close, active }: {
-  open: boolean; settings: () => void; close: () => void; active: "dashboard" | "stok" | "penjualan" | "operasional";
+  open: boolean; settings: () => void; close: () => void; active: "dashboard" | "stok" | "penjualan" | "operasional" | "investasi";
 }) {
   const { email, stats, toast } = useWorkspace();
   const [start, end] = stats.range;
@@ -100,12 +100,24 @@ function PeriodSelect() {
 
 type Dropdown = "notifications" | "settings" | null;
 
-export function Shell({ children, stock, sales, expenses }: {
+const pages = {
+  dashboard: ["Dashboard", "Pantau performa dan perkembangan bisnis Anda"],
+  penjualan: ["Penjualan", "Kelola transaksi dan status pesanan", "Tambah Penjualan"],
+  stok: ["Data Stok", "Kelola SKU, persediaan, dan mutasi barang", "Tambah Produk"],
+  operasional: ["Operasional", "Catat pengeluaran operasional secara terstruktur", "Tambah Pengeluaran"],
+  investasi: ["Investasi & Aset", "Monitor nilai aset dan depresiasi", "Tambah Aset"],
+} as const;
+
+export function Shell({ children, stock, sales, expenses, assets }: {
   children: ReactNode;
   stock?: { add?: () => void; disabled: boolean; low: number };
   sales?: { add?: () => void; disabled: boolean; low: number; unsent: number };
   expenses?: { add?: () => void; disabled: boolean };
+  assets?: { add?: () => void; disabled: boolean };
 }) {
+  const active = stock ? "stok" : sales ? "penjualan" : expenses ? "operasional" : assets ? "investasi" : "dashboard";
+  const [title, subtitle, label] = pages[active];
+  const primary = stock ?? sales ?? expenses ?? assets;
   const { light, toggleTheme, reset, data, currentDay } = useWorkspace();
   const { low: demoLow, unsent: demoUnsent, late } = notifications(data, currentDay);
   const low = stock?.low ?? sales?.low ?? demoLow;
@@ -138,7 +150,7 @@ export function Shell({ children, stock, sales, expenses }: {
 
   return (
     <div className="app">
-      <Sidebar active={stock ? "stok" : sales ? "penjualan" : expenses ? "operasional" : "dashboard"} open={mobile}
+      <Sidebar active={active} open={mobile}
         settings={() => { setMobile(false); toggle("settings"); }} close={close} />
       <main className="main">
         <header className="topbar">
@@ -148,9 +160,8 @@ export function Shell({ children, stock, sales, expenses }: {
               <Icon name="menu" size={20} />
             </button>
             <div className="topbar-left">
-              <h1>{stock ? "Data Stok" : sales ? "Penjualan" : expenses ? "Operasional" : "Dashboard"}</h1>
-              <p>{stock ? "Kelola SKU, persediaan, dan mutasi barang" : sales ? "Kelola transaksi dan status pesanan"
-                : expenses ? "Catat pengeluaran operasional secara terstruktur" : "Pantau performa dan perkembangan bisnis Anda"}</p>
+              <h1>{title}</h1>
+              <p>{subtitle}</p>
             </div>
           </div>
           <div className="top-actions">
@@ -194,17 +205,9 @@ export function Shell({ children, stock, sales, expenses }: {
                 </div>
               )}
             </div>
-            {expenses ? (
-              <button className="btn primary" onClick={expenses.add} disabled={expenses.disabled}>
-                <Icon name="plus" size={15} /> Tambah Pengeluaran
-              </button>
-            ) : sales ? (
-              <button className="btn primary" onClick={sales.add} disabled={sales.disabled}>
-                <Icon name="plus" size={15} /> Tambah Penjualan
-              </button>
-            ) : stock ? (
-              <button className="btn primary" onClick={stock.add} disabled={stock.disabled}>
-                <Icon name="plus" size={15} /> Tambah Produk
+            {primary ? (
+              <button className="btn primary" onClick={primary.add} disabled={primary.disabled}>
+                <Icon name="plus" size={15} /> {label}
               </button>
             ) : (
               <button className="btn primary" onClick={() => navigate("penjualan")}>

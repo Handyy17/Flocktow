@@ -1,4 +1,4 @@
--- Tahap 6.0/6A: jalankan seluruh file di SQL Editor proyek Flocktow lama.
+-- Tahap 6.0–6B: jalankan seluruh file di SQL Editor proyek Flocktow lama.
 -- Hanya katalog skema; tidak mengubah data, grant, RLS, fungsi atau migrasi.
 -- Hasil satu kolom JSON. Ketersediaan objek bukan bukti kesetaraan definisi.
 begin transaction isolation level repeatable read read only;
@@ -11,7 +11,8 @@ with wanted(name,stage,kind) as (values
   ('import_sessions',4,'r'), ('import_staging',4,'r'), ('import_changes',4,'r'), ('import_examples',4,'r'),
   ('marketplace_orders',4,'v'), ('marketplace_expenses',4,'v'), ('marketplace_cash',4,'v'), ('import_batches',4,'v'),
   ('import_undos',5,'r'),
-  ('operating_expenses',6,'r'), ('operating_expense_changes',6,'r'), ('operating_expense_entries',6,'v')
+  ('operating_expenses',6,'r'), ('operating_expense_changes',6,'r'), ('operating_expense_entries',6,'v'),
+  ('assets',6,'r'), ('asset_changes',6,'r')
 ), objects as (
   select w.*, c.oid, c.relkind, c.relrowsecurity, c.relforcerowsecurity, c.reloptions
   from wanted w left join pg_catalog.pg_class c on c.oid=to_regclass('public.'||w.name)
@@ -27,10 +28,11 @@ with wanted(name,stage,kind) as (values
   ('public.flocktow_import_csv(uuid,uuid,integer)',5),
   ('public.flocktow_preview_undo(uuid,uuid,boolean)',5),
   ('public.flocktow_undo_import(uuid,uuid,boolean,text)',5),
-  ('public.flocktow_save_expense(uuid,jsonb)',6)
+  ('public.flocktow_save_expense(uuid,jsonb)',6),
+  ('public.flocktow_save_asset(uuid,jsonb)',6)
 )
 select jsonb_build_object(
-  'audit', 'flocktow-cloud-6a',
+  'audit', 'flocktow-cloud-6b',
   'postgres_version', current_setting('server_version'),
   'read_only', current_setting('transaction_read_only'),
   'migration_registry_present', to_regclass('supabase_migrations.schema_migrations') is not null,

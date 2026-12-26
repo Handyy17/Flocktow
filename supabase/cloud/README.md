@@ -1,4 +1,4 @@
-# Tahap 6.0/6A · Proyek Supabase Cloud Flocktow lama
+# Tahap 6.0–6B · Proyek Supabase Cloud Flocktow lama
 
 Development Next.js di localhost dan deployment menggunakan **proyek Cloud
 yang sama** dengan HTML inventaris. Docker, WSL, Supabase lokal dan PostgreSQL
@@ -23,6 +23,13 @@ anon tetap sama; `import_undos` dan ketiga objek `operating_expenses`,
 `operating_expense_changes`, `operating_expense_entries` menjawab 404 /
 `PGRST205`. Auth tetap dapat dihubungi. Exit 1 sesuai kondisi skema yang
 belum tersedia di API; belum ada migrasi yang diterapkan.
+
+Pada **26 Desember 2026**, GET terhadap 22 objek pada proyek yang sama
+menemukan 20 penolakan anon (HTTP 401), termasuk `import_undos` dan ketiga
+objek Operasional. `assets` dan `asset_changes` menjawab HTTP 404 / `PGRST205`.
+Auth dapat dihubungi, `check:cloud` keluar dengan kode 1. Perubahan respons
+API perlu dikonfirmasi di SQL Editor sebelum menentukan migrasi yang kurang.
+Pemeriksaan ini tidak menjalankan SQL, RPC, login atau penulisan data.
 
 Publishable key tidak memiliki akses katalog SQL atau hak membuat akun.
 Audit berikutnya dijalankan pemilik melalui SQL Editor. Hasil penolakan anon
@@ -61,7 +68,9 @@ fungsi/kebijakan yang tidak dikenal secara otomatis.
 | Hanya inventaris Tahap 2 lengkap | Pasang migrasi Tahap 3, 4, lalu 5 secara berurutan |
 | Penjualan Tahap 3 lengkap | Pasang Tahap 4, kemudian 5 |
 | Smart Import Tahap 4 lengkap | Pasang hanya Tahap 5 |
-| Tahap 5 lengkap | Tidak perlu mengulang migrasi lama |
+| Tahap 5 lengkap | Periksa Operasional, pasang 6A hanya bila seluruh objeknya belum ada |
+| Tahap 6A lengkap | Periksa aset, pasang 6B hanya bila seluruh objeknya belum ada |
+| Tahap 6B lengkap | Jangan mengulang migrasi. Lanjutkan penerimaan di bisnis uji |
 | Sebagian objek ada, tipe/constraint/RPC berbeda | Susun migrasi tambahan khusus berdasarkan selisih aktual |
 
 Migrasi tambahan yang sudah tersedia:
@@ -69,12 +78,14 @@ Migrasi tambahan yang sudah tersedia:
 - `../migrations/20261222010000_sales.sql`
 - `../migrations/20261222020000_smart_import.sql`
 - `../migrations/20261222030000_import_history.sql`
-- `../migrations/20261224000000_operating_expenses.sql` — disiapkan untuk
-  Tahap 6A, **belum dijalankan**; membutuhkan Tahap 5 lengkap.
+- `../migrations/20261224000000_operating_expenses.sql` — 6A, membutuhkan
+  Tahap 5 lengkap. Definisi yang terpasang perlu diperiksa.
+- [20261226000000_assets.sql](../migrations/20261226000000_assets.sql) — 6B,
+  membutuhkan 6A lengkap. Belum dijalankan oleh asisten.
 
 Transaksi inventaris Tahap 2 di repo identik dengan arsip HTML. Itu tidak
 membuktikan kondisi Cloud; jangan mengulang baseline/`02_bootstrap_owner.sql`
-pada bisnis lama. Migrasi Tahap 3–6A bukan skrip yang bisa dijalankan berulang.
+pada bisnis lama. Migrasi Tahap 3–6B hanya untuk satu kali pemasangan.
 Jalankan file yang diperlukan **sekali, utuh**, melalui SQL Editor setelah
 audit dan persetujuan perubahan. Setiap file mempunyai `BEGIN`/`COMMIT`.
 Tahap 5 mengisi metadata versi pada audit impor lama, tanpa menulis ulang
@@ -155,9 +166,10 @@ audit serta persetujuan pemilik. Tidak ada stack database tambahan dibuat.
 - Migrasi hanya menambah objek. Tidak memindahkan biaya lokal HTML atau
   mengubah stok, pesanan, akun, bisnis maupun konfigurasi impor.
 
-Audit 01 sekarang juga memeriksa tiga objek dan RPC Tahap 6A (stage 6).
-Setelah Tahap 5 diverifikasi dan perubahan disetujui, pasang migrasi 6A
-sekali utuh, lalu ulangi audit 01/02. Jangan menjalankan tes pgTAP berfixture
+Audit 01 juga memeriksa tiga objek dan RPC Tahap 6A (stage 6).
+Periksa keberadaan dan definisinya sebelum memutuskan perlu tidaknya
+migrasi 6A. Setelah perubahan yang disetujui, ulangi audit 01/02.
+Jangan menjalankan tes pgTAP berfixture
 lokal pada proyek ini. Skenario penerimaan berikut dilakukan **hanya pada
 bisnis uji yang sudah disetujui**:
 
@@ -172,6 +184,43 @@ bisnis uji yang sudah disetujui**:
 - [ ] Gagal baca menahan penulisan; login ulang, refresh/logout dan tab kedua benar.
 - [ ] Jumlah/fingerprint inventaris sebelum dan sesudah cocok.
 
-Dashboard, laba sidebar, Investasi, Keuangan dan Absensi masih demo.
 Penerimaan 6A belum lengkap sampai pemeriksaan database di atas lulus.
 Deployment Vercel belum dilakukan; `FLOCKTOW_APP_URL` menyiapkan origin HTTPS.
+
+## 7. Investasi & Aset · Tahap 6B
+
+Audit 01 versi `flocktow-cloud-6b` mencakup `assets`, `asset_changes` dan
+`flocktow_save_asset(uuid,jsonb)`. Jika sudah ada objek bernama sama, periksa
+definisi, hak akses dan isi sebelum menyusun perubahan. Jangan menimpa tabel
+yang sudah berisi data. Bila 6A lengkap dan seluruh objek 6B belum ada,
+migrasi 6B dapat diajukan untuk persetujuan setelah tinjauan dan cadangan.
+
+- `assets` menyimpan tanggal beli, nama, kategori, lokasi, harga, nilai residu,
+  umur manfaat, status, versi dan penanda hapus. Nomor `AST-…` berurutan
+  per bisnis; nomor aset terhapus tetap dicadangkan.
+- Batas pembaca dan RPC per bisnis: 10.000 aset yang belum dihapus. Total
+  harga dan total laju penyusutan tahunan masing-masing dibatasi Rp70 triliun
+  agar semua nominal hingga sen dapat ditampilkan di browser.
+- `asset_changes` mencatat perintah, pelaku, nilai sebelum/sesudah serta
+  UUID permintaan. RPC memeriksa Owner, mengunci bisnis, memeriksa versi,
+  dan mencatat perubahan beserta audit dalam satu transaksi. UUID yang sudah
+  terpakai dengan perintah identik mengembalikan ID lama tanpa menulis ulang.
+- Kedua tabel memakai RLS dan hanya memberi `SELECT` kepada `authenticated`.
+  Penulisan melalui RPC. Pembelian dan penyusutan dihitung dari aset, tanpa
+  penyalinan ke `operating_expenses`, `stock_movements` atau transaksi lain.
+
+Pemeriksaan berikut hanya untuk **bisnis uji terpisah yang disetujui**,
+sesudah audit dan pemasangan. Berkas [pgTAP](../tests/assets.sql) memakai
+fixture sekali pakai; jangan jalankan pada proyek Cloud bersama.
+
+- [ ] Audit 01 sesuai, anon dan penulisan tabel langsung ditolak. Owner B tidak dapat membaca aset/audit A atau memanggil RPC atas bisnis A.
+- [ ] Tambah aset Rp3.750, residu Rp100, umur 1 tahun, dibeli 1 Januari 2026. Laporan 1 Januari: awal Rp0, pembelian Rp3.750, beban Rp10, akhir Rp3.740.
+- [ ] Laporan 2 Januari: pembelian Rp0, beban Rp10, akhir Rp3.730. Pada 1 Januari 2027 nilai buku Rp100 dan tidak ada beban berikutnya.
+- [ ] Uji umur 0,1 dan 1,5 tahun, tahun kabisat, residu sama dengan harga, serta penolakan residu berlebih dan tanggal tidak valid.
+- [ ] Ulangi tambah/edit/hapus identik, coba UUID sama dengan isi berbeda, dan edit dari dua sesi. Cocokkan nomor aset, versi serta satu audit per perubahan.
+- [ ] Nonaktif keluar dari KPI aktif. Penghapusan terkonfirmasi mengeluarkan baris dari laporan dan mempertahankan audit.
+- [ ] Muat ulang, logout/login kembali, ekspor CSV, lalu cocokkan saldo inventaris dan mutasi dengan audit 02. Pastikan biaya operasional tetap.
+
+Laporan khusus aset tersedia dari kartu **Depresiasi / Tahun**. Dashboard,
+laba sidebar, Keuangan dan Absensi masih memakai data demo. Penerimaan lintas
+modul menunggu 6D/6E dan pengujian pada bisnis uji.

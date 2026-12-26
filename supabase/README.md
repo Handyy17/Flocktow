@@ -1,4 +1,4 @@
-# Supabase Cloud Flocktow · Tahap 6.0/6A
+# Supabase Cloud Flocktow · Tahap 6.0–6B
 
 Development dan deployment memakai proyek Supabase Cloud lama yang sudah
 terhubung ke HTML inventaris. Alur aktif **tanpa Docker/Supabase lokal** ada
@@ -74,8 +74,13 @@ pesanan yang diubah pada impor lama yang hanya berisi penghasilan.
   CSV, pratinjau Undo dan konfirmasi Undo.
 - `migrations/20261224000000_operating_expenses.sql` menyiapkan pengeluaran
   manual, audit, view gabungan dengan iklan impor, dan RPC Owner
-  `flocktow_save_expense`. **Belum diterapkan atau diuji pada PostgreSQL**;
-  penerimaan mengikuti [Tahap 6A Cloud](cloud/README.md#6-operasional--tahap-6a).
+  `flocktow_save_expense`. Pemasangan dan pengujian perlu dikonfirmasi
+  melalui [audit Tahap 6A](cloud/README.md#6-operasional--tahap-6a).
+- [20261226000000_assets.sql](migrations/20261226000000_assets.sql) menyiapkan
+  `assets`, `asset_changes` dan RPC Owner `flocktow_save_asset`. Nomor aset,
+  versi, pengulangan permintaan dan audit diperiksa dalam satu transaksi.
+  [Penerimaan Tahap 6B](cloud/README.md#7-investasi--aset--tahap-6b) masih
+  menunggu audit, persetujuan dan pengujian database.
 - `seed.sql` khusus database uji kosong. Enam akun Auth sintetis dan lima
   bisnis. `owner@example.invalid` memiliki tiga SKU dan tiga mutasi acuan
   Tahap 2. `other@example.invalid` memiliki katalog kosong, sedangkan
@@ -92,8 +97,12 @@ pesanan yang diubah pada impor lama yang hanya berisi penghasilan.
   `tests/import_history.sql` menguji kelompok campuran, konflik, pemulihan
   snapshot/HPP, perlindungan SKU, kompensasi CSV dan atomisitas Undo.
   `tests/operating_expenses.sql` menyiapkan pemeriksaan izin, retry, konflik,
-  atomisitas audit dan integrasi iklan/Undo; belum dijalankan. Skrip ini
-  memakai fixture lama dan bukan skrip penerimaan untuk proyek Cloud bersama.
+  atomisitas audit dan integrasi iklan/Undo; belum dijalankan.
+  [tests/assets.sql](tests/assets.sql) berisi 72 pemeriksaan pgTAP untuk
+  isolasi Owner, validasi, versi, retry, batas pembaca dan perlindungan stok
+  serta biaya. Sintaks migrasi dan tes aset sudah diperiksa; keduanya belum
+  dijalankan. Seluruh tes ini khusus fixture sekali pakai. Jangan jalankan
+  pada proyek Cloud bersama.
   Lihat [hasil dan cara menjalankan aplikasi](../web/README.md).
 
 Pada 22 Desember 2026, `pnpm test:db --alternate` lulus 249/249 pemeriksaan

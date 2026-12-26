@@ -275,3 +275,41 @@ isolasi lima halaman pratinjau. Pengujian melarang permintaan eksternal.
 98 acuan Stok, Penjualan, Smart Import, Riwayat dan Undo diperiksa pada HTML.
 Perbandingan terhadap halaman React dengan fixture database Tahap 2–5 belum
 dijalankan ulang. Suite klaster sekali pakai tetap dilarang pada Cloud bersama.
+
+## Tahap 6B · Investasi & Aset
+
+26 Desember 2026, Chromium Windows. [Langkah pengambilan](asset-screens.ts)
+sama untuk HTML dengan branding dan halaman React `/investasi` dengan
+[tujuh aset sintetis](fixtures/asset-examples.ts). Waktu tetap 19 Desember
+2026 pukul 12.00 WIB, rentang pembelian 1 April–30 November 2026. KPI:
+**Rp47.400.000**, **Rp8.961.667**, **7** dan **Rp43.263.048**.
+
+| Keadaan | Nama PNG | Kombinasi |
+|---|---|---:|
+| Tampilan awal | `investasi-{lebar}-{tema}` | 6 |
+| Halaman penuh | `investasi-full-*` | 6 |
+| Form tambah | `investasi-tambah-*` | 6 |
+| Detail dan simulasi penyusutan | `investasi-detail-*` | 6 |
+| Pencarian tanpa hasil | `investasi-kosong-*` | 6 |
+| Kategori Elektronik | `investasi-filter-*` | 6 |
+| Form edit | `investasi-edit-*` | 6 |
+
+Seluruh **42 PNG** cocok pada 1440×900, 1024×768 dan 390×844, gelap/terang,
+dengan `threshold: 0` dan `maxDiffPixels: 0`. [Acuan branding](baselines/win32/branding/)
+sekarang berisi 195 PNG; 153 gambar HTML lama di direktori induk tetap utuh.
+
+Saat filter atau detail berubah, pengambilan ulang HTML memperlihatkan selisih
+beberapa piksel pada tepi membulat. Untuk skenario aset saja, kedua suite
+menjalankan Chromium dengan `--disable-partial-raster`. Sebelum membandingkan
+hasil filter, tes menetapkan fokus yang sama, mengembalikan posisi gulir dan
+merender halaman penuh. Gambar yang terpengaruh direkam ulang dari HTML.
+Tidak ada area yang ditutupi atau toleransi yang dinaikkan.
+
+Jalankan `pnpm exec playwright test --project=branding --grep "HTML investasi"`
+untuk memeriksa acuan. Dengan direktori build yang sama, `pnpm test:assets`
+memeriksa React terhadap acuan tersebut dan alur interaksi (14/14 lulus).
+Drawer **Penyusutan periode** merupakan tambahan di React. Tes memeriksa
+empat nilai laporan dan lebar drawer pada enam kombinasi ukuran/tema. Regresi
+gabungan HTML/demo lulus 132/132, Operasional 13/13. Fixture HTTP
+menguji aplikasi; akses Owner dan transaksi database memerlukan verifikasi
+[tersendiri di Cloud](../../supabase/cloud/README.md#7-investasi--aset--tahap-6b).

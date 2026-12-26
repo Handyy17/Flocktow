@@ -7,7 +7,8 @@ import { WorkspaceProvider } from "@/components/workspace";
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const path = (await headers()).get("x-flocktow-path");
-  const { account } = await requireSession(path === "/stok" ? "stok" : path === "/penjualan" ? "penjualan" : path === "/operasional" ? "operasional" : undefined);
+  const next = path?.slice(1);
+  const { account } = await requireSession(next === "stok" || next === "penjualan" || next === "operasional" || next === "investasi" ? next : undefined);
   return (
     <WorkspaceProvider key={account.id} account={account} initial={demoData()} day={today()}>
       {children}

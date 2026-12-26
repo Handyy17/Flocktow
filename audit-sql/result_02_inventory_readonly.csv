@@ -1,0 +1,2 @@
+inventory_audit
+"{""audit"":""flocktow-inventory-6.0"",""units"":20,""products"":1,""movements"":1,""businesses"":1,""inventory_cost"":1100000,""movement_units"":20,""active_products"":1,""owners_missing_auth"":0,""product_fingerprint"":""2f1a992f315699df5b03873cb185c896"",""business_fingerprint"":""0e30c4df5aff89e57abf732af1a91a7a"",""movement_fingerprint"":""359d3877a5b23c26c75d2154975631c7"",""stock_ledger_mismatches"":0,""cross_business_movements"":0,""case_insensitive_sku_duplicates"":0}"

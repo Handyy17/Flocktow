@@ -6,7 +6,7 @@ export default defineConfig({
   testDir: "./tests",
   outputDir: "test-results/ui",
   projects: [
-    { name: "reference", testMatch: /reference\.spec\.ts/, snapshotPathTemplate: "{testDir}/baselines/{platform}/{arg}{ext}" },
+    { name: "reference", testMatch: /reference\.spec\.ts/, grepInvert: /@branding/, snapshotPathTemplate: "{testDir}/baselines/{platform}/{arg}{ext}" },
     { name: "branding", testMatch: /reference\.spec\.ts/ },
     { name: "next", testMatch: /.*\.e2e\.ts/ },
   ],

@@ -7,9 +7,12 @@ export async function proxy(request: NextRequest) {
   if (!applicationOrigin(request.headers.get("host"), settings)) return new NextResponse(null, { status: 404 });
   // The protected layout uses this only to restore the requested menu after login.
   request.headers.set("x-flocktow-path", request.nextUrl.pathname);
-  if (settings.mode === "demo" && ["/penjualan", "/operasional"].includes(request.nextUrl.pathname)) {
+  const demoPath = request.nextUrl.pathname === "/penjualan" ? "/pratinjau-impor"
+    : request.nextUrl.pathname === "/operasional" ? "/pratinjau-operasional"
+    : request.nextUrl.pathname === "/investasi" ? "/pratinjau-investasi" : undefined;
+  if (settings.mode === "demo" && demoPath) {
     const preview = request.nextUrl.clone();
-    preview.pathname = request.nextUrl.pathname === "/operasional" ? "/pratinjau-operasional" : "/pratinjau-impor";
+    preview.pathname = demoPath;
     return NextResponse.rewrite(preview);
   }
   let response = NextResponse.next({ request });

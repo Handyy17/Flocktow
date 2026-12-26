@@ -1,11 +1,12 @@
-# Flocktow · Supabase Cloud · Tahap 6A.1
+# Flocktow · Supabase Cloud · Tahap 6B
 
 Next.js 16 App Router dan TypeScript strict. Development dan deployment
 menggunakan **proyek Supabase Cloud yang sudah dipakai HTML inventaris**.
 Login/Data Stok dapat memakai akun lama. Penjualan, Smart Import, CSV,
-Riwayat dan Undo memerlukan skema Tahap 3–5 yang sesuai. Operasional sudah
-diimplementasikan untuk skema Tahap 6A; penerimaan database masih menunggu
-audit Cloud. Dashboard, laba sidebar, Investasi, Keuangan dan Absensi masih demo.
+Riwayat dan Undo memerlukan skema Tahap 3–5 yang sesuai. Operasional (6A)
+dan [Investasi & Aset (6B)](#investasi--aset--tahap-6b) memakai halaman React
+di mode Supabase. Penerimaan database menunggu audit Cloud. Dashboard, laba
+sidebar, Keuangan dan Absensi masih demo.
 
 ## Menjalankan
 
@@ -53,8 +54,8 @@ pnpm.cmd exec next start --hostname 127.0.0.1 --port 3003
 
 Gunakan `FLOCKTOW_BUILD_DIR` yang sama saat build, typegen, tes dan menjalankan
 server. Contoh di atas membuka `http://127.0.0.1:3003/login?next=stok` dengan
-konfigurasi yang sudah ada. Server sebelumnya di port 3000, 3001 (eksperimen
-Tahap 4) dan 3002 (`.next-6a`) tetap terpisah. Direktori `.next-*` diabaikan Git.
+konfigurasi yang sudah ada, terpisah dari `pnpm dev` di port 3000. Direktori
+`.next-*` diabaikan Git.
 
 ### Logo dan Material Symbols · Tahap 6A.1
 
@@ -117,10 +118,10 @@ lama `test:supabase` **menolak target Cloud**; `test:local`/`test:db` adalah
 alat regresi historis, tidak diperlukan untuk development berikutnya.
 Jangan menjalankan fixture atau seed lama di Cloud.
 
-Untuk suite UI Operasional, jalankan `pnpm test:expenses` di terminal yang
-memakai `FLOCKTOW_BUILD_DIR` yang sama dengan build (`.next-branding` untuk
-6A.1; tanpa variabel ini suite memakai `.next-6a` untuk kompatibilitas).
-Suite menjalankan aplikasi sementara di port **3212**
+Jalankan `pnpm test:expenses` dan `pnpm test:assets` **bergantian** di terminal
+dengan `FLOCKTOW_BUILD_DIR` yang sama saat build (`.next-branding` untuk
+6A.1/6B; tanpa variabel ini kedua suite memakai `.next-6a` untuk kompatibilitas).
+Setiap suite menjalankan aplikasi sementara di port **3212**
 dan fixture HTTP di **54321**, lalu menutupnya setelah tes. Kedua port harus
 kosong; server yang sudah aktif tidak digunakan ulang. Ini bukan database
 lokal: Auth/REST/RPC di fixture hanya respons sintetis. Data tidak dikirim
@@ -131,7 +132,7 @@ test --project=branding` menguji acuan baru, dan `pnpm test:e2e` menguji Next.js
 ### Arsip: lingkungan lokal Tahap 2–5
 
 Bagian ini mencatat reproduksi hasil lama, bukan prasyarat development.
-Server eksperimen port 3001 yang masih aktif dibiarkan tersedia.
+Server eksperimen Tahap 4 di port 3001 sudah dihentikan setelah pencadangan.
 Di Windows, runner lama memakai Node.js 22.23.4, pnpm 10.23.0,
 Python 3.13, PostgreSQL 16 (`pg_config`, `initdb`, `pg_ctl`, `psql`) dan
 Go dalam `PATH`. Saat pengujian Go 1.25.6 mengunduh toolchain yang diperlukan
@@ -195,6 +196,8 @@ dinyatakan selesai penuh hanya berdasarkan tes konfigurasi/konektivitas.
 | Regresi login setelah pembaruan catatan mode Cloud | 9/9 |
 | Smoke browser mode Cloud tanpa login | Enam kombinasi ukuran/tema, teks mode, tanpa overflow, cookie demo ditolak, host/origin asing ditolak |
 | Batas suite fixture | Konfigurasi Cloud ditolak sebelum suite berjalan (exit 1 yang diharapkan) |
+| API Cloud anonim | Auth tersedia; Tahap 5 belum lengkap di API saat itu (`check:cloud` exit 1) |
+| SQL Cloud dan login Owner | Menunggu hasil SQL Editor/verifikasi pengguna |
 
 ## Operasional · Tahap 6A
 
@@ -265,16 +268,11 @@ Tipe database 6A ditulis mengikuti rancangan migrasi, belum dihasilkan ulang
 dari skema terpasang. Tidak ada data transaksi Cloud yang ditulis.
 
 Penerimaan penuh masih menunggu [audit SQL dan bisnis uji Cloud](../supabase/cloud/README.md#6-operasional--tahap-6a).
-Dashboard/Keuangan serta penyusutan/absensi dilanjutkan pada tahap berikutnya.
-| API Cloud anonim | Auth tersedia; Tahap 5 belum lengkap di API, sehingga `check:cloud` exit 1 |
-| SQL Cloud dan login Owner | Menunggu hasil SQL Editor/verifikasi pengguna |
+Lihat [pemeriksaan terbaru](#verifikasi-tahap-6b) untuk perubahan respons API.
 
 Tidak ada dependensi baru atau klaster lokal baru. Hasil 53 tes Supabase
 dan 249 pgTAP pada bagian Tahap 5 adalah bukti sebelumnya, tidak dijalankan
 ulang terhadap Cloud.
-
-Build hasil perubahan ini dijalankan di `http://127.0.0.1:3000/login?next=stok`
-untuk verifikasi Owner. Server eksperimen lama di port 3001 tetap terpisah.
 
 ## Verifikasi Tahap 6A.1
 
@@ -287,6 +285,88 @@ Dashboard serta Investasi. Semua menggunakan sesi sintetis.
 [Acuan visual branding](tests/ACUAN.md#tahap-6a1--logo-dan-material-symbols)
 terpisah dari 153 PNG lama. Belum ada verifikasi transaksi Cloud atau deployment
 Vercel. Login Owner, audit SQL dan pemeriksaan database 6.0/6A masih terbuka.
+
+## Investasi & Aset · Tahap 6B
+
+Halaman `/investasi` di mode Supabase membaca aset bisnis Owner dari server.
+Untuk membuka setelah login, gunakan `/login?next=investasi`. Mode demo tetap
+memakai pratinjau HTML lokal. Jika Supabase gagal dibaca, tombol tambah
+dinonaktifkan dan **Coba Refresh Supabase** tersedia. Hasil kosong yang sah
+tetap memungkinkan pencatatan aset pertama. Halaman tidak memindahkan data
+aset lama dari browser ke Cloud.
+
+- Tombol **Tambah Aset** dan tindakan per baris mendukung pencatatan, detail,
+  edit dan hapus dengan konfirmasi. Harga perolehan Rp1–Rp1 triliun, residu
+  Rp0 sampai harga perolehan, masing-masing maksimal dua desimal. Umur
+  manfaat 0,1–100 tahun dengan langkah 0,1 dan nilai awal 3 tahun. Jadwal
+  harus selesai selambatnya tahun 9999. Nama dan lokasi wajib, maksimal
+  200 karakter. Kategori dan status mengikuti HTML.
+- Batas per bisnis: 10.000 aset yang belum dihapus, total harga perolehan
+  dan total depresiasi tahunan masing-masing maksimal Rp70 triliun. Batas
+  ini menjaga presisi hingga sen saat nilai ditampilkan di browser.
+- Empat KPI mencakup semua aset **Aktif**, terlepas dari filter. Nilai buku
+  saat ini dihitung pada awal hari di Jakarta. Tabel mengikuti tanggal beli;
+  **Bulan terakhir data** memakai bulan pembelian terbaru bisnis. Pencarian
+  mencakup kode, nama, kategori dan lokasi. Urutan kolom berlaku pada 10
+  baris halaman aktif. **Ekspor CSV** menyimpan seluruh hasil filter ke
+  `flocktow_aset.csv` dengan sepuluh kolom sesuai HTML.
+- **Detail** menampilkan simulasi tahun ke-0 sampai akhir umur manfaat.
+  Laju nominal per tahun = (harga perolehan − nilai residu) ÷ umur manfaat.
+  Laju ini tetap ditampilkan sesudah akhir umur seperti pada HTML. Beban
+  periode berhenti ketika nilai buku mencapai residu.
+- Klik kartu **Depresiasi / Tahun** untuk membuka **Penyusutan periode**.
+  Nilai buku akhir = nilai buku awal + pembelian − penyusutan. Pembelian
+  masuk kas keluar investasi sekali pada tanggal beli. Hanya penyusutan
+  masuk beban laba rugi. Perhitungan meliputi semua aset yang belum dihapus,
+  termasuk pembelian sebelum periode dan aset **Nonaktif**. Seperti HTML,
+  status tidak memiliki tanggal penghentian sehingga tidak menghapus riwayat
+  atau memotong umur manfaat. Filter pencarian/kategori/status tidak mengubah
+  laporan periode.
+
+### Aturan penyusutan
+
+[Fungsi bersama](src/features/assets/depreciation.ts) menghitung beban harian
+garis lurus berdasarkan jumlah hari kalender dari tanggal beli hingga ulang
+tahun akhir, dengan batas akhir eksklusif. Periode laporan mencakup kedua
+tanggal. Aset yang belum dibeli tidak masuk saldo awal. Pada simulasi, nilai
+buku sebelum dan tepat saat perolehan sama dengan harga beli. Pembulatan ke
+sen dilakukan pada akumulasi di tiap batas periode agar periode berurutan
+dapat dijumlahkan. Kartu dan tabel menampilkan rupiah bulat, sedangkan CSV
+dan rincian periode mempertahankan sen.
+
+Untuk tahun pecahan, HTML memasukkan angka desimal langsung ke `setUTCFullYear`
+sehingga bagian pecahan hilang. Versi React menghitung tahun penuh lalu
+mengalikan sisa pecahan dengan jumlah hari sampai ulang tahun berikutnya dan
+membulatkan ke hari terdekat (setengah hari ke atas). Untuk tanggal 29 Februari,
+ulang tahun pada tahun biasa jatuh 1 Maret, sesuai acuan. Umur 1,5 tahun sejak
+1 Januari 2026 selesai pada 3 Juli 2027. Pratinjau HTML lama tetap utuh.
+
+### Verifikasi Tahap 6B
+
+26 Desember 2026, `development`, basis `d98b82b`. Tujuh contoh HTML menghasilkan
+total perolehan Rp47.400.000 dan nilai buku Rp43.263.047,91 pada awal 19
+Desember 2026. Untuk November, laporan dan fungsi Dashboard dengan masukan
+yang sama menghasilkan beban **Rp736.062,30**. Saldo awal Rp44.440.747,59,
+pembelian Rp0, saldo akhir Rp43.704.685,29. Dashboard dan laba sidebar masih
+memakai data demo hingga rekonsiliasi lintas modul di 6D/6E.
+
+- ESLint, TypeScript strict, build `.next-branding` dan 71/71 tes unit lulus,
+  termasuk uji penjumlahan beban bulanan dan saldo hingga sen pada Rp36 triliun.
+  Regresi HTML/demo 132/132 dan browser Operasional 13/13 lulus.
+- `pnpm test:assets`: 14/14 tes browser memakai Auth/REST/RPC sintetis,
+  termasuk [42 gambar acuan](tests/ACUAN.md#tahap-6b--investasi--aset),
+  tambah/edit/hapus, validasi, retry, dua tab, ekspor dan isolasi bisnis.
+  Hasil tidak lengkap, duplikat, bisnis berbeda atau lebih dari 10.000 baris
+  ditolak. Fixture membatasi respons menjadi lima baris per permintaan untuk
+  menguji pengambilan beberapa halaman.
+- [Migrasi](../supabase/migrations/20261226000000_assets.sql), tipe Supabase
+  dan [72 pemeriksaan pgTAP](../supabase/tests/assets.sql) disiapkan. Sintaks
+  SQL dan PL/pgSQL diperiksa dengan `pglast`. Migrasi dan pgTAP belum
+  dijalankan. Tipe ditulis mengikuti migrasi, belum dibandingkan dengan Cloud.
+- GET anonim `pnpm check:cloud` menemukan 20 objek berstatus 401, termasuk
+  `import_undos` dan tiga objek Operasional. Dua objek aset masih berstatus
+  404 (`PGRST205`, exit 1). Penerimaan memerlukan
+  [audit, persetujuan dan verifikasi Cloud](../supabase/cloud/README.md#7-investasi--aset--tahap-6b).
 
 ## Cakupan dan berkas
 
@@ -338,8 +418,11 @@ Vercel. Login Owner, audit SQL dan pemeriksaan database 6.0/6A masih terbuka.
   campaign menggunakan React Hook Form dan Zod. Grafik mingguan dan bulanan
   dapat menampilkan periode kosong. Detail Produk Terlaris memakai katalog
   demo yang sama dengan peringkat. Slot ikon yang kosong pada acuan dipertahankan.
-- `src/app/[menu]/route.ts`, `src/features/preview/legacy.ts`: Operasional,
-  Investasi, Keuangan dan Absensi memakai `../references/index.smart-import.html`.
+- `src/features/expenses/`, `src/features/assets/`: kueri bisnis Owner,
+  Server Actions, validasi, pencatatan, laporan dan CSV per modul.
+- `src/app/[menu]/route.ts`, `src/features/preview/legacy.ts`: Keuangan dan
+  Absensi memakai `../references/index.smart-import.html`. Operasional dan
+  Investasi hanya memakai HTML dalam mode demo.
   **Riwayat Import**, **CSV Flocktow** dan **Smart Import** untuk bisnis
   tanpa `import_settings` membuka `/pratinjau-impor` dengan `?buka=riwayat`,
   `?buka=csv` atau `?buka=impor`. Impor dan Undo di pratinjau HTML hanya

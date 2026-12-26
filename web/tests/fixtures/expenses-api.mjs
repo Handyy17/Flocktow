@@ -1,8 +1,9 @@
 // HTTP contract fixture, never a database or a replacement for RLS/SQL tests.
-// Started only by playwright.expenses.config.ts on loopback with synthetic data.
+// Loopback only. Shared by the Operasional and Investasi browser suites.
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { expenseExamples } from "./expense-examples.ts";
+import { assetExamples } from "./asset-examples.ts";
 
 const business = "20000000-0000-4000-8000-000000000099";
 const owner = "10000000-0000-4000-8000-000000000099";
@@ -14,6 +15,9 @@ let rows = structuredClone(expenseExamples);
 let commands = [];
 let failing = false, conflict = false, changedOwner = false, responseLost = false, malformed = false, oversized = false;
 let createIds = new Map();
+let assets = structuredClone(assetExamples), lastNumber = assets.length;
+let foreignAsset = false, duplicate = false;
+const assetRequests = new Map();
 
 const server = createServer(async (request, response) => {
   const url = new URL(request.url, "http://127.0.0.1:54321");
@@ -27,14 +31,20 @@ const server = createServer(async (request, response) => {
   if (url.pathname === "/health") return send({ fixture: "expenses-http-only" });
   if (url.pathname === "/test/reset") {
     rows = structuredClone(expenseExamples); commands = [];
+    assets = structuredClone(assetExamples); lastNumber = assets.length; assetRequests.clear();
+    foreignAsset = duplicate = false;
     failing = conflict = changedOwner = responseLost = malformed = oversized = false; createIds = new Map();
     return send(true);
   }
-  if (url.pathname === "/test/state") return send({ rows, commands });
+  if (url.pathname === "/test/state") return send({ rows, commands, assets });
   if (url.pathname === "/test/control") {
     failing = !!input.failing; conflict = !!input.conflict; changedOwner = !!input.changedOwner;
     responseLost = !!input.responseLost; malformed = !!input.malformed; oversized = !!input.oversized;
-    if (input.empty) rows = [];
+    foreignAsset = !!input.foreignAsset; duplicate = !!input.duplicate;
+    if (input.empty) { rows = []; assets = []; }
+    if (input.more) for (let i = 0; i < 10; i++) {
+      assets.push({ ...assetExamples[6], name: `Perangkat uji ${i + 1}`, id: randomUUID(), number: ++lastNumber });
+    }
     if (input.ad) {
       rows.push({ ...rows[0], id: "marketplace:60000000-0000-4000-8000-000000000099", recordId: "60000000-0000-4000-8000-000000000099",
         number: "ADS-UJI", source: "marketplace", category: "Marketing/Endorsement", description: "Shopee Ads · Uji impor", amount: 100000,
@@ -51,6 +61,40 @@ const server = createServer(async (request, response) => {
   if (url.pathname === "/auth/v1/user") return send(user);
   if (url.pathname === "/auth/v1/logout") return send({});
   if (url.pathname === "/rest/v1/businesses") return send([{ id: changedOwner ? business.replace(/099$/, "098") : business, name: "Sintetis" }]);
+  if (url.pathname === "/rest/v1/assets") {
+    if (failing) return send({ code: "PGRST205" }, 404);
+    if (url.searchParams.get("business_id") !== `eq.${business}` || url.searchParams.get("deleted_at") !== "is.null") {
+      return send([], 200, { "content-range": "*/0" });
+    }
+    const all = assets.map(a => ({ ...a, business_id: business })).sort((a, b) => b.date.localeCompare(a.date) || a.number - b.number);
+    if (malformed && all[0]) all[0] = { ...all[0], life: 0 };
+    if (foreignAsset && all[0]) all[0].business_id = business.replace(/099$/, "098");
+    if (duplicate && all.length > 1) all[all.length - 1] = all[0];
+    // Exercise pagination even for the seven-item reference dataset.
+    const start = Number(url.searchParams.get("offset") ?? 0), end = Math.min(start + 5, all.length);
+    const count = oversized ? 10001 : all.length;
+    return send(all.slice(start, end), 200, { "content-range": count ? `${start}-${end - 1}/${count}` : "*/0" });
+  }
+  if (url.pathname === "/rest/v1/rpc/flocktow_save_asset") {
+    commands.push(input);
+    if (input.p_business_id !== business) return send({ code: "42501" }, 403);
+    const command = input.p_command;
+    const previous = assetRequests.get(command.request);
+    if (previous) return JSON.stringify(previous.command) === JSON.stringify(command) ? send(previous.id) : send({ code: "23505" }, 409);
+    let id = command.id;
+    if (command.kind === "create") {
+      id = randomUUID();
+      assets.push({ ...command.asset, id, version: 1, number: ++lastNumber });
+    } else {
+      const row = assets.find(a => a.id === id);
+      if (!row || row.version !== command.version) return send({ code: "40001" }, 409);
+      if (command.kind === "edit") Object.assign(row, command.asset, { version: row.version + 1 });
+      else assets = assets.filter(a => a.id !== id);
+    }
+    assetRequests.set(command.request, { id, command });
+    if (responseLost) { responseLost = false; return send({ code: "503" }, 503); }
+    return send(id);
+  }
   if (url.pathname === "/rest/v1/operating_expense_entries") {
     if (failing) return send({ code: "PGRST205", message: "Fixture unavailable" }, 404);
     if (url.searchParams.get("business_id") !== `eq.${business}`) return send([], 200, { "content-range": "*/0" });

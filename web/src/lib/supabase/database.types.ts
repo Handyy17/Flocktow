@@ -9,6 +9,27 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      assets: {
+        Row: {
+          id: string; business_id: string; asset_number: number; purchase_date: string;
+          name: string; category: string; location: string; cost: number; residual: number; life: number; status: string;
+          version: number; created_by: string; created_at: string; updated_at: string; deleted_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      asset_changes: {
+        Row: {
+          business_id: string; asset_id: string; actor: string; action: string; request_id: string; command: Json;
+          before_data: Json | null; after_data: Json; created_at: string;
+        };
+        ComputedFields: never;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       operating_expenses: {
         Row: {
           id: string; business_id: string; request_id: string; request_payload: Json;
@@ -831,6 +852,10 @@ export type Database = {
       };
     };
     Functions: {
+      flocktow_save_asset: {
+        Args: { p_business_id: string; p_command: Json };
+        Returns: string;
+      };
       flocktow_save_expense: {
         Args: { p_business_id: string; p_command: Json };
         Returns: string;

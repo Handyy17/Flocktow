@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { dateAt, daysAfter } from "../../lib/format";
+import { periodDepreciationCents } from "../assets/depreciation";
 
 export const platforms = ["TikTok", "Shopee", "Instagram", "WhatsApp", "Offline"] as const;
 export const adPlatforms = ["Google Ads", "Instagram Ads", "Shopee Ads", "TikTok Ads"] as const;
@@ -54,16 +55,18 @@ export function sum<T>(items: T[], value: (row: T) => number) {
   return items.reduce((result, row) => result + value(row), 0);
 }
 
-export function getRange(data: { orders: { date: string }[]; expenses: { date: string }[] }, period: Period, now: string, custom: Range): Range {
+type Dated = { date: string }[];
+export function getRange(data: { orders: Dated; expenses: Dated } | { purchases: Dated }, period: Period, now: string, custom: Range): Range {
   switch (period) {
     case "custom": return custom;
     case "today": return [now, now];
     case "week": return [daysAfter(now, -6), now];
     case "month": return [`${now.slice(0, 7)}-01`, now];
     case "latest": {
-      const last = [...data.orders, ...data.expenses].reduce((date, row) => row.date > date ? row.date : date, "") || now;
+      const rows = "purchases" in data ? data.purchases : [...data.orders, ...data.expenses];
+      const last = rows.reduce((date, row) => row.date > date ? row.date : date, "") || now;
       const month = last.slice(0, 7);
-      return [`${month}-01`, dateAt(Date.UTC(+month.slice(0, 4), +month.slice(5), 0))];
+      return [`${month}-01`, dateAt(new Date(last).setUTCMonth(+month.slice(5), 0))];
     }
   }
 }
@@ -71,15 +74,6 @@ export function getRange(data: { orders: { date: string }[]; expenses: { date: s
 const gross = (o: Order) => sum(o.items, i => i.qty * i.price);
 export const revenue = (o: Order) => o.smart ? o.netRevenue ?? 0 : Math.max(0, gross(o) - o.discount);
 export const cost = (o: Order) => sum(o.items, i => (i.qty - (i.restocked ?? 0)) * i.cost);
-
-function depreciation(asset: DashboardData["assets"][number], [start, end]: Range) {
-  const begin = Date.parse(asset.date);
-  const finish = new Date(begin);
-  finish.setUTCFullYear(finish.getUTCFullYear() + asset.life);
-  const from = Math.max(begin, Date.parse(start));
-  const until = Math.min(+finish, Date.parse(daysAfter(end, 1)));
-  return +finish > begin ? Math.max(0, until - from) * (asset.cost - asset.residual) / (+finish - begin) : 0;
-}
 
 export function metrics(data: DashboardData, range: Range) {
   const [start, end] = range;
@@ -90,7 +84,7 @@ export function metrics(data: DashboardData, range: Range) {
   const hpp = sum(orders, cost);
   const fee = sum(orders, o => o.fee);
   const expenses = sum(data.expenses.filter(inRange), e => e.amount);
-  const depr = sum(data.assets, a => depreciation(a, range));
+  const depr = periodDepreciationCents(data.assets, range) / 100;
   const net = rev - hpp - fee - expenses - depr;
   const campaigns = data.campaigns.filter(c => c.start <= end && c.end >= start);
   return { range, orders, rev, hpp, gross: rev - hpp, fee, expenses, depr, net, campaigns };
