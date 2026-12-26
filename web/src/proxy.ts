@@ -9,7 +9,8 @@ export async function proxy(request: NextRequest) {
   request.headers.set("x-flocktow-path", request.nextUrl.pathname);
   const demoPath = request.nextUrl.pathname === "/penjualan" ? "/pratinjau-impor"
     : request.nextUrl.pathname === "/operasional" ? "/pratinjau-operasional"
-    : request.nextUrl.pathname === "/investasi" ? "/pratinjau-investasi" : undefined;
+    : request.nextUrl.pathname === "/investasi" ? "/pratinjau-investasi"
+    : request.nextUrl.pathname === "/absensi" ? "/pratinjau-absensi" : undefined;
   if (settings.mode === "demo" && demoPath) {
     const preview = request.nextUrl.clone();
     preview.pathname = demoPath;

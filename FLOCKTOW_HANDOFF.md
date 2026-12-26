@@ -8,9 +8,11 @@
 
 **Keputusan infrastruktur · 23 Desember 2026** — Development localhost dan deployment memakai **proyek Supabase Cloud lama yang sama** dengan HTML inventaris. Docker, WSL dan Supabase/PostgreSQL lokal bukan prasyarat. Gunakan akun/bisnis sintetis terpisah pada proyek itu untuk uji transaksi. Ikuti [audit dan peralihan Cloud](supabase/cloud/README.md). Jangan menjalankan seed, reset atau bootstrap Owner lama di proyek bersama.
 
-**Titik lanjut · 26 Desember 2026** — Aplikasi 6.0/6A ada di `d491f58`, skrip Supabase di `1d7ae41`, aset logo di `0f46608` dan [branding 6A.1](web/README.md#verifikasi-tahap-6a1) di `b1a1f22`. [Modul Investasi & Aset](web/src/features/assets/) dikembangkan dari `development` di `d98b82b`. Mode Supabase memakai React di `/investasi`; pratinjau HTML tetap tersedia dalam mode demo. Fitur berikutnya: **6C · Absensi Host**. Dashboard, laba sidebar, Keuangan dan Absensi masih demo.
+**Titik lanjut · 26 Desember 2026** — Aplikasi 6.0/6A ada di `d491f58`, skrip Supabase di `1d7ae41`, aset logo di `0f46608`, [branding 6A.1](web/README.md#verifikasi-tahap-6a1) di `b1a1f22` dan [Investasi & Aset](web/src/features/assets/) di `cd3e438`. [Tahap 6C](web/README.md#absensi-host--tahap-6c) menambahkan `/absensi` di mode Supabase untuk **Admin/Owner**. Mode Host ditunda untuk perencanaan terpisah setelah pekerjaan Owner selesai. Dashboard, laba sidebar dan Keuangan masih demo. Modul Owner berikutnya: **6D · Pemasukan & Pengeluaran**.
 
-**Penerimaan Cloud 6.0/6A/6B masih terbuka.** Pada 26 Desember, GET anonim ditolak pada 20 objek (401), termasuk `import_undos` dan tiga objek Operasional. `assets` dan `asset_changes` belum tersedia melalui API (404 / `PGRST205`). Lanjutkan [audit SQL baca-saja](supabase/cloud/README.md#2-audit-baca-saja-di-sql-editor), login Owner dan perbandingan inventaris. Tinjau definisi sebelum menentukan migrasi. Pemasangan dan pembuatan bisnis uji memerlukan persetujuan pemilik.
+**Penerimaan Cloud.** Pemilik sudah memasang 6B. Hasil audit 01 pascamigrasi: 22/22 tabel dan view, 13/13 fingerprint RPC cocok. Seluruh 15 nilai audit inventaris 02 sama dengan kondisi awal. GET sebelum 6C: 22 objek menolak anon (401), empat tabel absensi belum tersedia di API (404 / `PGRST205`). Lanjutkan [audit versi 6C](supabase/cloud/README.md#8-absensi-host--tahap-6c) dan simpan hasil di luar Git. Migrasi Cloud dan pembuatan bisnis uji memerlukan persetujuan pemilik.
+
+**Akses Owner.** Pemilik mengonfirmasi stok lama tampil kembali di `/stok` setelah berganti ke akun yang sesuai dengan `businesses.owner_id`. Akun sebelumnya berhasil login tetapi tidak memiliki bisnis. [Panduan pemulihan](supabase/cloud/README.md#login-berhasil-tetapi-bisnis-tidak-terlihat) dan tombol **Masuk ulang sebagai Owner** tersedia. [Sembilan tes browser](web/tests/owner-access.spec.ts) dengan akun sintetis lulus, termasuk pergantian akun dan pencegahan penyimpanan dari formulir lama. Tidak ada perubahan kepemilikan, policy atau stok.
 
 ## 1. Mulai di OpenCode
 
@@ -213,11 +215,12 @@ Build, ESLint, TypeScript strict, **40 tes unit, 69 tes HTML/demo, 53 tes Supaba
 
 ### Tahap 6–8 · Laporan dan peralihan
 
-- [ ] **6.0 · Peralihan ke proyek Cloud lama.** Konfigurasi Cloud/origin HTTPS, audit API baca-saja dan panduan upgrade tersedia. Lint, TypeScript, build, 47 tes unit dan 69 tes HTML/demo lulus. Masih menunggu audit SQL, perbandingan stok, verifikasi login Owner dan bisnis uji. [Status terperinci](supabase/cloud/README.md#status-penerimaan).
-- [ ] **6A · Operasional.** CRUD biaya, filter/periode/CSV, ringkasan tagihan, pembacaan iklan impor, retry/versi dan audit disiapkan. ESLint, TypeScript, build `.next-6a`, 54 tes unit, 75 tes HTML/demo, 13 tes browser fixture HTTP serta 30 gambar Operasional lulus. Migrasi/pgTAP **belum dieksekusi**; jangan nyatakan RLS/atomisitas/isolasi Cloud lulus berdasarkan fixture. [Penerimaan database yang tersisa](supabase/cloud/README.md#6-operasional--tahap-6a).
+- [ ] **6.0 · Peralihan ke proyek Cloud lama.** Konfigurasi Cloud/origin HTTPS, audit API baca-saja dan panduan upgrade tersedia. Lint, TypeScript, build, 47 tes unit dan 69 tes HTML/demo lulus. Audit hingga 6B, perbandingan stok dan login Owner selesai. Verifikasi penyegaran sesi, logout, transaksi dan isolasi Owner pada bisnis uji masih terbuka. [Status terperinci](supabase/cloud/README.md#status-penerimaan).
+- [ ] **6A · Operasional.** CRUD biaya, filter/periode/CSV, ringkasan tagihan, pembacaan iklan impor, retry/versi dan audit tersedia. ESLint, TypeScript, build `.next-6a`, 54 tes unit, 75 tes HTML/demo, 13 tes browser fixture HTTP serta 30 gambar Operasional lulus. Skema terdeteksi di Cloud dan 65 tes pgTAP lulus dalam memori. [Penerimaan yang tersisa](supabase/cloud/README.md#6-operasional--tahap-6a).
 - [x] **6A.1 · Logo dan Material Symbols.** Logo login/sidebar dapat dipilih lewat `.env` atau `.env.local`; 38 SVG lokal termasuk 11 ikon yang sebelumnya kosong. ESLint, TypeScript, build `.next-branding`, 59 tes unit, 126 tes HTML/demo dan 13 tes Operasional lulus. [Bukti dan cakupan visual](web/tests/ACUAN.md#tahap-6a1--logo-dan-material-symbols).
-- [ ] **6B · Investasi & Aset.** Pencatatan, harga perolehan, residu, masa manfaat termasuk pecahan tahun, jadwal, nilai buku, laporan periode dan CSV tersedia. ESLint, TypeScript, build `.next-branding`, 71 tes unit, 132 tes HTML/demo, 14 tes browser Investasi, 13 tes Operasional dan [42 gambar Investasi](web/tests/ACUAN.md#tahap-6b--investasi--aset) lulus. [Migrasi](supabase/migrations/20261226000000_assets.sql) dan 72 pemeriksaan pgTAP lolos pemeriksaan sintaks saja; [penerimaan database](supabase/cloud/README.md#7-investasi--aset--tahap-6b) masih menunggu.
-- [ ] **6C · Absensi Host.** Pindahkan pencatatan dan laporan absensi per bisnis dengan acuan HTML.
+- [ ] **6B · Investasi & Aset.** Pencatatan, harga perolehan, residu, masa manfaat termasuk pecahan tahun, jadwal, nilai buku, laporan periode dan CSV tersedia. ESLint, TypeScript, build `.next-branding`, 71 tes unit, 132 tes HTML/demo, 14 tes browser Investasi, 13 tes Operasional dan [42 gambar Investasi](web/tests/ACUAN.md#tahap-6b--investasi--aset) lulus. [Migrasi](supabase/migrations/20261226000000_assets.sql) dipasang pemilik dan diaudit. 72 pemeriksaan pgTAP lulus dalam memori. [Pengujian transaksi Cloud](supabase/cloud/README.md#7-investasi--aset--tahap-6b) masih menunggu.
+- [ ] **6C · Absensi Host — Admin/Owner.** [Modul](web/src/features/attendance/) menyediakan profil, jadwal mingguan, shift malam, catat manual, koreksi dengan alasan dan riwayat, KPI, filter serta CSV. ESLint, TypeScript, build `.next-branding`, 84 tes unit, 138 tes HTML/demo, 15 tes Absensi, 14 Investasi, 13 Operasional dan [36 PNG Absensi](web/tests/ACUAN.md#tahap-6c--absensi-host) lulus. [Migrasi](supabase/migrations/20261226010000_host_attendance.sql) dan [104 tes pgTAP](supabase/tests/attendance.sql) lulus di PostgreSQL 17.5 dalam memori dengan identitas sintetis. [Pemasangan dan penerimaan Cloud](supabase/cloud/README.md#8-absensi-host--tahap-6c) masih menunggu.
+- [ ] **Mode Host · Ditunda.** Rencanakan akses Host, identitas, check-in mandiri dan sesi live secara terpisah. Jangan menambahkan hak Host, gaji atau pengeluaran otomatis pada 6C.
 - [ ] **6D · Pemasukan & Pengeluaran.** Hubungkan arus kas ke transaksi bisnis. Catat pembelian aset sekali pada tanggal beli. Perhitungkan penyusutan pada laba periode.
 - [ ] **6E · Dashboard dan rekonsiliasi laba.** Hubungkan Dashboard serta laba sidebar ke sumber bisnis yang sama. **Lulus bila** omzet, HPP, biaya, kas, penyusutan, dan laba per periode dapat direkonsiliasi. Tampilkan status belum lengkap selama sumber yang dibutuhkan belum tersedia.
 - [ ] **7 · Migrasi data dan rilis.** Simulasikan pemindahan data lama, uji pemulihan, lalu validasi deployment pratinjau Vercel pada bisnis uji di proyek Cloud yang sama. **Lulus bila** bagian 9 terpenuhi, selisih telah dijelaskan, dan pemilik menyetujui peralihan sebelum ada perubahan produksi.
@@ -279,7 +282,7 @@ Kotak di bawah melacak pengujian ulang pada Next.js dan Supabase lokal. Tahap 5 
 
 ### Perintah pemeriksaan untuk OpenCode
 
-Gunakan dari `web/` setelah dependensi dan Chromium tersedia. Agar terpisah dari server interaktif, tetapkan `$env:FLOCKTOW_BUILD_DIR='.next-branding'` di PowerShell sebelum build dan pertahankan nilainya selama pengujian. Jalankan dua suite fixture HTTP bergantian karena keduanya memakai port 3212 dan 54321. Unit test dan Playwright berikut tidak membutuhkan database lokal.
+Gunakan dari `web/` setelah dependensi dan Chromium tersedia. Agar terpisah dari server interaktif, tetapkan `$env:FLOCKTOW_BUILD_DIR='.next-branding'` di PowerShell sebelum build dan pertahankan nilainya selama pengujian. Jalankan ketiga suite fixture HTTP bergantian karena semuanya memakai port 3212 dan 54321. Unit test dan Playwright berikut tidak membutuhkan database lokal.
 
 ```sh
 pnpm exec eslint .
@@ -289,6 +292,7 @@ pnpm build
 pnpm exec playwright test
 pnpm test:expenses
 pnpm test:assets
+pnpm test:attendance
 pnpm check:cloud
 ```
 

@@ -1,4 +1,4 @@
-# Tahap 6.0–6B · Proyek Supabase Cloud Flocktow lama
+# Tahap 6.0–6C · Proyek Supabase Cloud Flocktow lama
 
 Development Next.js di localhost dan deployment menggunakan **proyek Cloud
 yang sama** dengan HTML inventaris. Docker, WSL, Supabase lokal dan PostgreSQL
@@ -31,11 +31,20 @@ Auth dapat dihubungi, `check:cloud` keluar dengan kode 1. Perubahan respons
 API perlu dikonfirmasi di SQL Editor sebelum menentukan migrasi yang kurang.
 Pemeriksaan ini tidak menjalankan SQL, RPC, login atau penulisan data.
 
-Publishable key tidak memiliki akses katalog SQL atau hak membuat akun.
-Audit berikutnya dijalankan pemilik melalui SQL Editor. Hasil penolakan anon
-belum membuktikan RLS untuk Owner, kesetaraan fungsi atau saldo stok.
-Ketiga skrip SQL dalam folder ini disiapkan dan ditinjau sebagai kode;
-belum dieksekusi pada database Cloud.
+**Sesudah pemilik memasang 6B pada 26 Desember**, 22/22 objek menolak anon.
+Audit 01 versi 6B menunjukkan 17 tabel dengan RLS, 5 view `security_invoker`,
+18 kebijakan dan 13 RPC. Fingerprint 13 definisi RPC yang diperiksa cocok
+dengan migrasi setelah memperhitungkan akhir baris. Seluruh 15 nilai audit 02,
+termasuk tiga fingerprint inventaris, identik dengan kondisi sebelum 6B.
+Tidak perlu mengulang pemasangan 6A/6B. Pemilik sudah mengonfirmasi bahwa
+stok lama tampil di Next.js setelah masuk dengan akun Owner yang tercatat.
+
+**Sebelum 6C**, GET anonim pada proyek yang sama menghasilkan 22 penolakan
+(401) dan 4 objek belum tersedia (404 / `PGRST205`, exit 1): `hosts`,
+`host_shifts`, `host_attendance`, `host_attendance_changes`. Audit 01 sekarang
+memeriksa empat objek itu dan RPC `flocktow_save_attendance(uuid,jsonb)`.
+Periksa hasil SQL Editor versi 6C sebelum menentukan perubahan. Publishable
+key tidak memberi akses katalog SQL atau hak membuat akun.
 
 ## 2. Audit baca-saja di SQL Editor
 
@@ -70,7 +79,8 @@ fungsi/kebijakan yang tidak dikenal secara otomatis.
 | Smart Import Tahap 4 lengkap | Pasang hanya Tahap 5 |
 | Tahap 5 lengkap | Periksa Operasional, pasang 6A hanya bila seluruh objeknya belum ada |
 | Tahap 6A lengkap | Periksa aset, pasang 6B hanya bila seluruh objeknya belum ada |
-| Tahap 6B lengkap | Jangan mengulang migrasi. Lanjutkan penerimaan di bisnis uji |
+| Tahap 6B lengkap | Tinjau hasil 01 versi 6C. Ajukan 6C hanya bila keempat tabel dan RPC baru belum ada |
+| Tahap 6C lengkap | Jangan mengulang migrasi. Lanjutkan penerimaan di bisnis uji |
 | Sebagian objek ada, tipe/constraint/RPC berbeda | Susun migrasi tambahan khusus berdasarkan selisih aktual |
 
 Migrasi tambahan yang sudah tersedia:
@@ -79,13 +89,15 @@ Migrasi tambahan yang sudah tersedia:
 - `../migrations/20261222020000_smart_import.sql`
 - `../migrations/20261222030000_import_history.sql`
 - `../migrations/20261224000000_operating_expenses.sql` — 6A, membutuhkan
-  Tahap 5 lengkap. Definisi yang terpasang perlu diperiksa.
+  Tahap 5 lengkap. Objek terdeteksi pada audit 01 versi 6B.
 - [20261226000000_assets.sql](../migrations/20261226000000_assets.sql) — 6B,
-  membutuhkan 6A lengkap. Belum dijalankan oleh asisten.
+  membutuhkan 6A lengkap. Sudah dipasang pemilik.
+- [20261226010000_host_attendance.sql](../migrations/20261226010000_host_attendance.sql)
+  — 6C, membutuhkan 6B lengkap. Belum dipasang di Cloud.
 
 Transaksi inventaris Tahap 2 di repo identik dengan arsip HTML. Itu tidak
 membuktikan kondisi Cloud; jangan mengulang baseline/`02_bootstrap_owner.sql`
-pada bisnis lama. Migrasi Tahap 3–6B hanya untuk satu kali pemasangan.
+pada bisnis lama. Migrasi Tahap 3–6C hanya untuk satu kali pemasangan.
 Jalankan file yang diperlukan **sekali, utuh**, melalui SQL Editor setelah
 audit dan persetujuan perubahan. Setiap file mempunyai `BEGIN`/`COMMIT`.
 Tahap 5 mengisi metadata versi pada audit impor lama, tanpa menulis ulang
@@ -115,6 +127,34 @@ penyimpanan browser HTML tidak dipindahkan. Jika skema Penjualan belum
 lengkap, Data Stok masih dapat diuji, sementara Penjualan akan menolak
 pemuatan data yang tidak tersedia.
 
+### Login berhasil, tetapi bisnis tidak terlihat
+
+Supabase Auth dapat menerima akun yang belum memiliki bisnis. Kebijakan
+`flocktow_owner_read_business` hanya menampilkan baris dengan
+`businesses.owner_id = auth.uid()`. Akun lain bisa mendapat hasil kosong.
+
+1. Periksa **Akun aktif** pada pesan kesalahan. Pilih **Masuk ulang sebagai
+   Owner** dan gunakan akun yang terhubung ke bisnis. Aplikasi kembali ke
+   menu semula. Bila koneksi terganggu, pilih **Coba Refresh Supabase**.
+2. Jika masih gagal, administrator proyek dapat menjalankan
+   [04_owner_access_readonly.sql](04_owner_access_readonly.sql) di SQL Editor
+   segera setelah login. Skrip hanya mengembalikan `status_owner` lalu
+   menjalankan `ROLLBACK`. Ia menguji **login terakhir di seluruh proyek**;
+   login pengguna lain bisa memengaruhi hasilnya.
+3. `LOGIN_TERAKHIR_BUKAN_OWNER` berarti akun tersebut tidak memiliki bisnis.
+   Cocokkan `businesses.owner_id` dengan UID di **Authentication → Users**
+   secara privat. Pada 26 Desember 2026, memilih akun yang sesuai memulihkan
+   akses stok lama tanpa perubahan database.
+4. `AKSES_OK` berarti simulasi RLS untuk akun yang diperiksa bisa membaca
+   satu bisnis yang sesuai. Jika aplikasi tetap gagal, periksa sesi dan
+   proyek yang dikonfigurasi. Untuk `SELECT_DITOLAK`, `RLS_MENOLAK`,
+   `RLS_NONAKTIF` atau `RLS_TIDAK_SESUAI`, tinjau izin dan policy di
+   [audit 01](01_audit_readonly.sql) sebelum melakukan perubahan apa pun.
+
+Jangan membagikan email, UUID, kata sandi, atau token. Jangan mengalihkan
+kepemilikan, mengulang bootstrap, atau menonaktifkan RLS untuk mengatasi
+hasil kosong.
+
 ## 5. Bisnis uji pada proyek yang sama
 
 Buat akun Auth khusus `flocktow-dev@example.invalid` melalui Supabase
@@ -142,17 +182,18 @@ audit. Jangan menyalin UUID toko/produk atau contoh dari fixture lokal.
 - [x] Konfigurasi aplikasi menerima proyek Cloud dengan publishable key.
 - [x] Koneksi Auth dan akses anon diperiksa tanpa data bisnis.
 - [x] Halaman login mode Cloud diperiksa pada tiga ukuran/dua tema; cookie demo dan host/origin asing ditolak.
-- [ ] Audit struktur/RLS/RPC melalui SQL Editor ditinjau.
-- [ ] Saldo, produk dan buku mutasi sebelum/sesudah cocok.
-- [ ] Migrasi yang kurang dipasang dengan persetujuan pemilik.
-- [ ] Login Owner, refresh sesi, logout dan Data Stok diverifikasi di Cloud.
+- [x] Audit struktur/RLS/RPC melalui SQL Editor hingga 6B ditinjau.
+- [x] Saldo, produk dan buku mutasi sebelum/sesudah pemasangan 6B cocok.
+- [x] Objek hingga 6B tersedia setelah pemasangan oleh pemilik.
+- [ ] Audit 01/02 versi terkini, cadangan, persetujuan, migrasi 6C dan perbandingan ulang.
+- [x] Pemilik mengonfirmasi login Owner dan stok lama tampil kembali di `/stok` pada proyek Cloud.
+- [ ] Verifikasi penyegaran sesi, logout, dan rincian produk serta mutasi terhadap HTML lama.
 - [ ] Bisnis uji Cloud dibuat dan isolasi Owner diuji.
 
 ## 6. Operasional · Tahap 6A
 
-Implementasi aplikasi `/operasional` tersedia dan diuji memakai respons HTTP
-sintetis di loopback. Pemasangan dan pengujian database tetap menunggu hasil
-audit serta persetujuan pemilik. Tidak ada stack database tambahan dibuat.
+Implementasi `/operasional` diuji memakai respons HTTP sintetis. Skema
+6A terdeteksi saat audit 6B. Pengujian transaksi di Cloud masih menunggu.
 
 - `operating_expenses` menyimpan biaya manual dan penanda penghapusan;
   `operating_expense_changes` menyimpan pelaku serta nilai sebelum/sesudah.
@@ -166,11 +207,9 @@ audit serta persetujuan pemilik. Tidak ada stack database tambahan dibuat.
 - Migrasi hanya menambah objek. Tidak memindahkan biaya lokal HTML atau
   mengubah stok, pesanan, akun, bisnis maupun konfigurasi impor.
 
-Audit 01 juga memeriksa tiga objek dan RPC Tahap 6A (stage 6).
-Periksa keberadaan dan definisinya sebelum memutuskan perlu tidaknya
-migrasi 6A. Setelah perubahan yang disetujui, ulangi audit 01/02.
-Jangan menjalankan tes pgTAP berfixture
-lokal pada proyek ini. Skenario penerimaan berikut dilakukan **hanya pada
+Audit 01 mencakup tiga objek dan RPC Tahap 6A (stage 6).
+Jangan menjalankan tes pgTAP dengan fixture lokal pada proyek ini.
+Skenario penerimaan berikut dilakukan **hanya pada
 bisnis uji yang sudah disetujui**:
 
 - [ ] Anon ditolak; Owner B tidak dapat membaca/mengubah biaya dan audit A.
@@ -189,11 +228,9 @@ Deployment Vercel belum dilakukan; `FLOCKTOW_APP_URL` menyiapkan origin HTTPS.
 
 ## 7. Investasi & Aset · Tahap 6B
 
-Audit 01 versi `flocktow-cloud-6b` mencakup `assets`, `asset_changes` dan
-`flocktow_save_asset(uuid,jsonb)`. Jika sudah ada objek bernama sama, periksa
-definisi, hak akses dan isi sebelum menyusun perubahan. Jangan menimpa tabel
-yang sudah berisi data. Bila 6A lengkap dan seluruh objek 6B belum ada,
-migrasi 6B dapat diajukan untuk persetujuan setelah tinjauan dan cadangan.
+Audit 01 versi `flocktow-cloud-6b` setelah pemasangan menemukan `assets`,
+`asset_changes` dan `flocktow_save_asset(uuid,jsonb)`. Verifikasi transaksi
+di Cloud masih menunggu bisnis uji.
 
 - `assets` menyimpan tanggal beli, nama, kategori, lokasi, harga, nilai residu,
   umur manfaat, status, versi dan penanda hapus. Nomor `AST-…` berurutan
@@ -222,5 +259,41 @@ fixture sekali pakai; jangan jalankan pada proyek Cloud bersama.
 - [ ] Muat ulang, logout/login kembali, ekspor CSV, lalu cocokkan saldo inventaris dan mutasi dengan audit 02. Pastikan biaya operasional tetap.
 
 Laporan khusus aset tersedia dari kartu **Depresiasi / Tahun**. Dashboard,
-laba sidebar, Keuangan dan Absensi masih memakai data demo. Penerimaan lintas
-modul menunggu 6D/6E dan pengujian pada bisnis uji.
+laba sidebar dan Keuangan masih memakai data demo. Penerimaan lintas modul
+menunggu 6D/6E dan pengujian pada bisnis uji.
+
+## 8. Absensi Host · Tahap 6C
+
+Lingkup 6C hanya Admin/Owner, dengan hak akses akun Owner yang sudah ada.
+Data host berupa profil kerja, tanpa akun Auth baru. Mode Host dibahas
+terpisah setelah pekerjaan Owner selesai. Tidak ada gaji atau biaya otomatis.
+
+1. Sebelum memasang migrasi, jalankan [audit 01](01_audit_readonly.sql)
+   versi `flocktow-cloud-6c` dan [audit 02](02_inventory_readonly.sql).
+   Simpan ekspor sebelum/sesudah di luar Git. Tinjau potensi objek bernama
+   sama; bila ada sebagian objek, hentikan dan susun perubahan sesuai kondisi.
+2. Setelah cadangan dan persetujuan pemilik, jalankan hanya
+   [migrasi 6C](../migrations/20261226010000_host_attendance.sql) satu kali.
+   Tabel `hosts` dan `host_shifts` menyimpan satu profil dan jadwal per host.
+   `host_attendance` merekam shift saat absensi dibuat; `host_attendance_changes`
+   mencatat pelaku, waktu server, UUID permintaan dan nilai sebelum/sesudah.
+3. Ulangi 01, 02 dan `pnpm check:cloud`. Target 26 tabel/view, 14 RPC,
+   21 tabel dengan RLS dan 5 view `security_invoker`. Periksa konfigurasi
+   fungsi, hak `authenticated` hanya SELECT pada empat tabel, dan penolakan
+   akses anon. Cocokkan fingerprint inventaris selama transaksi lain dihentikan.
+4. Verifikasi berikut hanya di bisnis uji terpisah yang sudah disetujui.
+   [Tes pgTAP](../tests/attendance.sql) khusus data sekali pakai; jangan
+   jalankan skrip itu di Cloud bersama.
+
+**Pembanding untuk audit 01.** Pada simulasi migrasi 6B → 6C dengan
+PostgreSQL 17.5 di memori, jumlah policy berubah dari 18 menjadi 22, kolom
+231 → 268, constraint 122 → 151, dan indeks 49 → 59. Seluruh 13 definisi
+RPC lama dan 15 nilai audit 02 identik sebelum/sesudah simulasi. Hasil
+proyek Cloud tetap perlu diperiksa secara terpisah.
+
+- [ ] Owner B tidak dapat membaca/mengubah profil, jadwal, absensi atau riwayat A.
+- [ ] Buat host terjadwal Jumat 19.00–03.00 WIB. Catat Jumat 19.05 sampai Sabtu 03.00: tepat waktu, 7,92 jam. Ubah jadi 19.06 dengan alasan: terlambat dan ada satu koreksi.
+- [ ] Periksa status Izin, Tidak Hadir, Belum Hadir dan Sedang Bekerja. Selesaikan shift terbuka melalui Koreksi. Tolak tanggal ganda, hari libur, jam masa depan dan jam bertumpang tindih.
+- [ ] Ubah jadwal dan nonaktifkan host. Shift lama tetap sama dan bisa dikoreksi. Buka ulang riwayat setelah logout/login.
+- [ ] Ulangi perintah identik dan coba dua sesi dengan versi sama. Pastikan hanya satu efek dan satu audit.
+- [ ] Periksa filter, seluruh halaman CSV, inventaris, pesanan, aset dan biaya setelah transaksi.

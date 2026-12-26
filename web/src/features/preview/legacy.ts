@@ -43,6 +43,11 @@ export async function legacyPreview(menu: PreviewMenu, account: Account) {
   script = cut(script, "function navPage(", "function render()");
   script = cut(script, "window.addEventListener('hashchange'", "setInterval(");
   script = brandPreview(script);
+  if (menu === "absensi") {
+    // The static demo remains local. The self-service Host flow is deferred.
+    script = script.replace(/<button [^>]*data-tab="host">Mode Host<\/button>/, "")
+      .replace("Pantau kehadiran dan sesi live host", "Pantau kehadiran dan jadwal kerja host");
+  }
   script = script.replace("db=demoData();save();appState.filters={}", "resetPreview();appState.filters={}");
   const importPreview = menu === "penjualan" && account.id !== "synthetic";
   if (importPreview) {

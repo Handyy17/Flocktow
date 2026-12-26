@@ -11,10 +11,11 @@ export async function GET(_request: Request, context: RouteContext<"/[menu]">) {
       ? "penjualan"
       : menu === "pratinjau-operasional" ? "operasional"
       : menu === "pratinjau-investasi" ? "investasi"
+      : menu === "pratinjau-absensi" ? "absensi"
       : menus.find(([id]) => id === menu)?.[0];
   if (!slug || slug === "dashboard" || slug === "stok") notFound();
   if (!session) redirect(`/login?next=${slug}`);
-  if ((slug === "operasional" || slug === "investasi") && session.account.id !== "synthetic") notFound();
+  if ((slug === "operasional" || slug === "investasi" || slug === "absensi") && session.account.id !== "synthetic") notFound();
   try {
     return await legacyPreview(slug, session.account);
   } catch (error) {

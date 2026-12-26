@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { dateAt, daysAfter } from "../../lib/format";
 import { periodDepreciationCents } from "../assets/depreciation";
+import { isLate } from "../attendance/time";
 
 export const platforms = ["TikTok", "Shopee", "Instagram", "WhatsApp", "Offline"] as const;
 export const adPlatforms = ["Google Ads", "Instagram Ads", "Shopee Ads", "TikTok Ads"] as const;
@@ -56,14 +57,14 @@ export function sum<T>(items: T[], value: (row: T) => number) {
 }
 
 type Dated = { date: string }[];
-export function getRange(data: { orders: Dated; expenses: Dated } | { purchases: Dated }, period: Period, now: string, custom: Range): Range {
+export function getRange(data: { orders: Dated; expenses: Dated } | { purchases: Dated } | { attendance: Dated }, period: Period, now: string, custom: Range): Range {
   switch (period) {
     case "custom": return custom;
     case "today": return [now, now];
     case "week": return [daysAfter(now, -6), now];
     case "month": return [`${now.slice(0, 7)}-01`, now];
     case "latest": {
-      const rows = "purchases" in data ? data.purchases : [...data.orders, ...data.expenses];
+      const rows = "orders" in data ? [...data.orders, ...data.expenses] : "purchases" in data ? data.purchases : data.attendance;
       const last = rows.reduce((date, row) => row.date > date ? row.date : date, "") || now;
       const month = last.slice(0, 7);
       return [`${month}-01`, dateAt(new Date(last).setUTCMonth(+month.slice(5), 0))];
@@ -95,8 +96,7 @@ export function notifications(data: DashboardData, today: string) {
   return {
     low: data.products.filter(p => p.active && p.stock <= p.minimum).length,
     unsent: data.orders.filter(o => o.state !== "Batal" && o.shipStatus === "Belum Dikirim").length,
-    late: data.attendance.filter(a => a.date === today && a.checkIn &&
-      Date.parse(a.checkIn) - Date.parse(`${a.date}T${a.shiftStart}:00+07:00`) > 300_000).length,
+    late: data.attendance.filter(a => a.date === today && isLate(a)).length,
   };
 }
 

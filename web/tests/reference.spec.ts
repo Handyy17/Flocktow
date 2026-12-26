@@ -9,6 +9,7 @@ import { importScreens } from "./import-screens";
 import { emptyHistoryScreens, fixedHistoryClock, historyScreens } from "./history-screens";
 import { expenseExamples, expenseNote, expenseScreens } from "./expense-screens";
 import { assetScreens } from "./asset-screens";
+import { attendanceNote, attendanceScreens } from "./attendance-screens";
 import { brandPreview } from "../src/features/preview/branding";
 import { logoBackground } from "../src/lib/branding/logo";
 import symbols from "../src/lib/branding/material-symbols.json";
@@ -74,10 +75,39 @@ test("HTML breakpoints", async ({ page, context }) => {
 });
 
 // Repaint complete Chromium tiles when a filter or drawer changes.
-const assetTest = test.extend({ launchOptions: { args: ["--disable-partial-raster"] } });
+const fullRaster = test.extend({ launchOptions: { args: ["--disable-partial-raster"] } });
 for (const size of sizes) for (const theme of themes) {
   const suffix = `${size.width}-${theme}`;
-  assetTest(`HTML investasi ${suffix}`, { tag: "@branding" }, async ({ page }) => {
+  fullRaster(`HTML absensi ${suffix}`, { tag: "@branding" }, async ({ page }) => {
+    await page.setViewportSize(size);
+    await prepare(page, theme);
+    await legacy(page, true, false, true);
+    // Use the actual HTML schedule, attendance, tables, dialogs and KPI logic.
+    // Only adapt the Owner-only controls and labels in this isolated document.
+    await page.evaluate(note => {
+      eval(`
+        const originalRender = render, originalCorrection = openCorrection;
+        PAGEINFO.absensi[1] = 'Pantau kehadiran dan jadwal kerja host';
+        render = () => {
+          originalRender();
+          document.querySelector('[data-tab=host]').remove();
+          const button = document.querySelector('.topbar [data-action=openHost]').cloneNode(true);
+          button.lastChild.textContent = ' Catat Absensi';
+          document.querySelector('.content .demo-label').replaceWith(button);
+          document.querySelector('.content > .note-box').textContent = ${JSON.stringify(note)};
+          document.querySelectorAll('[data-filter=attHost] option').forEach((o,i) => { if (i) o.textContent = db.hosts[i-1].name; });
+        };
+        openCorrection = id => {
+          originalCorrection(id);
+          const p = document.querySelector('#correctionForm .note');
+          p.textContent = p.textContent.replace('Semua perubahan disimpan ke audit trail lokal.', 'Setiap koreksi disimpan dalam riwayat.');
+        };
+        appState.page = 'absensi'; render();
+      `);
+    }, attendanceNote);
+    await attendanceScreens(page, suffix);
+  });
+  fullRaster(`HTML investasi ${suffix}`, { tag: "@branding" }, async ({ page }) => {
     await page.setViewportSize(size);
     await prepare(page, theme);
     await legacy(page, true, false, true);

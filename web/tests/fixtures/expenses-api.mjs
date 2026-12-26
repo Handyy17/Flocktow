@@ -1,16 +1,21 @@
 // HTTP contract fixture, never a database or a replacement for RLS/SQL tests.
-// Loopback only. Shared by the Operasional and Investasi browser suites.
+// Loopback only. Shared by the Owner, Operasional, Investasi and Absensi browser suites.
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { expenseExamples } from "./expense-examples.ts";
 import { assetExamples } from "./asset-examples.ts";
+import { attendanceFixture } from "./attendance-api.mjs";
 
 const business = "20000000-0000-4000-8000-000000000099";
 const owner = "10000000-0000-4000-8000-000000000099";
 const user = { id: owner, email: "sales@example.invalid", aud: "authenticated", role: "authenticated", is_anonymous: false,
   app_metadata: { provider: "email" }, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
+const unlinked = { ...user, id: "10000000-0000-4000-8000-000000000098", email: "empty@example.invalid" };
 const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
-const access = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: owner, exp: 4102444800, aud: "authenticated", role: "authenticated" })}.fixture`;
+const sessions = [user, unlinked].map(account => ({
+  user: account,
+  access_token: `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: account.id, exp: 4102444800, aud: "authenticated", role: "authenticated" })}.fixture`,
+}));
 let rows = structuredClone(expenseExamples);
 let commands = [];
 let failing = false, conflict = false, changedOwner = false, responseLost = false, malformed = false, oversized = false;
@@ -18,6 +23,8 @@ let createIds = new Map();
 let assets = structuredClone(assetExamples), lastNumber = assets.length;
 let foreignAsset = false, duplicate = false;
 const assetRequests = new Map();
+let attendance = attendanceFixture(business, owner);
+let businessAccess;
 
 const server = createServer(async (request, response) => {
   const url = new URL(request.url, "http://127.0.0.1:54321");
@@ -32,12 +39,16 @@ const server = createServer(async (request, response) => {
   if (url.pathname === "/test/reset") {
     rows = structuredClone(expenseExamples); commands = [];
     assets = structuredClone(assetExamples); lastNumber = assets.length; assetRequests.clear();
+    attendance = attendanceFixture(business, owner);
+    businessAccess = undefined;
     foreignAsset = duplicate = false;
     failing = conflict = changedOwner = responseLost = malformed = oversized = false; createIds = new Map();
     return send(true);
   }
-  if (url.pathname === "/test/state") return send({ rows, commands, assets });
+  if (url.pathname === "/test/state") return send({ rows, commands, assets, ...attendance.state });
   if (url.pathname === "/test/control") {
+    attendance.control(input);
+    businessAccess = input.businessAccess;
     failing = !!input.failing; conflict = !!input.conflict; changedOwner = !!input.changedOwner;
     responseLost = !!input.responseLost; malformed = !!input.malformed; oversized = !!input.oversized;
     foreignAsset = !!input.foreignAsset; duplicate = !!input.duplicate;
@@ -54,13 +65,37 @@ const server = createServer(async (request, response) => {
     return send(true);
   }
   if (url.pathname === "/auth/v1/token") {
-    if (input.email !== user.email || input.password !== "fixture-only") return send({ code: "invalid_credentials" }, 400);
-    return send({ access_token: access, refresh_token: "fixture-refresh", token_type: "bearer", expires_in: 3600000, expires_at: 4102444800, user });
+    const session = sessions.find(s => s.user.email === input.email);
+    if (!session || input.password !== "fixture-only") return send({ code: "invalid_credentials" }, 400);
+    return send({ ...session, refresh_token: "fixture-refresh", token_type: "bearer", expires_in: 3600000, expires_at: 4102444800 });
   }
-  if (request.headers.authorization !== `Bearer ${access}`) return send({ code: "42501" }, 401);
-  if (url.pathname === "/auth/v1/user") return send(user);
+  const session = sessions.find(s => request.headers.authorization === `Bearer ${s.access_token}`);
+  if (!session) return send({ code: "42501" }, 401);
+  if (url.pathname === "/auth/v1/user") return send(session.user);
   if (url.pathname === "/auth/v1/logout") return send({});
-  if (url.pathname === "/rest/v1/businesses") return send([{ id: changedOwner ? business.replace(/099$/, "098") : business, name: "Sintetis" }]);
+  if (url.pathname === "/rest/v1/businesses") {
+    if (url.searchParams.get("owner_id") !== `eq.${session.user.id}`) return send({ code: "42501" }, 403);
+    if (session.user.id !== owner) return send([]);
+    if (businessAccess === "denied") return send({ code: "42501" }, 403);
+    if (businessAccess === "unavailable") return send({ code: "PGRST000" }, 503);
+    const row = { id: changedOwner ? business.replace(/099$/, "098") : business, name: "Sintetis",
+      owner_id: businessAccess === "foreign" ? randomUUID() : owner };
+    if (businessAccess === "multiple") return send([row, { ...row, id: randomUUID() }]);
+    return send([row]);
+  }
+  if (session.user.id !== owner) return send({ code: "42501" }, 403);
+  if (url.pathname === "/rest/v1/products" || url.pathname === "/rest/v1/stock_movements") {
+    if (request.method !== "GET" || url.searchParams.get("business_id") !== `eq.${business}`) return send({ code: "42501" }, 403);
+    if (url.pathname.endsWith("/stock_movements")) return send([], 200, { "content-range": "*/0" });
+    return send([{ id: "30000000-0000-4000-8000-000000000099", sku: "OWNER-001", name: "Produk bisnis uji", barcode: null,
+      size: "", color: "", variant: "", category: "Lainnya", location: "Gudang", stock_qty: 12, min_stock: 3,
+      cost_price: 25000, selling_price: 50000, is_active: true }], 200, { "content-range": "0-0/1" });
+  }
+  if (/^\/rest\/v1\/(hosts|host_shifts|host_attendance|host_attendance_changes)$/.test(url.pathname)) return attendance.read(url, send);
+  if (url.pathname === "/rest/v1/rpc/flocktow_save_attendance") {
+    commands.push(input);
+    return attendance.write(input, send);
+  }
   if (url.pathname === "/rest/v1/assets") {
     if (failing) return send({ code: "PGRST205" }, 404);
     if (url.searchParams.get("business_id") !== `eq.${business}` || url.searchParams.get("deleted_at") !== "is.null") {

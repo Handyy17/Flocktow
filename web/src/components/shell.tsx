@@ -9,7 +9,7 @@ import { useWorkspace } from "./workspace";
 import { Icon } from "./icon";
 
 function Sidebar({ open, settings, close, active }: {
-  open: boolean; settings: () => void; close: () => void; active: "dashboard" | "stok" | "penjualan" | "operasional" | "investasi";
+  open: boolean; settings: () => void; close: () => void; active: keyof typeof pages;
 }) {
   const { email, stats, toast } = useWorkspace();
   const [start, end] = stats.range;
@@ -106,20 +106,23 @@ const pages = {
   stok: ["Data Stok", "Kelola SKU, persediaan, dan mutasi barang", "Tambah Produk"],
   operasional: ["Operasional", "Catat pengeluaran operasional secara terstruktur", "Tambah Pengeluaran"],
   investasi: ["Investasi & Aset", "Monitor nilai aset dan depresiasi", "Tambah Aset"],
+  absensi: ["Absensi Host", "Pantau kehadiran dan jadwal kerja host", "Kelola Host"],
 } as const;
 
-export function Shell({ children, stock, sales, expenses, assets }: {
+export function Shell({ children, stock, sales, expenses, assets, attendance }: {
   children: ReactNode;
   stock?: { add?: () => void; disabled: boolean; low: number };
   sales?: { add?: () => void; disabled: boolean; low: number; unsent: number };
   expenses?: { add?: () => void; disabled: boolean };
   assets?: { add?: () => void; disabled: boolean };
+  attendance?: { add?: () => void; disabled: boolean; late: number };
 }) {
-  const active = stock ? "stok" : sales ? "penjualan" : expenses ? "operasional" : assets ? "investasi" : "dashboard";
+  const active = stock ? "stok" : sales ? "penjualan" : expenses ? "operasional" : assets ? "investasi" : attendance ? "absensi" : "dashboard";
   const [title, subtitle, label] = pages[active];
-  const primary = stock ?? sales ?? expenses ?? assets;
+  const primary = stock ?? sales ?? expenses ?? assets ?? attendance;
   const { light, toggleTheme, reset, data, currentDay } = useWorkspace();
-  const { low: demoLow, unsent: demoUnsent, late } = notifications(data, currentDay);
+  const { low: demoLow, unsent: demoUnsent, late: demoLate } = notifications(data, currentDay);
+  const late = attendance?.late ?? demoLate;
   const low = stock?.low ?? sales?.low ?? demoLow;
   const unsent = sales?.unsent ?? demoUnsent;
   const [mobile, setMobile] = useState(false);

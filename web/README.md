@@ -1,12 +1,13 @@
-# Flocktow · Supabase Cloud · Tahap 6B
+# Flocktow · Supabase Cloud · Tahap 6C
 
 Next.js 16 App Router dan TypeScript strict. Development dan deployment
 menggunakan **proyek Supabase Cloud yang sudah dipakai HTML inventaris**.
 Login/Data Stok dapat memakai akun lama. Penjualan, Smart Import, CSV,
-Riwayat dan Undo memerlukan skema Tahap 3–5 yang sesuai. Operasional (6A)
-dan [Investasi & Aset (6B)](#investasi--aset--tahap-6b) memakai halaman React
-di mode Supabase. Penerimaan database menunggu audit Cloud. Dashboard, laba
-sidebar, Keuangan dan Absensi masih demo.
+Riwayat dan Undo memerlukan skema Tahap 3–5 yang sesuai. Operasional (6A),
+[Investasi & Aset (6B)](#investasi--aset--tahap-6b) dan [Absensi Admin/Owner
+(6C)](#absensi-host--tahap-6c) memakai React di mode Supabase. Objek hingga
+6B telah diperiksa melalui SQL Editor. Skema 6C belum terpasang di Cloud.
+Dashboard, laba sidebar dan Keuangan masih demo. Mode Host ditunda.
 
 ## Menjalankan
 
@@ -39,6 +40,11 @@ atau perubahan data; status skema yang belum tersedia menghasilkan exit 1.
 Ikuti [audit dan upgrade Cloud](../supabase/cloud/README.md) sebelum
 menggunakan Penjualan/Import pada bisnis asli. Pengujian transaksi memakai
 akun dan bisnis sintetis terpisah di proyek yang sama.
+
+Jika login berhasil tetapi bisnis tidak terlihat, cek **Akun aktif** lalu
+pilih **Masuk ulang sebagai Owner**. Setelah login dengan akun pemilik,
+aplikasi membuka kembali menu semula. [Panduan pemeriksaan akses](../supabase/cloud/README.md#login-berhasil-tetapi-bisnis-tidak-terlihat)
+menjelaskan cara mencocokkan akun dan memeriksa RLS secara baca-saja.
 
 Untuk menjalankan build: `pnpm build` lalu `pnpm start`. Docker, WSL,
 PostgreSQL lokal, Python dan Go tidak diperlukan pada alur Cloud.
@@ -118,9 +124,9 @@ lama `test:supabase` **menolak target Cloud**; `test:local`/`test:db` adalah
 alat regresi historis, tidak diperlukan untuk development berikutnya.
 Jangan menjalankan fixture atau seed lama di Cloud.
 
-Jalankan `pnpm test:expenses` dan `pnpm test:assets` **bergantian** di terminal
-dengan `FLOCKTOW_BUILD_DIR` yang sama saat build (`.next-branding` untuk
-6A.1/6B; tanpa variabel ini kedua suite memakai `.next-6a` untuk kompatibilitas).
+Jalankan `pnpm test:expenses`, `pnpm test:assets` dan `pnpm test:attendance`
+**bergantian** dengan `FLOCKTOW_BUILD_DIR` yang sama saat build (`.next-branding` untuk
+6A.1–6C; tanpa variabel ini ketiga suite memakai `.next-6a` untuk kompatibilitas).
 Setiap suite menjalankan aplikasi sementara di port **3212**
 dan fixture HTTP di **54321**, lalu menutupnya setelah tes. Kedua port harus
 kosong; server yang sudah aktif tidak digunakan ulang. Ini bukan database
@@ -128,6 +134,9 @@ lokal: Auth/REST/RPC di fixture hanya respons sintetis. Data tidak dikirim
 ke Cloud. Tes visual selalu memakai logo default agar pilihan lokal tidak
 mengubah hasil. `pnpm test:reference` menguji HTML asli, `pnpm exec playwright
 test --project=branding` menguji acuan baru, dan `pnpm test:e2e` menguji Next.js.
+`pnpm test:expenses` juga menjalankan [tes akses Owner](tests/owner-access.spec.ts):
+pergantian akun tanpa bisnis ke Owner dalam tiga ukuran dan dua tema,
+gangguan baca, serta penolakan hasil yang tidak sah di lima menu.
 
 ### Arsip: lingkungan lokal Tahap 2–5
 
@@ -180,13 +189,14 @@ hanya berlaku di mode ini; stok demo hanya dapat ditinjau.
 Basis `development` di commit Tahap 5 `a921f52`. Pemeriksaan Cloud baca-saja
 pada 23 Desember 2026: URL sesuai proyek HTML inventaris, Auth HTTP 200,
 16 tabel/view menolak anon (401 / `42501`); `import_undos` belum tersedia
-di API (404 / `PGRST205`). Belum ada migrasi Cloud yang diterapkan.
+di API (404 / `PGRST205`). Saat itu belum ada migrasi Cloud yang diterapkan.
 
 Audit skema dan ringkasan stok, prosedur upgrade kondisional, serta skrip
 penyiapan bisnis sintetis ada di [supabase/cloud](../supabase/cloud/README.md).
-Login Owner, RLS lintas Owner, saldo lama dan kelengkapan RPC masih menunggu
-hasil SQL Editor dan verifikasi akun melalui browser. Tahap 6.0 belum
-dinyatakan selesai penuh hanya berdasarkan tes konfigurasi/konektivitas.
+[Audit setelah pemasangan 6B](#verifikasi-tahap-6b) mengonfirmasi saldo
+inventaris dan 13 RPC. Pemilik sudah mengonfirmasi login dan tampilan stok
+lama di Cloud. Penyegaran sesi, logout dan isolasi lintas Owner masih perlu
+diverifikasi.
 
 | Pemeriksaan implementasi | Hasil 23 Desember 2026 |
 |---|---|
@@ -243,7 +253,7 @@ melewati batas, Operasional menampilkan gagal-baca hingga ditangani.
 24 Desember 2026, branch `development`, basis `a921f52`. Aplikasi 6.0/6A ada
 di `d491f58` dan skrip Supabase di `1d7ae41`. Build tahap ini memakai `.next-6a`.
 
-| Pemeriksaan | Hasil |
+| Pemeriksaan | Hasil 24 Desember 2026 |
 |---|---|
 | ESLint, TypeScript strict, build produksi | Lulus |
 | Vitest | 54/54; tujuh skenario baru perhitungan, validasi, sumber biaya dan CSV |
@@ -252,7 +262,7 @@ di `d491f58` dan skrip Supabase di `1d7ae41`. Build tahap ini memakai `.next-6a`
 | Browser Operasional / fixture HTTP | 13/13: enam skenario visual, tujuh skenario fungsional |
 | Visual Operasional | 30/30 cocok; `threshold: 0`, `maxDiffPixels: 0` |
 | Cloud GET baca-saja | Auth terhubung; 16 objek menolak anon; `import_undos` dan tiga objek 6A belum tersedia di API (404 / `PGRST205`, exit 1) |
-| Migrasi, pgTAP dan penerimaan Cloud terautentikasi | **Belum dijalankan** |
+| Migrasi dan pgTAP | Saat itu belum dijalankan. Hasil terbaru ada di [verifikasi 6C](#verifikasi-tahap-6c) |
 
 Browser menguji CRUD, klik ganda, Batal/Escape/fokus, filter/periode/CSV,
 lampiran lokal, respons simpan hilang dan retry UUID yang sama, konflik dua
@@ -261,14 +271,14 @@ rusak, melampaui batas dan kegagalan akses. Breakpoint form 419/420/421 px
 juga diperiksa. [Bukti dan penanganan repaint](tests/ACUAN.md#tambahan-tahap-6a--operasional).
 
 Fixture HTTP memeriksa kontrak aplikasi, **tidak menjalankan PostgreSQL,
-RLS, Auth asli atau transaksi impor/Undo**. `supabase/tests/operating_expenses.sql`
-baru disiapkan untuk izin, retry, konflik, atomisitas audit, kapasitas,
-integrasi impor/Undo dan pelestarian stok pada harness sekali pakai.
+RLS, Auth asli atau transaksi impor/Undo**. [Tes pgTAP](../supabase/tests/operating_expenses.sql)
+memeriksa izin, retry, konflik, atomisitas audit, kapasitas, integrasi
+impor/Undo dan pelestarian stok pada database sekali pakai.
 Tipe database 6A ditulis mengikuti rancangan migrasi, belum dihasilkan ulang
 dari skema terpasang. Tidak ada data transaksi Cloud yang ditulis.
 
-Penerimaan penuh masih menunggu [audit SQL dan bisnis uji Cloud](../supabase/cloud/README.md#6-operasional--tahap-6a).
-Lihat [pemeriksaan terbaru](#verifikasi-tahap-6b) untuk perubahan respons API.
+Penerimaan penuh masih menunggu [transaksi pada bisnis uji Cloud](../supabase/cloud/README.md#6-operasional--tahap-6a).
+Lihat [pemeriksaan terbaru](#verifikasi-tahap-6c) untuk hasil pgTAP dan audit.
 
 Tidak ada dependensi baru atau klaster lokal baru. Hasil 53 tes Supabase
 dan 249 pgTAP pada bagian Tahap 5 adalah bukti sebelumnya, tidak dijalankan
@@ -284,7 +294,7 @@ Dashboard serta Investasi. Semua menggunakan sesi sintetis.
 
 [Acuan visual branding](tests/ACUAN.md#tahap-6a1--logo-dan-material-symbols)
 terpisah dari 153 PNG lama. Belum ada verifikasi transaksi Cloud atau deployment
-Vercel. Login Owner, audit SQL dan pemeriksaan database 6.0/6A masih terbuka.
+Vercel pada tahap itu. Lihat [status Cloud terkini](../supabase/cloud/README.md#status-penerimaan).
 
 ## Investasi & Aset · Tahap 6B
 
@@ -359,14 +369,80 @@ memakai data demo hingga rekonsiliasi lintas modul di 6D/6E.
   Hasil tidak lengkap, duplikat, bisnis berbeda atau lebih dari 10.000 baris
   ditolak. Fixture membatasi respons menjadi lima baris per permintaan untuk
   menguji pengambilan beberapa halaman.
-- [Migrasi](../supabase/migrations/20261226000000_assets.sql), tipe Supabase
-  dan [72 pemeriksaan pgTAP](../supabase/tests/assets.sql) disiapkan. Sintaks
-  SQL dan PL/pgSQL diperiksa dengan `pglast`. Migrasi dan pgTAP belum
-  dijalankan. Tipe ditulis mengikuti migrasi, belum dibandingkan dengan Cloud.
-- GET anonim `pnpm check:cloud` menemukan 20 objek berstatus 401, termasuk
-  `import_undos` dan tiga objek Operasional. Dua objek aset masih berstatus
-  404 (`PGRST205`, exit 1). Penerimaan memerlukan
-  [audit, persetujuan dan verifikasi Cloud](../supabase/cloud/README.md#7-investasi--aset--tahap-6b).
+- Pemilik sudah memasang [migrasi 6B](../supabase/migrations/20261226000000_assets.sql).
+  Audit setelah pemasangan menunjukkan 22/22 tabel dan view tersedia,
+  13/13 fingerprint RPC cocok dan 15 nilai audit inventaris tetap sama.
+  `check:cloud` versi 6B lulus. Penerimaan masih memerlukan
+  [transaksi Owner di Cloud](../supabase/cloud/README.md#7-investasi--aset--tahap-6b).
+
+## Absensi Host · Tahap 6C
+
+Buka `/absensi` atau `/login?next=absensi`. Dashboard Admin memakai sesi
+Owner bisnis aktif. Tidak ada akun Host, check-in mandiri, QR, lokasi,
+sesi live atau perhitungan gaji. Mode Host direncanakan terpisah. Pratinjau
+HTML di mode demo tetap memakai data lokal dengan tab Mode Host disembunyikan.
+Fitur pencatatan manual Owner berada pada halaman React di mode Supabase.
+
+1. **Kelola Host** → isi nama unik dalam bisnis (maksimal 100 karakter),
+   platform TikTok/Shopee/Instagram, jam mulai dan selesai, status serta
+   hari kerja. Satu shift berulang pada hari terpilih tiap pekan. Jam mulai
+   dan selesai harus berbeda. Tabel mingguan menampilkan host aktif saja.
+   Jadwal dan daftar host menampilkan maksimal sepuluh baris per halaman.
+2. **Catat Absensi** → pilih host aktif dan tanggal mulai shift di WIB. Satu
+   catatan per host per tanggal terjadwal. Untuk **Sedang Bekerja** isi
+   check-in; **Selesai** memerlukan check-in lalu check-out. **Belum Hadir**, **Izin**
+   dan **Tidak Hadir** tidak menyimpan jam. Status ini dicatat secara manual.
+3. **Koreksi** → lengkapi jam selesai atau perbaiki kehadiran dan isi alasan
+   (1–500 karakter). Riwayat per catatan memuat waktu server, pelaku, alasan,
+   status dan waktu sebelum/sesudah. Perubahan jadwal atau penonaktifan host
+   mempertahankan jam shift pada absensi sebelumnya.
+4. **Ekspor Rekap** menyertakan seluruh hasil filter periode, nama dan status
+   pada semua halaman. Format mengikuti HTML: jam shift WIB, check-in/out
+   berupa timestamp ISO UTC, durasi dua desimal. Bulan terakhir mengikuti
+   tanggal absensi terakhir bisnis.
+
+### Waktu dan KPI
+
+- Tanggal, hari kerja Senin–Minggu dan keterlambatan dihitung dalam WIB.
+  Server Next.js memberi waktu awal. Browser memperbarui durasi berjalan
+  setiap 30 detik berdasarkan waktu yang berlalu. Server Action dan PostgreSQL
+  menolak tanggal atau jam kehadiran masa depan. Waktu audit berasal dari
+  PostgreSQL.
+- Shift 19.00–03.00 berakhir esok hari. Host boleh masuk setelah tengah
+  malam sebelum akhir shift malam. Check-out paling lambat pada hari
+  berikutnya, durasi selesai maksimal 24 jam. Waktu kerja satu host tidak
+  boleh tumpang tindih. Selesaikan catatan terbuka melalui **Koreksi**.
+- **Host Terjadwal** menghitung host aktif pada hari ini. **Sedang Bekerja**
+  mencakup semua shift terbuka, termasuk lintas tengah malam. **Host Terlambat**
+  menghitung catatan bertanggal hari ini dengan check-in lebih dari lima menit
+  setelah awal shift. Angka ini juga muncul di notifikasi halaman Absensi.
+  **Total Jam Kerja** mengikuti hasil filter, termasuk waktu berjalan.
+
+### Verifikasi Tahap 6C
+
+26 Desember 2026, branch `development`, basis `cd3e438`. [Modul](src/features/attendance/)
+membatasi pembacaan per bisnis hingga 10.000 host dan 10.000 absensi.
+Jumlah, bisnis, duplikasi, kecocokan versi profil/jadwal dan format baris
+diperiksa. Kegagalan baca menahan formulir tanpa mengganti sumber dengan
+data demo. Tiap penyimpanan memverifikasi ulang sesi Owner, bisnis dan
+masukan Zod, lalu menggunakan satu RPC dengan versi dan UUID permintaan.
+
+- ESLint, TypeScript strict, build `.next-branding`, 84 tes unit, 138 tes
+  HTML/demo, 15 tes browser Absensi, 14 Investasi, 13 Operasional dan
+  [9 tes akses Owner](tests/owner-access.spec.ts) lulus.
+  [36 acuan visual](tests/ACUAN.md#tahap-6c--absensi-host) meliputi daftar,
+  jadwal, filter, kondisi kosong, isian host dan koreksi. Lima host dan
+  40 catatan sintetis menghasilkan 315,3 jam untuk November 2026.
+- [Migrasi](../supabase/migrations/20261226010000_host_attendance.sql)
+  dan [104 pemeriksaan pgTAP](../supabase/tests/attendance.sql) lulus di
+  PostgreSQL 17.5 dalam memori bersama 72 pemeriksaan aset dan 65 Operasional.
+  PGlite 0.3.16 dan pgTAP 1.3.4 dipakai sementara tanpa menambah dependensi
+  aplikasi, layanan atau klaster. `auth.uid()` serta dua Owner disimulasikan
+  dalam satu koneksi. Penguncian transaksi serentak, penyegaran sesi dan
+  isolasi lintas Owner di Cloud masih memerlukan uji tersendiri.
+- GET baca-saja `pnpm check:cloud`: 22 objek lama menolak anon, empat tabel
+  absensi menjawab 404, exit 1. Ikuti [audit dan penerimaan 6C](../supabase/cloud/README.md#8-absensi-host--tahap-6c)
+  sebelum memasang migrasi. Tipe TypeScript mengikuti rancangan migrasi.
 
 ## Cakupan dan berkas
 
@@ -418,11 +494,11 @@ memakai data demo hingga rekonsiliasi lintas modul di 6D/6E.
   campaign menggunakan React Hook Form dan Zod. Grafik mingguan dan bulanan
   dapat menampilkan periode kosong. Detail Produk Terlaris memakai katalog
   demo yang sama dengan peringkat. Slot ikon yang kosong pada acuan dipertahankan.
-- `src/features/expenses/`, `src/features/assets/`: kueri bisnis Owner,
+- `src/features/expenses/`, `src/features/assets/`, `src/features/attendance/`: kueri bisnis Owner,
   Server Actions, validasi, pencatatan, laporan dan CSV per modul.
-- `src/app/[menu]/route.ts`, `src/features/preview/legacy.ts`: Keuangan dan
-  Absensi memakai `../references/index.smart-import.html`. Operasional dan
-  Investasi hanya memakai HTML dalam mode demo.
+- `src/app/[menu]/route.ts`, `src/features/preview/legacy.ts`: Keuangan
+  memakai `../references/index.smart-import.html`. Operasional, Investasi
+  dan Absensi hanya memakai HTML dalam mode demo.
   **Riwayat Import**, **CSV Flocktow** dan **Smart Import** untuk bisnis
   tanpa `import_settings` membuka `/pratinjau-impor` dengan `?buka=riwayat`,
   `?buka=csv` atau `?buka=impor`. Impor dan Undo di pratinjau HTML hanya

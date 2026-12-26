@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 const baseURL = "http://127.0.0.1:3212";
 export default defineConfig({
-  testDir: "./tests", testMatch: /expenses\.spec\.ts/, outputDir: "test-results/expenses",
+  testDir: "./tests", testMatch: /(?:expenses|owner-access)\.spec\.ts/, outputDir: "test-results/expenses",
   workers: 1, fullyParallel: false,
   webServer: [
     { command: "node --experimental-strip-types tests/fixtures/expenses-api.mjs", url: "http://127.0.0.1:54321/health", reuseExistingServer: false },
