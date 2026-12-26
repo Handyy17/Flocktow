@@ -25,7 +25,7 @@ export function StockNotice({ loading, message, reload }: {
         </div>
         <div style={{ marginTop: 15 }}>
           <button className="btn primary" onClick={reload} disabled={loading}>
-            <Icon name="activity" size={15} /> Coba Refresh Supabase
+            <Icon name="refresh-cw" size={15} /> Coba Refresh Supabase
           </button>
         </div>
       </section>

@@ -242,3 +242,36 @@ setelah penyebab selisih ditinjau. Hasil final: 6/6 skenario HTML, 13/13
 skenario aplikasi, 30/30 gambar Operasional cocok pada 1440×900, 1024×768 dan
 390×844, gelap/terang. Regresi gabungan HTML/demo lulus 75/75. Bukti ini
 memverifikasi UI dengan fixture HTTP; uji database dan akun Cloud belum dilakukan.
+
+## Tahap 6A.1 · Logo dan Material Symbols
+
+26 Desember 2026, Windows. Sebelum perubahan, 49 skenario `reference` lulus
+terhadap 153 PNG HTML lama. Direktori [win32/branding](baselines/win32/branding/)
+menampung 153 acuan terpisah dengan kombinasi data, waktu, browser, ukuran dan
+tema yang sama. Seluruh PNG lama tetap utuh. Sebanyak 38 potongan yang tidak
+menampilkan logo atau ikon tetap identik secara piksel di kedua set.
+
+`reference.spec.ts` memeriksa sidik HTML sumber untuk kedua proyek. Proyek
+`branding` menerapkan perubahan tampilan di memori: logo default `IMG_1067.PNG`,
+ikon SVG lokal, dan logo di atas formulir login pada lebar ≤850 px. Pembuat
+acuan memakai HTML. Proyek `next`, `supabase` dan suite Operasional membaca
+acuan branding. Pengaturan perbandingan tetap `maxDiffPixels: 0`, ambang warna
+`0` pada 145 gambar dan `0.01` pada delapan keadaan interaktif lama.
+
+| Pemeriksaan | Hasil |
+|---|---:|
+| HTML asli, proyek `reference` | 49/49 |
+| HTML dengan branding, proyek `branding` | 49/49 |
+| Next.js demo, proyek `next` | 28/28 |
+| Next.js Operasional, fixture HTTP | 13/13 |
+
+`pnpm exec playwright test` menjalankan tiga proyek pertama. Jalankan
+`pnpm test:expenses` terpisah dengan `FLOCKTOW_BUILD_DIR` yang sama saat build.
+Tes Next.js membandingkan 25 gambar login/Dashboard dan 30 gambar Operasional
+pada 1440×900, 1024×768, 390×844 dalam dua tema. Dua tes tambahan memeriksa
+perpindahan logo di batas 850 px, menu seluler, ikon tujuh menu, logout dan
+isolasi lima halaman pratinjau. Pengujian melarang permintaan eksternal.
+
+98 acuan Stok, Penjualan, Smart Import, Riwayat dan Undo diperiksa pada HTML.
+Perbandingan terhadap halaman React dengan fixture database Tahap 2–5 belum
+dijalankan ulang. Suite klaster sekali pakai tetap dilarang pada Cloud bersama.

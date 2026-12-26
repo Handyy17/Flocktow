@@ -26,7 +26,7 @@ function Sidebar({ open, settings, close, active }: {
   return (
     <aside id="sidebar" className={`sidebar${open ? " open" : ""}`}>
       <div className="brand">
-        <span className="brand-symbol"><Icon name="chart-no-axes-combined" size={21} /></span>
+        <span className="brand-symbol" aria-hidden="true" />
         <div>
           <strong>Flocktow<span style={{ color: "var(--accent)", fontSize: 20 }}>.</span></strong>
           <span>Business Dashboard</span>

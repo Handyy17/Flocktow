@@ -168,7 +168,7 @@ export function Sales({ businessId, products, orders, imports, initial }: SalesD
             <button className="btn" title={imports ? "Impor ke Supabase uji" : "Pratinjau demo lokal"}
               onClick={() => imports ? open({ kind: "import" }) : preview("impor")}><Icon name="upload" size={14} /> Smart Import</button>
             <button className="btn" title={imports ? "Riwayat Supabase uji" : "Pratinjau demo lokal"}
-              onClick={() => imports ? open({ kind: "history" }) : preview("riwayat")}><Icon name="clock" size={14} /> Riwayat Import</button>
+              onClick={() => imports ? open({ kind: "history" }) : preview("riwayat")}><Icon name="history" size={14} /> Riwayat Import</button>
             <button className="btn" onClick={download} disabled={["Draft", "Batal"].includes(filters.salesState)}><Icon name="download" size={14} /> Ekspor CSV</button>
             <button className="btn primary" disabled={busy} onClick={add}><Icon name="plus" size={15} /> Tambah Penjualan</button>
           </div>

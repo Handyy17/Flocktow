@@ -102,7 +102,7 @@ export function StockTables({ products, movements, categories, open, reload, loa
             <button className="btn" onClick={() => open({ kind: "scan" })}><Icon name="scan-line" size={15} /> Scan Barcode</button>
             <button className="btn" onClick={download}><Icon name="download" size={15} /> Ekspor CSV</button>
             <button className="btn primary" onClick={() => open({ kind: "create" })}><Icon name="plus" size={15} /> Tambah Produk</button>
-            <button className="btn" onClick={reload} disabled={loading}><Icon name="info" size={15} /> Refresh Supabase</button>
+            <button className="btn" onClick={reload} disabled={loading}><Icon name="refresh-cw" size={15} /> Refresh Supabase</button>
           </div>
         </Heading>
         <div className="toolbar">

@@ -8,11 +8,28 @@ import { salesExamples, salesScreens } from "./sales-screens";
 import { importScreens } from "./import-screens";
 import { emptyHistoryScreens, fixedHistoryClock, historyScreens } from "./history-screens";
 import { expenseExamples, expenseNote, expenseScreens } from "./expense-screens";
+import { brandPreview } from "../src/features/preview/branding";
+import { logoBackground } from "../src/lib/branding/logo";
+import symbols from "../src/lib/branding/material-symbols.json";
 
 const source = readFileSync(resolve(process.cwd(), "../index.html"), "utf8");
 const original = source.replace(/\r?\n/g, "\r\n");
 const fingerprint = "ecdcc573e02d37cd2d8f7919c8f886dc246150bd071f1baadffa286e80204891";
 const origin = "http://flocktow-reference.test/";
+
+// Keep the original screenshots immutable. The second reference project applies
+// only the approved logo and glyphs to the verified HTML, never to Next output.
+let logo: Promise<string> | undefined;
+async function brandedReference(html: string) {
+  const css = readFileSync(resolve("src/styles/branding.css"), "utf8");
+  const background = await (logo ??= logoBackground(undefined));
+  return brandPreview(html)
+    .replace("</head>", `<style>:root{--flocktow-logo:${background}}${css}</style></head>`)
+    .replace(/(<span class="auth-mark">)<svg [^]*?<\/svg>/, "$1")
+    .replace('<div class="auth-card">', '$&<span class="auth-mark" aria-hidden="true"></span>')
+    .replace(/(<div class="auth-support">)<svg [^]*?<\/svg>/,
+      `$1<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="${symbols.lock}"/></svg>`);
+}
 
 // Only the test browser receives this response. Strip both the CDN and project
 // configuration before navigation; no requests are forwarded to a network.
@@ -38,8 +55,9 @@ async function legacy(page: Page, signedIn: boolean, stock = false, sales = fals
       })};
     </script>`);
   expect(html.includes("cdn.jsdelivr.net") || html.includes("sb_publishable_")).toBe(false);
+  const body = test.info().project.name === "branding" ? await brandedReference(html) : html;
   await page.context().route("**/*", (route) => route.request().url() === origin
-    ? route.fulfill({ contentType: "text/html; charset=utf-8", body: html })
+    ? route.fulfill({ contentType: "text/html; charset=utf-8", body })
     : route.abort());
   await page.goto(sales ? `${origin}#penjualan` : stock ? `${origin}#stok` : origin);
   expect(await page.pageErrors()).toEqual([]);

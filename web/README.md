@@ -1,4 +1,4 @@
-# Flocktow · Supabase Cloud · Tahap 6.0/6A
+# Flocktow · Supabase Cloud · Tahap 6A.1
 
 Next.js 16 App Router dan TypeScript strict. Development dan deployment
 menggunakan **proyek Supabase Cloud yang sudah dipakai HTML inventaris**.
@@ -18,6 +18,7 @@ FLOCKTOW_MODE=supabase
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 FLOCKTOW_APP_URL=
+FLOCKTOW_LOGO_FILE=IMG_1067.PNG
 ```
 
 Gunakan **publishable key** dari Supabase Dashboard, bukan secret,
@@ -45,16 +46,43 @@ Jika `.next` sedang dipakai server interaktif, gunakan build terpisah.
 Contoh PowerShell dari `web/`:
 
 ```powershell
-$env:FLOCKTOW_BUILD_DIR = '.next-6a'
-pnpm build
-pnpm exec next start --hostname 127.0.0.1 --port 3002
+$env:FLOCKTOW_BUILD_DIR = '.next-branding'
+pnpm.cmd build
+pnpm.cmd exec next start --hostname 127.0.0.1 --port 3003
 ```
 
-`FLOCKTOW_BUILD_DIR` harus sama saat build/typegen dan menjalankan server.
-Port 3000 saat ini masih memakai build sebelumnya; server 3001 adalah
-eksperimen Tahap 4. Menjalankan tes 6A tidak memperbarui kedua server itu.
-Direktori `.next-*` diabaikan Git/ESLint; Next mencatat tipe `.next-6a` pada
-`tsconfig.json`. Perintah di atas memakai konfigurasi Cloud yang sudah ada.
+Gunakan `FLOCKTOW_BUILD_DIR` yang sama saat build, typegen, tes dan menjalankan
+server. Contoh di atas membuka `http://127.0.0.1:3003/login?next=stok` dengan
+konfigurasi yang sudah ada. Server sebelumnya di port 3000, 3001 (eksperimen
+Tahap 4) dan 3002 (`.next-6a`) tetap terpisah. Direktori `.next-*` diabaikan Git.
+
+### Logo dan Material Symbols · Tahap 6A.1
+
+Untuk memilih logo, isi `FLOCKTOW_LOGO_FILE` di `web/.env.local` atau `web/.env`.
+Gunakan nama file persis seperti di [web/logo](logo/), termasuk kapitalisasi:
+
+```dotenv
+FLOCKTOW_LOGO_FILE=IMG_1067.PNG
+```
+
+Pilihan lain: `IMG_1066.PNG`, `IMG_1068.JPG.jpeg`, `IMG_1070.JPG.jpeg`.
+Nilai kosong, file yang tidak ditemukan, URL dan path kembali ke `IMG_1067.PNG`.
+Setelah mengganti logo, jalankan ulang server development. Untuk produksi,
+build ulang dan mulai ulang server. Di Vercel, sertakan file di Git, atur
+variabel tersebut pada lingkungan tujuan dan gunakan deployment baru.
+
+Server membaca satu gambar dari direktori `logo/` (PNG, JPEG atau WebP),
+memangkas margin luarnya, lalu menyimpan hasil WebP 144 × 144 di memori.
+Keempat file saat ini berisi JPEG, termasuk dua yang berekstensi `.PNG`.
+File sumber tetap utuh. Logo tampil di sidebar dan login. Pada lebar ≤850 px,
+logo login berada di atas formulir. Favicon tetap seperti sebelumnya.
+
+`src/components/icon.tsx` dan pratinjau HTML menggunakan 38 [Material Symbols
+lokal](src/lib/branding/material-symbols.json) dengan warna `currentColor`.
+Tujuh menu mengikuti kolom **Material Symbols · Rounded / Outline** pada
+`references/Flocktow-Icons.html`. SVG berasal dari Google melalui Iconify
+([Apache 2.0](public/material-symbols-LICENSE.txt)). Font ikon, CDN dan
+permintaan gambar eksternal tidak diperlukan.
 
 ### Domain aplikasi dan deployment
 
@@ -89,13 +117,16 @@ lama `test:supabase` **menolak target Cloud**; `test:local`/`test:db` adalah
 alat regresi historis, tidak diperlukan untuk development berikutnya.
 Jangan menjalankan fixture atau seed lama di Cloud.
 
-Untuk suite UI Operasional, buat build `.next-6a` terlebih dahulu, lalu
-`pnpm test:expenses`. Suite menjalankan aplikasi sementara di port **3212**
+Untuk suite UI Operasional, jalankan `pnpm test:expenses` di terminal yang
+memakai `FLOCKTOW_BUILD_DIR` yang sama dengan build (`.next-branding` untuk
+6A.1; tanpa variabel ini suite memakai `.next-6a` untuk kompatibilitas).
+Suite menjalankan aplikasi sementara di port **3212**
 dan fixture HTTP di **54321**, lalu menutupnya setelah tes. Kedua port harus
 kosong; server yang sudah aktif tidak digunakan ulang. Ini bukan database
 lokal: Auth/REST/RPC di fixture hanya respons sintetis. Data tidak dikirim
-ke Cloud. Regresi seluruh HTML/demo dapat memakai build yang sama dengan
-`FLOCKTOW_BUILD_DIR=.next-6a` saat menjalankan `pnpm exec playwright test`.
+ke Cloud. Tes visual selalu memakai logo default agar pilihan lokal tidak
+mengubah hasil. `pnpm test:reference` menguji HTML asli, `pnpm exec playwright
+test --project=branding` menguji acuan baru, dan `pnpm test:e2e` menguji Next.js.
 
 ### Arsip: lingkungan lokal Tahap 2–5
 
@@ -206,8 +237,8 @@ melewati batas, Operasional menampilkan gagal-baca hingga ditangani.
 
 ### Verifikasi Tahap 6A
 
-24 Desember 2026, branch `development`, basis `a921f52`; perubahan 6.0/6A
-belum di-commit. Build produksi memakai `.next-6a`.
+24 Desember 2026, branch `development`, basis `a921f52`. Aplikasi 6.0/6A ada
+di `d491f58` dan skrip Supabase di `1d7ae41`. Build tahap ini memakai `.next-6a`.
 
 | Pemeriksaan | Hasil |
 |---|---|
@@ -244,6 +275,18 @@ ulang terhadap Cloud.
 
 Build hasil perubahan ini dijalankan di `http://127.0.0.1:3000/login?next=stok`
 untuk verifikasi Owner. Server eksperimen lama di port 3001 tetap terpisah.
+
+## Verifikasi Tahap 6A.1
+
+26 Desember 2026, Windows, basis `0f46608`. Build produksi `.next-branding`,
+ESLint, TypeScript strict, 59 tes unit, 126 tes Playwright HTML/demo dan 13 tes
+browser Operasional dengan fixture HTTP lulus. Uji terpisah pada build produksi
+memeriksa tiga logo alternatif dan fallback dari path tidak valid pada login,
+Dashboard serta Investasi. Semua menggunakan sesi sintetis.
+
+[Acuan visual branding](tests/ACUAN.md#tahap-6a1--logo-dan-material-symbols)
+terpisah dari 153 PNG lama. Belum ada verifikasi transaksi Cloud atau deployment
+Vercel. Login Owner, audit SQL dan pemeriksaan database 6.0/6A masih terbuka.
 
 ## Cakupan dan berkas
 

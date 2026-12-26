@@ -1,0 +1,51 @@
+import { expect, type Page } from "@playwright/test";
+import { demoSession, test } from "./browser";
+import { menus } from "../src/lib/navigation";
+import symbols from "../src/lib/branding/material-symbols.json";
+
+async function logo(page: Page, selector: string) {
+  const mark = page.locator(selector);
+  await expect(mark).toBeVisible();
+  const url = await mark.evaluate(el => getComputedStyle(el).backgroundImage);
+  expect(url.startsWith('url("data:image/webp;base64,')).toBe(true);
+  return url;
+}
+
+test("Logo login berpindah ke formulir pada lebar 850 px dan tetap sama di sidebar seluler", async ({ page, baseURL }) => {
+  await page.goto("/login");
+  const desktop = await logo(page, ".auth-hero .auth-mark");
+  for (const width of [851, 850, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(page.locator(".auth-mark:visible")).toHaveCount(1);
+    expect(await logo(page, width > 850 ? ".auth-hero .auth-mark" : ".auth-card .auth-mark")).toBe(desktop);
+  }
+  await demoSession(page, baseURL!);
+  await page.goto("/dashboard");
+  const button = page.getByRole("button", { name: "Buka menu" });
+  await expect(button.locator("svg path")).toHaveAttribute("d", symbols.menu);
+  await button.click();
+  expect(await logo(page, ".brand-symbol")).toBe(desktop);
+  await page.keyboard.press("Escape");
+  await expect(button).toBeFocused();
+});
+
+test("Logo dan Material Symbols konsisten pada halaman React dan lima pratinjau HTML", async ({ page, baseURL }) => {
+  await demoSession(page, baseURL!);
+  let first: string | undefined;
+  for (const [slug] of menus) {
+    const response = await page.goto(`/${slug}`);
+    if (slug !== "dashboard" && slug !== "stok") {
+      expect(response?.headers()["content-security-policy"]).toContain("img-src blob: data:; connect-src 'none'");
+    }
+    const mark = await logo(page, ".brand-symbol");
+    first ??= mark;
+    expect(mark).toBe(first);
+    const paths = await page.locator(".navitem svg[aria-hidden=true] path").evaluateAll(nodes => nodes.map(n => n.getAttribute("d")));
+    expect(paths).toEqual(menus.map(([, , key]) => symbols[key]));
+    await expect(page.locator('.profile [aria-label="Logout"] path')).toHaveAttribute("d", symbols.logout);
+    expect(await page.locator("svg:not(.chart-svg)").evaluateAll(nodes => nodes.every(svg => {
+      const path = svg.querySelector("path");
+      return svg.getAttribute("fill") === "currentColor" && path && path.getTotalLength() > 0;
+    }))).toBe(true);
+  }
+});

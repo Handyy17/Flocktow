@@ -134,7 +134,7 @@ export function ImportHistory({ business, stores, close, smart, done }: {
           <button className="btn" onClick={smart} disabled={busy}><Icon name="upload" size={14} /> Smart Import</button>
         </div>
         {list.batches.map(b => <Card key={`${b.id}-${b.sample}`} batch={b} busy={busy} stores={stores} check={() => check(b)} />)}
-        {!list.total && <div className="ihEmpty"><span className="siIcon"><Icon name="clock" size={21} /></span>
+        {!list.total && <div className="ihEmpty"><span className="siIcon"><Icon name="history" size={21} /></span>
           <b>Belum ada riwayat import</b><p>Impor yang berhasil disimpan akan muncul di sini.</p>
         </div>}
         {list.total > pageSize && <Pager total={list.total} page={page} onPage={back} />}
