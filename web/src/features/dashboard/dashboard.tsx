@@ -107,8 +107,8 @@ export function Dashboard() {
       <div className="grid kpis">
         <Kpi title="Total Revenue" value={money(m.rev)} foot={`Margin tertimbang ${percent(m.gross, m.rev)}`} icon="trending-up" color="lime" />
         <Kpi title="Total Profit Kotor" value={money(m.gross)} foot="Revenue dikurangi HPP" icon="wallet" color="purple" />
-        <Kpi title="Total Transaksi" value={`${number(m.orders.length)} order`} foot="Berdasarkan nomor order unik" icon="shopping-cart" color="green" />
-        <Kpi title="Laba Bersih" value={money(m.net)} foot="Sebelum pajak · bukan saldo kas" icon="activity" color="amber"
+          <Kpi title="Total Transaksi" value={`${number(m.orders.length)} order`} foot="Berdasarkan nomor order unik" icon="shopping-bag" color="green" />
+          <Kpi title="Laba Bersih" value={money(m.net)} foot="Sebelum pajak · bukan saldo kas" icon="paid" color="amber"
           hint="Profit kotor − biaya platform − beban operasional − depresiasi periode (belum termasuk pajak)" />
       </div>
       <div className="panels">

@@ -1,10 +1,10 @@
 export const menus = [
   ["dashboard", "Dashboard", "layout-dashboard"],
-  ["penjualan", "Penjualan", "shopping-bag"],
-  ["operasional", "Operasional", "receipt"],
-  ["investasi", "Investasi & Aset", "landmark"],
-  ["stok", "Data Stok", "package"],
-  ["keuangan", "Pemasukan & Pengeluaran", "chart-no-axes-combined"],
+  ["penjualan", "Penjualan", "shopping-cart"],
+  ["operasional", "Operasional", "work"],
+  ["investasi", "Investasi & Aset", "pie-chart"],
+  ["stok", "Data Stok", "inventory"],
+  ["keuangan", "Pemasukan & Pengeluaran", "wallet"],
   ["absensi", "Absensi Host", "calendar-check"],
 ] as const;
 

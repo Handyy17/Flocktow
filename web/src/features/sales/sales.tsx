@@ -7,6 +7,7 @@ import { Heading, Kpi } from "@/components/panels";
 import { Shell } from "@/components/shell";
 import { Pager, Table } from "@/components/table";
 import { useWorkspace } from "@/components/workspace";
+import { BusinessAlert } from "@/features/auth/business-alert";
 import { getRange, platforms } from "@/features/dashboard/model";
 import { ImportHistory } from "@/features/import-history/dialog";
 import type { Batch } from "@/features/import-history/model";
@@ -31,7 +32,7 @@ export function SalesNotice({ message }: { message: string }) {
     <Shell sales={{ disabled: true, low: 0, unsent: 0 }}>
       <section className="card panel">
         <Heading title="Penjualan Supabase" subtitle="Pesanan dan produk bisnis aktif" />
-        <div className="note-box" role="alert">Gagal memuat: {message}</div>
+        <BusinessAlert message={message} next="penjualan" />
         <button className="btn primary" style={{ marginTop: 15 }} disabled={loading} onClick={() => start(() => router.refresh())}>
           Coba Refresh Supabase
         </button>
@@ -168,7 +169,7 @@ export function Sales({ businessId, products, orders, imports, initial }: SalesD
             <button className="btn" title={imports ? "Impor ke Supabase uji" : "Pratinjau demo lokal"}
               onClick={() => imports ? open({ kind: "import" }) : preview("impor")}><Icon name="upload" size={14} /> Smart Import</button>
             <button className="btn" title={imports ? "Riwayat Supabase uji" : "Pratinjau demo lokal"}
-              onClick={() => imports ? open({ kind: "history" }) : preview("riwayat")}><Icon name="clock" size={14} /> Riwayat Import</button>
+              onClick={() => imports ? open({ kind: "history" }) : preview("riwayat")}><Icon name="history" size={14} /> Riwayat Import</button>
             <button className="btn" onClick={download} disabled={["Draft", "Batal"].includes(filters.salesState)}><Icon name="download" size={14} /> Ekspor CSV</button>
             <button className="btn primary" disabled={busy} onClick={add}><Icon name="plus" size={15} /> Tambah Penjualan</button>
           </div>

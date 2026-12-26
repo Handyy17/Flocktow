@@ -25,6 +25,8 @@ if (settings.mode !== "supabase" || settings.target !== "cloud") {
       "import_staging", "import_changes", "import_examples", "import_undos",
       "marketplace_orders", "marketplace_expenses", "marketplace_cash", "import_batches",
       "operating_expenses", "operating_expense_changes", "operating_expense_entries",
+      "assets", "asset_changes",
+      "hosts", "host_shifts", "host_attendance", "host_attendance_changes",
     ];
     async function check(path) {
       try {

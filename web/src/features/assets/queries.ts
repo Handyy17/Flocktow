@@ -1,0 +1,33 @@
+import "server-only";
+import { requireSession } from "@/features/auth/session";
+import { allRows, ownerBusiness } from "@/features/inventory/queries";
+import { annualDepreciation, sumAssetCents } from "./depreciation";
+import { assetRow, type AssetsData } from "./model";
+
+export async function assetsData(): Promise<AssetsData | { error: string }> {
+  const { account, client } = await requireSession("investasi");
+  if (!client) return { error: "Investasi & Aset memerlukan sesi Owner." };
+  try {
+    const owner = await ownerBusiness(client, account.id);
+    if (!owner.business) return { error: owner.error };
+    const businessId = owner.business.id;
+    const rows = await allRows(start => client.from("assets")
+      .select("business_id,id,number:asset_number,version,date:purchase_date,name,category,location,cost,residual,life,status", { count: "exact" })
+      .eq("business_id", businessId).is("deleted_at", null).order("purchase_date", { ascending: false }).order("asset_number")
+      .range(start, start + 999));
+    const assets = rows.map(({ business_id, ...row }) => {
+      if (business_id !== businessId) throw Error("Bisnis aset tidak sesuai.");
+      return assetRow.parse(row);
+    });
+    if (new Set(assets.map(a => a.id)).size !== assets.length || new Set(assets.map(a => a.number)).size !== assets.length) {
+      throw Error("Data aset rangkap.");
+    }
+    // Bound all possible positive subtotals before passing money to the client.
+    sumAssetCents(assets, a => a.cost);
+    sumAssetCents(assets, annualDepreciation);
+    return { businessId, assets };
+  } catch (error) {
+    return { error: error instanceof RangeError ? "Jumlah data melebihi batas 10.000 aset."
+      : "Data aset tidak dapat dimuat. Periksa koneksi, RLS dan migrasi Tahap 6B." };
+  }
+}

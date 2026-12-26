@@ -19,6 +19,8 @@
     "test:reference": "playwright test --project=reference",
     "test:e2e": "playwright test --project=next",
     "test:expenses": "playwright test --config=playwright.expenses.config.ts",
+    "test:assets": "playwright test --config=playwright.assets.config.ts",
+    "test:attendance": "playwright test --config=playwright.attendance.config.ts",
     "test:db": "python -B -X utf8 scripts/native-supabase.py db",
     "test:local": "python -B -X utf8 scripts/native-supabase.py test",
     "test:supabase": "playwright test --config=playwright.supabase.config.ts"
@@ -31,6 +33,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "7.94.0",
+    "sharp": "0.35.6",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "4.6.7"
   },

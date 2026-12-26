@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { requireSession } from "@/features/auth/session";
+import { ownerAccess } from "@/features/auth/owner-access";
 import { toMovement, toProduct, type Inventory } from "./model";
 
 type Client = SupabaseClient<Database>;
@@ -9,11 +10,16 @@ const unavailable = "Tidak dapat mengambil data Supabase.";
 const rowLimit = 10_000;
 
 export async function ownerBusiness(client: Client, ownerId: string) {
-  const { data, error } = await client.from("businesses").select("id,name").eq("owner_id", ownerId).limit(2);
-  if (error) return { error: unavailable } as const;
-  if (!data.length) return { error: "Akun Owner belum terhubung ke bisnis Flocktow (cek bootstrap dan RLS)." } as const;
+  // Scope the query to the verified account as well as RLS, then check the
+  // returned owner before passing the business ID to a read or write.
+  const { data, error } = await client.from("businesses").select("id,name,owner_id").eq("owner_id", ownerId).limit(2);
+  if (error?.code === "42501") return { error: ownerAccess.denied } as const;
+  if (error || !Array.isArray(data)) return { error: unavailable } as const;
+  if (!data.length) return { error: ownerAccess.missing } as const;
   if (data.length > 1) return { error: "Ada lebih dari satu bisnis. Pilih bisnis secara eksplisit sebelum melanjutkan." } as const;
-  return { business: data[0] } as const;
+  const row = data[0];
+  if (!row?.id || !ownerId || row.owner_id !== ownerId) return { error: ownerAccess.mismatch } as const;
+  return { business: { id: row.id, name: row.name } } as const;
 }
 
 // A previously opened form can outlive a failed catalog refresh in another

@@ -8,6 +8,7 @@ import { Heading, Kpi } from "@/components/panels";
 import { Shell } from "@/components/shell";
 import { Pager, Table, type Column } from "@/components/table";
 import { useWorkspace } from "@/components/workspace";
+import { BusinessAlert } from "@/features/auth/business-alert";
 import { getRange } from "@/features/dashboard/model";
 import { downloadCsv } from "@/lib/csv";
 import { dateFmt, money, number } from "@/lib/format";
@@ -22,7 +23,7 @@ export function ExpensesNotice({ message }: { message: string }) {
   const [busy, start] = useTransition();
   return <Shell expenses={{ disabled: true }}><section className="card panel">
     <Heading title="Operasional Supabase" subtitle="Pengeluaran bisnis aktif dan iklan hasil impor" />
-    <div className="note-box" role="alert">Gagal memuat: {message}</div>
+    <BusinessAlert message={message} next="operasional" />
     <button className="btn primary" style={{ marginTop: 15 }} disabled={busy} onClick={() => start(() => router.refresh())}>Coba Refresh Supabase</button>
   </section></Shell>;
 }

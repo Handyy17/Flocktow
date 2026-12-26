@@ -6,6 +6,7 @@ import { Icon } from "@/components/icon";
 import { Heading, Kpi } from "@/components/panels";
 import { Shell } from "@/components/shell";
 import { useWorkspace } from "@/components/workspace";
+import { BusinessAlert } from "@/features/auth/business-alert";
 import { money, number } from "@/lib/format";
 import { sum } from "../dashboard/model";
 import { ProductDetails } from "./details";
@@ -20,12 +21,11 @@ export function StockNotice({ loading, message, reload }: {
     <Shell stock={{ disabled: true, low: 0 }}>
       <section className="card panel">
         <Heading title="Data Stok Supabase" subtitle="Produk, persediaan, dan riwayat mutasi tersimpan di database." />
-        <div className="note-box" role={loading ? "status" : "alert"}>
-          {loading ? "Sedang mengambil data dari Supabase..." : `Gagal memuat: ${message}`}
-        </div>
+        {loading ? <div className="note-box" role="status">Sedang mengambil data dari Supabase...</div>
+          : <BusinessAlert message={message ?? "Data stok tidak tersedia."} next="stok" />}
         <div style={{ marginTop: 15 }}>
           <button className="btn primary" onClick={reload} disabled={loading}>
-            <Icon name="activity" size={15} /> Coba Refresh Supabase
+            <Icon name="refresh-cw" size={15} /> Coba Refresh Supabase
           </button>
         </div>
       </section>

@@ -242,3 +242,115 @@ setelah penyebab selisih ditinjau. Hasil final: 6/6 skenario HTML, 13/13
 skenario aplikasi, 30/30 gambar Operasional cocok pada 1440×900, 1024×768 dan
 390×844, gelap/terang. Regresi gabungan HTML/demo lulus 75/75. Bukti ini
 memverifikasi UI dengan fixture HTTP; uji database dan akun Cloud belum dilakukan.
+
+## Tahap 6A.1 · Logo dan Material Symbols
+
+26 Desember 2026, Windows. Sebelum perubahan, 49 skenario `reference` lulus
+terhadap 153 PNG HTML lama. Direktori [win32/branding](baselines/win32/branding/)
+menampung 153 acuan terpisah dengan kombinasi data, waktu, browser, ukuran dan
+tema yang sama. Seluruh PNG lama tetap utuh. Sebanyak 38 potongan yang tidak
+menampilkan logo atau ikon tetap identik secara piksel di kedua set.
+
+`reference.spec.ts` memeriksa sidik HTML sumber untuk kedua proyek. Proyek
+`branding` menerapkan perubahan tampilan di memori: logo default `IMG_1067.PNG`,
+ikon SVG lokal, dan logo di atas formulir login pada lebar ≤850 px. Pembuat
+acuan memakai HTML. Proyek `next`, `supabase` dan suite Operasional membaca
+acuan branding. Pengaturan perbandingan tetap `maxDiffPixels: 0`, ambang warna
+`0` pada 145 gambar dan `0.01` pada delapan keadaan interaktif lama.
+
+| Pemeriksaan | Hasil |
+|---|---:|
+| HTML asli, proyek `reference` | 49/49 |
+| HTML dengan branding, proyek `branding` | 49/49 |
+| Next.js demo, proyek `next` | 28/28 |
+| Next.js Operasional, fixture HTTP | 13/13 |
+
+`pnpm exec playwright test` menjalankan tiga proyek pertama. Jalankan
+`pnpm test:expenses` terpisah dengan `FLOCKTOW_BUILD_DIR` yang sama saat build.
+Tes Next.js membandingkan 25 gambar login/Dashboard dan 30 gambar Operasional
+pada 1440×900, 1024×768, 390×844 dalam dua tema. Dua tes tambahan memeriksa
+perpindahan logo di batas 850 px, menu seluler, ikon tujuh menu, logout dan
+isolasi lima halaman pratinjau. Pengujian melarang permintaan eksternal.
+
+98 acuan Stok, Penjualan, Smart Import, Riwayat dan Undo diperiksa pada HTML.
+Perbandingan terhadap halaman React dengan fixture database Tahap 2–5 belum
+dijalankan ulang. Suite klaster sekali pakai tetap dilarang pada Cloud bersama.
+
+## Tahap 6B · Investasi & Aset
+
+26 Desember 2026, Chromium Windows. [Langkah pengambilan](asset-screens.ts)
+sama untuk HTML dengan branding dan halaman React `/investasi` dengan
+[tujuh aset sintetis](fixtures/asset-examples.ts). Waktu tetap 19 Desember
+2026 pukul 12.00 WIB, rentang pembelian 1 April–30 November 2026. KPI:
+**Rp47.400.000**, **Rp8.961.667**, **7** dan **Rp43.263.048**.
+
+| Keadaan | Nama PNG | Kombinasi |
+|---|---|---:|
+| Tampilan awal | `investasi-{lebar}-{tema}` | 6 |
+| Halaman penuh | `investasi-full-*` | 6 |
+| Form tambah | `investasi-tambah-*` | 6 |
+| Detail dan simulasi penyusutan | `investasi-detail-*` | 6 |
+| Pencarian tanpa hasil | `investasi-kosong-*` | 6 |
+| Kategori Elektronik | `investasi-filter-*` | 6 |
+| Form edit | `investasi-edit-*` | 6 |
+
+Seluruh **42 PNG** cocok pada 1440×900, 1024×768 dan 390×844, gelap/terang,
+dengan `threshold: 0` dan `maxDiffPixels: 0`. [Acuan branding](baselines/win32/branding/)
+sekarang berisi 195 PNG; 153 gambar HTML lama di direktori induk tetap utuh.
+
+Saat filter atau detail berubah, pengambilan ulang HTML memperlihatkan selisih
+beberapa piksel pada tepi membulat. Untuk skenario aset saja, kedua suite
+menjalankan Chromium dengan `--disable-partial-raster`. Sebelum membandingkan
+hasil filter, tes menetapkan fokus yang sama, mengembalikan posisi gulir dan
+merender halaman penuh. Gambar yang terpengaruh direkam ulang dari HTML.
+Tidak ada area yang ditutupi atau toleransi yang dinaikkan.
+
+Jalankan `pnpm exec playwright test --project=branding --grep "HTML investasi"`
+untuk memeriksa acuan. Dengan direktori build yang sama, `pnpm test:assets`
+memeriksa React terhadap acuan tersebut dan alur interaksi (14/14 lulus).
+Drawer **Penyusutan periode** merupakan tambahan di React. Tes memeriksa
+empat nilai laporan dan lebar drawer pada enam kombinasi ukuran/tema. Regresi
+gabungan HTML/demo lulus 132/132, Operasional 13/13. Fixture HTTP
+menguji aplikasi; akses Owner dan transaksi database memerlukan verifikasi
+[tersendiri di Cloud](../../supabase/cloud/README.md#7-investasi--aset--tahap-6b).
+
+## Tahap 6C · Absensi Host
+
+26 Desember 2026, Chromium Windows, acuan HTML Smart Import dengan branding
+lokal. [Tes HTML](reference.spec.ts) memverifikasi sidik sumber dan mengubah
+hanya salinan di browser: tab Mode Host disembunyikan, penanda demo diganti
+tombol **Catat Absensi**, filter menampilkan nama host, dan teks pendamping
+menjelaskan alur Owner. HTML asli dan acuan lama tetap utuh.
+
+Lima host dan 40 absensi sintetis mengikuti contoh November, termasuk shift
+16.00–00.00 dan 19.00–03.00. Pada 19 Desember 2026 pukul 12.00 WIB, minggu
+yang ditampilkan adalah 14–20 Desember, dan KPI periode terakhir **5, 0, 0,
+315.3 jam**. [Langkah pengambilan](attendance-screens.ts) sama untuk HTML dan
+React. Tanggal server Next.js dikunci khusus pada [fixture](fixtures/attendance-clock.mjs).
+
+| Nama | Isi | PNG |
+|---|---|---:|
+| `absensi-{lebar}-{tema}` | Tampilan awal Dashboard Admin | 6 |
+| `absensi-full-*` | Seluruh halaman termasuk jadwal mingguan | 6 |
+| `absensi-host-*` | Lima isian asli Kelola Host & Shift | 6 |
+| `absensi-filter-*` | Filter Nabila, delapan catatan | 6 |
+| `absensi-kosong-*` | Nabila dan status Izin, hasil kosong | 6 |
+| `absensi-koreksi-*` | Koreksi beserta riwayat kosong | 6 |
+
+**36/36 PNG** cocok persis pada 1440×900, 1024×768 dan 390×844 dalam
+tema gelap/terang. Folder [branding](baselines/win32/branding/) kini memuat
+231 PNG. Chromium memakai `--disable-partial-raster`, `threshold: 0` dan
+`maxDiffPixels: 0` tanpa masker. Pada cuplikan lima isian host saja, dialog
+diposisikan di atas pada kedua sumber. Penambahan pemilih hari di bawah
+isian mengubah tinggi modal dan letak subpiksel input jam saat dialog
+dipusatkan. Hanya enam cuplikan ini yang direkam ulang dari HTML. Catatan
+koreksi pada React menggunakan satu simpul teks agar spasi dan perenderan
+huruf sama. Pemilih hari dan formulir catat manual diuji secara fungsional.
+
+Jalankan `pnpm exec playwright test --project=branding --grep "HTML absensi"`
+untuk acuan dan `pnpm test:attendance` untuk aplikasi dengan fixture HTTP.
+Suite aplikasi lulus 15/15: enam skenario visual dan sembilan skenario
+interaksi, termasuk nama sepanjang 100 karakter di ponsel, daftar lebih
+dari sepuluh host, jam perangkat yang keliru, koreksi dari dua tab,
+pengulangan setelah respons hilang dan fokus keyboard saat simpan ditolak.
+Kedua suite tidak menulis ke Supabase Cloud.

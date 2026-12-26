@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { Icon } from "@/components/icon";
 import { currentSession } from "@/features/auth/session";
 import { LoginForm } from "@/features/auth/login-form";
 import { menuFrom } from "@/lib/navigation";
@@ -14,11 +15,7 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
     <section id="auth-screen" className="auth-screen" aria-label="Login Flocktow">
       <aside className="auth-hero">
         <div className="auth-brand">
-          <span className="auth-mark">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-              <path d="M3 17 9 11l4 4 8-9M3 3v18h18" />
-            </svg>
-          </span>
+          <span className="auth-mark" aria-hidden="true" />
           <div>Flocktow.<small>Business Dashboard</small></div>
         </div>
         <div>
@@ -30,6 +27,7 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
       </aside>
       <main className="auth-panel">
         <div className="auth-card">
+          <span className="auth-mark" aria-hidden="true" />
           <div className="auth-eyebrow">Selamat datang kembali</div>
           <h1>Masuk ke Flocktow</h1>
           <p className="auth-desc">Gunakan email dan password akun yang telah dibuat oleh administrator di Supabase.</p>
@@ -38,9 +36,7 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
             ? <>Data Stok memakai Supabase Cloud. Dashboard dan modul pendukung masih <strong>Mode Demo lokal</strong>.</>
             : <>Data transaksi masih <strong>Mode Demo lokal</strong>, bukan database Supabase.</>}</p>
           <div className="auth-support">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
-              <rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />
-            </svg> Akses akun diverifikasi oleh Supabase Authentication.
+            <Icon name="lock" /> Akses akun diverifikasi oleh Supabase Authentication.
           </div>
         </div>
       </main>

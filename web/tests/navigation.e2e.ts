@@ -26,6 +26,10 @@ test("Data Stok dan lima pratinjau dibatasi ke sesi dan sumber lokal", async ({ 
     await expect(page.locator(".navitem.active")).toHaveText(label);
     await expect(page.locator("h1")).toHaveText(label);
     await expect(page.locator(".content")).not.toBeEmpty();
+    if (slug === "absensi") {
+      await expect(page.getByText("Dashboard Admin", { exact: true })).toBeVisible();
+      await expect(page.getByText("Mode Host", { exact: true })).toHaveCount(0);
+    }
     await page.locator('[data-page="dashboard"]').click();
   }
   await checkDashboard(page, "dark");

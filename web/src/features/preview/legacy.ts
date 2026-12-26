@@ -2,9 +2,11 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { configuredLogo } from "@/lib/branding/logo";
 import type { Menu } from "@/lib/navigation";
 import { storageKeys } from "@/lib/storage";
 import type { Account } from "@/features/auth/session";
+import { brandPreview } from "./branding";
 
 // Temporary, local-only navigation to screens that have not reached their
 // migration stage. Never publish either original HTML document as a static file.
@@ -40,6 +42,12 @@ export async function legacyPreview(menu: PreviewMenu, account: Account) {
   let script = source.slice(source.indexOf("const THEME="), source.indexOf("/* Supabase Authentication"));
   script = cut(script, "function navPage(", "function render()");
   script = cut(script, "window.addEventListener('hashchange'", "setInterval(");
+  script = brandPreview(script);
+  if (menu === "absensi") {
+    // The static demo remains local. The self-service Host flow is deferred.
+    script = script.replace(/<button [^>]*data-tab="host">Mode Host<\/button>/, "")
+      .replace("Pantau kehadiran dan sesi live host", "Pantau kehadiran dan jadwal kerja host");
+  }
   script = script.replace("db=demoData();save();appState.filters={}", "resetPreview();appState.filters={}");
   const importPreview = menu === "penjualan" && account.id !== "synthetic";
   if (importPreview) {
@@ -53,10 +61,12 @@ export async function legacyPreview(menu: PreviewMenu, account: Account) {
   }
 
   const nonce = randomBytes(18).toString("base64");
+  const favicon = await readFile(resolve(process.cwd(), "src/app/favicon.ico"), "base64");
   const body = `<!doctype html><html lang="id"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="theme-color" content="#111115"><title>Flocktow — Business Dashboard</title>
-    ${styles}</head><body class="auth-verified">
+    <link rel="icon" href="data:image/x-icon;base64,${favicon}" sizes="any">
+    ${styles}<style>.brand-symbol { background: ${await configuredLogo()}; border-radius: 50% }</style></head><body class="auth-verified">
     <div id="app"></div><div id="portal"></div><div class="toastbox" id="toastbox" aria-live="polite"></div>
     <form id="logout" action="/logout" method="post" hidden></form>
     <script nonce="${nonce}">

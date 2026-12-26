@@ -20,7 +20,7 @@ export default defineConfig({
     env: {
       NEXT_TELEMETRY_DISABLED: "1", FLOCKTOW_MODE: "supabase",
       NEXT_PUBLIC_SUPABASE_URL: local.url, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: local.key,
-      FLOCKTOW_APP_URL: "",
+      FLOCKTOW_APP_URL: "", FLOCKTOW_LOGO_FILE: "",
     },
     reuseExistingServer: false,
   },

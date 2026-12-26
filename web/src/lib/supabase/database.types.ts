@@ -9,6 +9,54 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      hosts: {
+        Row: {
+          id: string; business_id: string; name: string; platform: string; active: boolean;
+          version: number; created_at: string; updated_at: string;
+        };
+        ComputedFields: never; Insert: never; Update: never; Relationships: [];
+      };
+      host_shifts: {
+        Row: {
+          business_id: string; host_id: string; shift_start: string; shift_end: string; days: number[]; version: number;
+        };
+        ComputedFields: never; Insert: never; Update: never; Relationships: [];
+      };
+      host_attendance: {
+        Row: {
+          id: string; business_id: string; host_id: string; work_date: string; shift_start: string; shift_end: string;
+          check_in: string | null; check_out: string | null; status: string; version: number; created_at: string; updated_at: string;
+        };
+        ComputedFields: never; Insert: never; Update: never; Relationships: [];
+      };
+      host_attendance_changes: {
+        Row: {
+          business_id: string; host_id: string; attendance_id: string | null; actor: string; action: string;
+          request_id: string; command: Json; reason: string | null; before_data: Json | null; after_data: Json; created_at: string;
+        };
+        ComputedFields: never; Insert: never; Update: never; Relationships: [];
+      };
+      assets: {
+        Row: {
+          id: string; business_id: string; asset_number: number; purchase_date: string;
+          name: string; category: string; location: string; cost: number; residual: number; life: number; status: string;
+          version: number; created_by: string; created_at: string; updated_at: string; deleted_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      asset_changes: {
+        Row: {
+          business_id: string; asset_id: string; actor: string; action: string; request_id: string; command: Json;
+          before_data: Json | null; after_data: Json; created_at: string;
+        };
+        ComputedFields: never;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       operating_expenses: {
         Row: {
           id: string; business_id: string; request_id: string; request_payload: Json;
@@ -831,6 +879,14 @@ export type Database = {
       };
     };
     Functions: {
+      flocktow_save_attendance: {
+        Args: { p_business_id: string; p_command: Json };
+        Returns: string;
+      };
+      flocktow_save_asset: {
+        Args: { p_business_id: string; p_command: Json };
+        Returns: string;
+      };
       flocktow_save_expense: {
         Args: { p_business_id: string; p_command: Json };
         Returns: string;
