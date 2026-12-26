@@ -8,7 +8,9 @@
 
 **Keputusan infrastruktur · 23 Desember 2026** — Development localhost dan deployment memakai **proyek Supabase Cloud lama yang sama** dengan HTML inventaris. Docker, WSL dan Supabase/PostgreSQL lokal bukan prasyarat. Gunakan akun/bisnis sintetis terpisah pada proyek itu untuk uji transaksi. Ikuti [audit dan peralihan Cloud](supabase/cloud/README.md). Jangan menjalankan seed, reset atau bootstrap Owner lama di proyek bersama.
 
-**Titik lanjut · 24 Desember 2026** — Implementasi Operasional Tahap 6A tersedia dan lulus tes aplikasi dengan fixture HTTP, termasuk 30 gambar sesuai HTML. Penerimaan Cloud 6.0/6A belum selesai: audit GET menemukan `import_undos` serta tiga objek Operasional belum tersedia di API. Lanjutkan audit SQL, login Owner/perbandingan inventaris, lalu pilih upgrade dan siapkan bisnis uji dengan persetujuan pemilik. [Bukti 6A](web/README.md#verifikasi-tahap-6a). Build `.next-6a` terpisah dari build lama di `http://127.0.0.1:3000/login?next=stok`; server port 3001 tetap Tahap 4. Dashboard, laba sidebar, Investasi, Keuangan dan Absensi masih demo. Seluruh perubahan 6.0/6A belum di-commit di atas `a921f52`.
+**Titik lanjut · 26 Desember 2026** — Aplikasi 6.0/6A ada di `d491f58`, skrip Supabase di `1d7ae41`, dan empat aset logo di `0f46608`. [Tahap 6A.1](web/README.md#verifikasi-tahap-6a1) memakai logo dari `web/logo/` dan Material Symbols lokal. Build `.next-branding` terpisah dari server port 3000, 3001 (Tahap 4) dan 3002 (`.next-6a`). Fitur berikutnya: **6B · Investasi & Aset**. Dashboard, laba sidebar, Investasi, Keuangan dan Absensi masih demo.
+
+**Penerimaan Cloud 6.0/6A masih terbuka.** Audit GET terakhir menemukan `import_undos` serta tiga objek Operasional belum tersedia di API. Lanjutkan audit SQL, login Owner/perbandingan inventaris, lalu pilih upgrade dan siapkan bisnis uji dengan persetujuan pemilik. [Bukti 6A](web/README.md#verifikasi-tahap-6a).
 
 ## 1. Mulai di OpenCode
 
@@ -88,7 +90,7 @@ Gunakan satu aplikasi Next.js dengan modul per fitur (*modular monolith*). UI, a
 | Lapisan | Pilihan dan pemakaian |
 | --- | --- |
 | Aplikasi | Next.js 16 App Router, React, TypeScript `strict`, Node.js LTS yang kompatibel, pnpm. Kunci versi di repo dan simpan `pnpm-lock.yaml`. |
-| Tampilan | Pertahankan CSS lama. Tambahkan Tailwind CSS bertahap, shadcn/ui untuk komponen yang diperlukan, Lucide React untuk ikon yang sepadan. |
+| Tampilan | Pertahankan CSS lama. Tambahkan Tailwind CSS bertahap dan shadcn/ui untuk komponen yang diperlukan. Gunakan Material Symbols lokal melalui komponen `Icon` sesuai arahan Tahap 6A.1. |
 | Tabel dan grafik | TanStack Table untuk logika tabel. Recharts untuk grafik yang bisa menyamai tampilan lama. |
 | Form dan data interaktif | React Hook Form + Zod. Pakai TanStack Query saat perlu menyegarkan data di browser, misalnya status impor. Hindari permintaan ganda untuk data yang sudah dirender server. |
 | Excel | SheetJS CE di Web Worker untuk XLSX dan CSV. Pertahankan aturan deteksi, pemetaan, dan perhitungan lama. Bandingkan hasil dengan parser lama sebelum beralih. |
@@ -176,6 +178,7 @@ Gunakan HTML stok dari ZIP sebagai acuan login, kerangka aplikasi, dan Data Stok
 | Layout | Sidebar desktop 250 px, menjadi 226 px pada lebar ≤1330 px. Topbar melekat saat menggulir di desktop. KPI utama dari empat kolom menjadi dua pada ≤1080 px. Pada ≤760 px, sidebar dibuka dari tombol menu dan topbar mengikuti halaman. |
 | Detail dan dialog | Drawer kanan maksimal 550 px. Modal biasa maksimal 680 px, modal lebar 1000 px. Pertahankan gulir tabel horizontal, fokus keyboard, Escape, tombol Batal, konfirmasi, dan notifikasi hasil. |
 | Responsif | Periksa login dan Absensi Host pada ≤850 px, Smart Import pada ≤620 px, Riwayat pada ≤540 px, serta formulir pada ≤420 px. Simpan tema dan periode lama melalui `flocktow_theme` dan `flocktow_period` bila tersedia. |
+| Branding 6A.1 | `FLOCKTOW_LOGO_FILE` memilih nama file di `web/logo/`, default `IMG_1067.PNG`. Login seluler menampilkan logo di atas formulir. Ikon mengikuti Material Symbols pada `references/Flocktow-Icons.html`. Pertahankan [acuan branding](web/tests/ACUAN.md#tahap-6a1--logo-dan-material-symbols) dan gambar HTML lama secara terpisah. |
 
 **Metode verifikasi setiap tahap**
 
@@ -212,6 +215,8 @@ Build, ESLint, TypeScript strict, **40 tes unit, 69 tes HTML/demo, 53 tes Supaba
 
 - [ ] **6.0 · Peralihan ke proyek Cloud lama.** Konfigurasi Cloud/origin HTTPS, audit API baca-saja dan panduan upgrade tersedia. Lint, TypeScript, build, 47 tes unit dan 69 tes HTML/demo lulus. Masih menunggu audit SQL, perbandingan stok, verifikasi login Owner dan bisnis uji. [Status terperinci](supabase/cloud/README.md#status-penerimaan).
 - [ ] **6A · Operasional.** CRUD biaya, filter/periode/CSV, ringkasan tagihan, pembacaan iklan impor, retry/versi dan audit disiapkan. ESLint, TypeScript, build `.next-6a`, 54 tes unit, 75 tes HTML/demo, 13 tes browser fixture HTTP serta 30 gambar Operasional lulus. Migrasi/pgTAP **belum dieksekusi**; jangan nyatakan RLS/atomisitas/isolasi Cloud lulus berdasarkan fixture. [Penerimaan database yang tersisa](supabase/cloud/README.md#6-operasional--tahap-6a).
+- [x] **6A.1 · Logo dan Material Symbols.** Logo login/sidebar dapat dipilih lewat `.env` atau `.env.local`; 38 SVG lokal termasuk 11 ikon yang sebelumnya kosong. ESLint, TypeScript, build `.next-branding`, 59 tes unit, 126 tes HTML/demo dan 13 tes Operasional lulus. [Bukti dan cakupan visual](web/tests/ACUAN.md#tahap-6a1--logo-dan-material-symbols).
+- [ ] **6B · Investasi & Aset.** Pindahkan pencatatan aset, nilai perolehan, masa manfaat, penyusutan dan nilai buku. Cocokkan dengan laporan per periode.
 - [ ] **6 · Modul lain dan laporan.** Pindahkan Operasional, Investasi & Aset, dan Absensi Host per modul. Hubungkan Dashboard serta Pemasukan & Pengeluaran ke data bisnis yang konsisten. **Lulus bila** omzet, HPP, biaya, kas, penyusutan, dan laba per periode dapat direkonsiliasi. Tampilkan status belum lengkap selama sumber yang dibutuhkan belum tersedia.
 - [ ] **7 · Migrasi data dan rilis.** Simulasikan pemindahan data lama, uji pemulihan, lalu validasi deployment pratinjau Vercel pada bisnis uji di proyek Cloud yang sama. **Lulus bila** bagian 9 terpenuhi, selisih telah dijelaskan, dan pemilik menyetujui peralihan sebelum ada perubahan produksi.
 - [ ] **8 · Pengembangan lanjutan.** Pertimbangkan `business_members`, izin per peran, beberapa toko, API resmi, OAuth, webhook, dan antrean. Instagram serta WhatsApp menyusul sesuai prioritas pemilik. Fase ini di luar lingkup migrasi awal.
@@ -283,9 +288,9 @@ pnpm check:cloud
 
 `check:cloud` hanya membaca Auth dan akses anon. Lanjutkan dengan [audit SQL Cloud](supabase/cloud/README.md). Perintah native `test:db`/`test:local` adalah arsip regresi Tahap 2–5 untuk klaster sekali pakai, bukan prasyarat development atau perintah untuk Cloud.
 
-Untuk menjaga server yang sedang dipakai, set `FLOCKTOW_BUILD_DIR=.next-6a`
-saat build/typecheck/regresi HTML-demo. `pnpm test:expenses` memakai build
-tersebut, aplikasi sementara 3212 dan fixture HTTP 54321 tanpa database.
+Untuk menjaga server yang sedang dipakai, set `FLOCKTOW_BUILD_DIR=.next-branding`
+saat build, typecheck, regresi HTML/demo dan `pnpm test:expenses`. Suite biaya
+memakai aplikasi sementara 3212 dan fixture HTTP 54321 tanpa database.
 Lihat [cara menjalankan](web/README.md#tes-tanpa-database-lokal).
 
 Jika satu alat belum tersedia, laporkan tes yang belum berjalan dan selesaikan pemeriksaan lain yang tidak bergantung padanya. Pada akhir setiap sesi, catat tahap terakhir yang terbukti lulus, berkas yang berubah, hasil uji nyata, dan tugas terkecil yang dapat dilanjutkan.
