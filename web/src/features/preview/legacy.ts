@@ -61,9 +61,11 @@ export async function legacyPreview(menu: PreviewMenu, account: Account) {
   }
 
   const nonce = randomBytes(18).toString("base64");
+  const favicon = await readFile(resolve(process.cwd(), "src/app/favicon.ico"), "base64");
   const body = `<!doctype html><html lang="id"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="theme-color" content="#111115"><title>Flocktow — Business Dashboard</title>
+    <link rel="icon" href="data:image/x-icon;base64,${favicon}" sizes="any">
     ${styles}<style>.brand-symbol { background: ${await configuredLogo()}; border-radius: 50% }</style></head><body class="auth-verified">
     <div id="app"></div><div id="portal"></div><div class="toastbox" id="toastbox" aria-live="polite"></div>
     <form id="logout" action="/logout" method="post" hidden></form>

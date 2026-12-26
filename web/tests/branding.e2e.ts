@@ -13,6 +13,10 @@ async function logo(page: Page, selector: string) {
 
 test("Logo login berpindah ke formulir pada lebar 850 px dan tetap sama di sidebar seluler", async ({ page, baseURL }) => {
   await page.goto("/login");
+  await expect(page.locator('head link[rel="icon"]')).toHaveAttribute("href", /^\/favicon\.ico(?:\?|$)/);
+  const favicon = await page.request.get("/favicon.ico");
+  expect(favicon.ok()).toBe(true);
+  expect(favicon.headers()["content-type"]).toMatch(/^image\//);
   const desktop = await logo(page, ".auth-hero .auth-mark");
   for (const width of [851, 850, 390]) {
     await page.setViewportSize({ width, height: 844 });
@@ -31,11 +35,16 @@ test("Logo login berpindah ke formulir pada lebar 850 px dan tetap sama di sideb
 
 test("Logo dan Material Symbols konsisten pada halaman React dan lima pratinjau HTML", async ({ page, baseURL }) => {
   await demoSession(page, baseURL!);
+  const favicon = await (await page.request.get("/favicon.ico")).body();
   let first: string | undefined;
   for (const [slug] of menus) {
     const response = await page.goto(`/${slug}`);
+    const icon = page.locator('head link[rel="icon"]');
     if (slug !== "dashboard" && slug !== "stok") {
       expect(response?.headers()["content-security-policy"]).toContain("img-src blob: data:; connect-src 'none'");
+      await expect(icon).toHaveAttribute("href", `data:image/x-icon;base64,${favicon.toString("base64")}`);
+    } else {
+      await expect(icon).toHaveAttribute("href", /^\/favicon\.ico(?:\?|$)/);
     }
     const mark = await logo(page, ".brand-symbol");
     first ??= mark;
