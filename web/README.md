@@ -1,12 +1,12 @@
-# Flocktow · Supabase Cloud · Tahap 6C
+# Flocktow · Supabase Cloud · Tahap 6C dan Multi-Owner
 
 Next.js 16 App Router dan TypeScript strict. Development dan deployment
 menggunakan **proyek Supabase Cloud yang sudah dipakai HTML inventaris**.
 Login/Data Stok dapat memakai akun lama. Penjualan, Smart Import, CSV,
 Riwayat dan Undo memerlukan skema Tahap 3–5 yang sesuai. Operasional (6A),
 [Investasi & Aset (6B)](#investasi--aset--tahap-6b) dan [Absensi Admin/Owner
-(6C)](#absensi-host--tahap-6c) memakai React di mode Supabase. Objek hingga
-6B telah diperiksa melalui SQL Editor. Skema 6C belum terpasang di Cloud.
+(6C)](#absensi-host--tahap-6c) memakai React di mode Supabase. Skema hingga
+[Multi-Owner](#multi-owner) sudah terpasang dan diverifikasi di Cloud.
 Dashboard, laba sidebar dan Keuangan masih demo. Mode Host ditunda.
 
 ## Menjalankan
@@ -34,7 +34,7 @@ pnpm check:cloud
 pnpm dev
 ```
 
-Buka `http://127.0.0.1:3000/login?next=stok`. Gunakan akun Owner lama melalui
+Buka `http://127.0.0.1:3000/login?next=stok`. Gunakan akun Owner melalui
 form login. `check:cloud` hanya memeriksa Auth dan akses anon, tanpa login
 atau perubahan data; status skema yang belum tersedia menghasilkan exit 1.
 Ikuti [audit dan upgrade Cloud](../supabase/cloud/README.md) sebelum
@@ -136,7 +136,8 @@ mengubah hasil. `pnpm test:reference` menguji HTML asli, `pnpm exec playwright
 test --project=branding` menguji acuan baru, dan `pnpm test:e2e` menguji Next.js.
 `pnpm test:expenses` juga menjalankan [tes akses Owner](tests/owner-access.spec.ts):
 pergantian akun tanpa bisnis ke Owner dalam tiga ukuran dan dua tema,
-gangguan baca, serta penolakan hasil yang tidak sah di lima menu.
+gangguan baca, penolakan hasil yang tidak sah di lima menu, akses tambahan,
+pencabutan dengan formulir terbuka dan audit dari dua akun.
 
 ### Arsip: lingkungan lokal Tahap 2–5
 
@@ -443,6 +444,37 @@ masukan Zod, lalu menggunakan satu RPC dengan versi dan UUID permintaan.
 - GET baca-saja `pnpm check:cloud`: 22 objek lama menolak anon, empat tabel
   absensi menjawab 404, exit 1. Ikuti [audit dan penerimaan 6C](../supabase/cloud/README.md#8-absensi-host--tahap-6c)
   sebelum memasang migrasi. Tipe TypeScript mengikuti rancangan migrasi.
+
+## Multi-Owner
+
+Pengelolaan akun tetap di **Supabase → Authentication → Users → Add user**
+atau gunakan akun yang sudah tersedia. Administrator memberi dan mencabut
+hak Owner dengan dua UID di SQL Editor. Ikuti [langkah audit, pemasangan dan
+pengelolaan akses](../supabase/cloud/README.md#9-multi-owner). Aplikasi
+tidak menyediakan menu administrasi akun.
+
+- [Pemeriksaan bisnis](src/features/inventory/queries.ts) menerima UID hasil
+  `auth.getUser()` di server. Jalur Owner utama tetap bekerja pada skema
+  sebelumnya. Hanya hasil kosong yang dilanjutkan ke pencarian keanggotaan
+  Owner aktif, dengan pemeriksaan UID, peran dan ID bisnis yang sama dengan
+  baris `businesses` hasil join. Hasil rangkap atau tidak cocok ditolak.
+- Kebijakan database dan RPC memeriksa bisnis pada setiap permintaan.
+  Semua Owner aktif berbagi data Supabase. Riwayat absensi menampilkan
+  **Anda** atau **Owner lain**. Staging impor tetap terikat ke pengunggah;
+  riwayat yang sudah tersimpan dan Undo berlaku untuk bisnis bersama.
+  Satu akun hanya dapat aktif pada satu bisnis. Data demo lokal tetap
+  terpisah per akun.
+- 27 Desember 2026: ESLint, TypeScript strict, build `.next-branding`,
+  84 tes unit dan 198 tes Playwright lulus (138 HTML/demo, 18 akses Owner,
+  13 Operasional, 14 Investasi, 15 Absensi). Fixture HTTP memeriksa dua sesi
+  browser terpisah, formulir lama dan GET/POST impor setelah pencabutan.
+  [117 tes SQL Multi-Owner](../supabase/tests/multi_owner.sql) lulus bersama
+  490 regresi pgTAP di PostgreSQL 17.5 dalam memori.
+- Sesudah migrasi, `pnpm check:cloud` lulus: 27/27 objek menolak anon,
+  termasuk `business_members`. [Audit SQL Editor](../supabase/cloud/README.md#1-pemeriksaan-yang-sudah-dilakukan)
+  mengonfirmasi 23 policy, 14 RPC dan 4 fungsi privat sesuai. Inventaris
+  tetap sama. Akses per UID, transaksi serentak dan isolasi beberapa akun
+  masih perlu diuji di Cloud.
 
 ## Cakupan dan berkas
 

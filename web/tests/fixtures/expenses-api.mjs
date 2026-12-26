@@ -11,8 +11,9 @@ const owner = "10000000-0000-4000-8000-000000000099";
 const user = { id: owner, email: "sales@example.invalid", aud: "authenticated", role: "authenticated", is_anonymous: false,
   app_metadata: { provider: "email" }, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
 const unlinked = { ...user, id: "10000000-0000-4000-8000-000000000098", email: "empty@example.invalid" };
+const member = { ...user, id: "10000000-0000-4000-8000-000000000097", email: "member@example.invalid" };
 const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
-const sessions = [user, unlinked].map(account => ({
+const sessions = [user, unlinked, member].map(account => ({
   user: account,
   access_token: `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: account.id, exp: 4102444800, aud: "authenticated", role: "authenticated" })}.fixture`,
 }));
@@ -23,8 +24,8 @@ let createIds = new Map();
 let assets = structuredClone(assetExamples), lastNumber = assets.length;
 let foreignAsset = false, duplicate = false;
 const assetRequests = new Map();
-let attendance = attendanceFixture(business, owner);
-let businessAccess;
+let attendance = attendanceFixture(business);
+let businessAccess, membership;
 
 const server = createServer(async (request, response) => {
   const url = new URL(request.url, "http://127.0.0.1:54321");
@@ -39,8 +40,8 @@ const server = createServer(async (request, response) => {
   if (url.pathname === "/test/reset") {
     rows = structuredClone(expenseExamples); commands = [];
     assets = structuredClone(assetExamples); lastNumber = assets.length; assetRequests.clear();
-    attendance = attendanceFixture(business, owner);
-    businessAccess = undefined;
+    attendance = attendanceFixture(business);
+    businessAccess = membership = undefined;
     foreignAsset = duplicate = false;
     failing = conflict = changedOwner = responseLost = malformed = oversized = false; createIds = new Map();
     return send(true);
@@ -49,6 +50,7 @@ const server = createServer(async (request, response) => {
   if (url.pathname === "/test/control") {
     attendance.control(input);
     businessAccess = input.businessAccess;
+    membership = input.membership;
     failing = !!input.failing; conflict = !!input.conflict; changedOwner = !!input.changedOwner;
     responseLost = !!input.responseLost; malformed = !!input.malformed; oversized = !!input.oversized;
     foreignAsset = !!input.foreignAsset; duplicate = !!input.duplicate;
@@ -75,15 +77,43 @@ const server = createServer(async (request, response) => {
   if (url.pathname === "/auth/v1/logout") return send({});
   if (url.pathname === "/rest/v1/businesses") {
     if (url.searchParams.get("owner_id") !== `eq.${session.user.id}`) return send({ code: "42501" }, 403);
-    if (session.user.id !== owner) return send([]);
     if (businessAccess === "denied") return send({ code: "42501" }, 403);
     if (businessAccess === "unavailable") return send({ code: "PGRST000" }, 503);
+    if (session.user.id !== owner) return send([]);
     const row = { id: changedOwner ? business.replace(/099$/, "098") : business, name: "Sintetis",
       owner_id: businessAccess === "foreign" ? randomUUID() : owner };
     if (businessAccess === "multiple") return send([row, { ...row, id: randomUUID() }]);
     return send([row]);
   }
-  if (session.user.id !== owner) return send({ code: "42501" }, 403);
+  const actor = session.user.id;
+  const isMember = actor === member.id && membership !== "revoked";
+  if (url.pathname === "/rest/v1/business_members") {
+    const params = url.searchParams;
+    if (request.method !== "GET" || params.get("user_id") !== `eq.${actor}` || params.get("role") !== "eq.owner" ||
+        params.get("revoked_at") !== "is.null" || params.get("limit") !== "2" ||
+        !params.get("select")?.includes("business:businesses!inner(id,name)") || membership === "denied")
+      return send({ code: "42501" }, 403);
+    if (membership === "legacy") return send({ code: "PGRST205" }, 404);
+    if (membership === "unavailable") return send({ code: "PGRST000" }, 503);
+    if (!isMember) return send([]);
+    const row = {
+      user_id: membership === "foreign" ? unlinked.id : actor, business_id: business,
+      role: membership === "wrongRole" ? "host" : "owner",
+      revoked_at: membership === "stale" ? "2026-01-01T00:00:00Z" : null,
+      business: { id: membership === "differentBusiness" ? randomUUID() : business, name: "Sintetis" },
+    };
+    return send(membership === "multiple" ? [row, row] : [row]);
+  }
+  if (url.pathname.startsWith("/rest/v1/rpc/")) commands.push(input);
+  if (actor !== owner && !isMember) return send({ code: "42501" }, 403);
+  if (/^\/rest\/v1\/(sales_orders|marketplace_stores|marketplace_orders|marketplace_reports|import_settings|import_examples|import_batches|import_sessions)$/.test(url.pathname)) {
+    if (url.searchParams.get("business_id") !== `eq.${business}`) return send({ code: "42501" }, 403);
+    if (url.pathname.endsWith("/import_settings")) return send([{ revision: 3 }]);
+    if (url.pathname.endsWith("/import_sessions") && url.searchParams.get("actor") !== `eq.${actor}`) return send({ code: "42501" }, 403);
+    return send([], 200, { "content-range": "*/0" });
+  }
+  if (url.pathname === "/rest/v1/rpc/flocktow_stage_import")
+    return input.p_business_id === business ? send(false) : send({ code: "42501" }, 403);
   if (url.pathname === "/rest/v1/products" || url.pathname === "/rest/v1/stock_movements") {
     if (request.method !== "GET" || url.searchParams.get("business_id") !== `eq.${business}`) return send({ code: "42501" }, 403);
     if (url.pathname.endsWith("/stock_movements")) return send([], 200, { "content-range": "*/0" });
@@ -93,8 +123,7 @@ const server = createServer(async (request, response) => {
   }
   if (/^\/rest\/v1\/(hosts|host_shifts|host_attendance|host_attendance_changes)$/.test(url.pathname)) return attendance.read(url, send);
   if (url.pathname === "/rest/v1/rpc/flocktow_save_attendance") {
-    commands.push(input);
-    return attendance.write(input, send);
+    return attendance.write(input, send, actor);
   }
   if (url.pathname === "/rest/v1/assets") {
     if (failing) return send({ code: "PGRST205" }, 404);
@@ -111,11 +140,10 @@ const server = createServer(async (request, response) => {
     return send(all.slice(start, end), 200, { "content-range": count ? `${start}-${end - 1}/${count}` : "*/0" });
   }
   if (url.pathname === "/rest/v1/rpc/flocktow_save_asset") {
-    commands.push(input);
     if (input.p_business_id !== business) return send({ code: "42501" }, 403);
     const command = input.p_command;
     const previous = assetRequests.get(command.request);
-    if (previous) return JSON.stringify(previous.command) === JSON.stringify(command) ? send(previous.id) : send({ code: "23505" }, 409);
+    if (previous) return previous.actor === actor && JSON.stringify(previous.command) === JSON.stringify(command) ? send(previous.id) : send({ code: "23505" }, 409);
     let id = command.id;
     if (command.kind === "create") {
       id = randomUUID();
@@ -126,7 +154,7 @@ const server = createServer(async (request, response) => {
       if (command.kind === "edit") Object.assign(row, command.asset, { version: row.version + 1 });
       else assets = assets.filter(a => a.id !== id);
     }
-    assetRequests.set(command.request, { id, command });
+    assetRequests.set(command.request, { id, command, actor });
     if (responseLost) { responseLost = false; return send({ code: "503" }, 503); }
     return send(id);
   }
@@ -140,16 +168,16 @@ const server = createServer(async (request, response) => {
     return send(all.slice(start, start + limit), 200, { "content-range": `${start}-${Math.min(all.length, start + limit) - 1}/${oversized ? 10001 : all.length}` });
   }
   if (url.pathname === "/rest/v1/rpc/flocktow_save_expense") {
-    commands.push(input);
     if (input.p_business_id !== business) return send({ code: "42501" }, 403);
     if (conflict) return send({ code: "40001" }, 409);
     const command = input.p_command;
     if (command.kind === "create") {
-      if (createIds.has(command.request)) return send(createIds.get(command.request));
+      const previous = createIds.get(command.request);
+      if (previous) return previous.actor === actor && JSON.stringify(previous.command) === JSON.stringify(command) ? send(previous.id) : send({ code: "P0001" }, 409);
       const recordId = randomUUID();
       rows.push({ ...command.expense, id: `manual:${recordId}`, recordId, number: `EXP-${recordId.replaceAll("-", "")}`,
         source: "manual", version: 1, store: null, platform: null });
-      createIds.set(command.request, recordId);
+      createIds.set(command.request, { id: recordId, command, actor });
       if (responseLost) { responseLost = false; return send({ code: "503", message: "Synthetic lost response after save" }, 503); }
       return send(recordId);
     }

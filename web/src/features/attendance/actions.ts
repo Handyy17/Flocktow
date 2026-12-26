@@ -64,7 +64,7 @@ export async function attendanceHistory(expectedBusiness: string, id: string): P
     return rows.map(row => {
       if (row.business_id !== businessId || row.attendance_id !== id) throw Error("Riwayat tidak sesuai.");
       const { actor: user, ...event } = auditRow.parse(row);
-      return { ...event, by: user === actor ? "Anda" : "Owner sebelumnya" };
+      return { ...event, by: user === actor ? "Anda" : "Owner lain" };
     });
   } catch { return null; }
 }

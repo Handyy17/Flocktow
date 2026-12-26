@@ -130,7 +130,7 @@ export function ImportHistory({ business, stores, close, smart, done }: {
     footer={<button className="btn" onClick={dismiss} disabled={busy}>Tutup</button>}>
     <div id="si" aria-busy={!list || busy}>
       {!list ? <p role="status">Memuat riwayat…</p> : "error" in list ? <div className="siProblem" role="alert">{list.error}</div> : <>
-        <div className="siTop"><div><b>{`${list.active} impor aktif`}</b><p>Semua periode · Akun ini di Supabase uji</p></div>
+        <div className="siTop"><div><b>{`${list.active} impor aktif`}</b><p>Semua periode · Bisnis ini</p></div>
           <button className="btn" onClick={smart} disabled={busy}><Icon name="upload" size={14} /> Smart Import</button>
         </div>
         {list.batches.map(b => <Card key={`${b.id}-${b.sample}`} batch={b} busy={busy} stores={stores} check={() => check(b)} />)}

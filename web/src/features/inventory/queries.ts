@@ -9,16 +9,33 @@ type Client = SupabaseClient<Database>;
 const unavailable = "Tidak dapat mengambil data Supabase.";
 const rowLimit = 10_000;
 
-export async function ownerBusiness(client: Client, ownerId: string) {
-  // Scope the query to the verified account as well as RLS, then check the
-  // returned owner before passing the business ID to a read or write.
-  const { data, error } = await client.from("businesses").select("id,name,owner_id").eq("owner_id", ownerId).limit(2);
+async function additionalOwnerBusiness(client: Client, ownerId: string) {
+  // RLS checks the active membership and the joined business in one read.
+  const { data, error } = await client.from("business_members")
+    .select("user_id,business_id,role,revoked_at,business:businesses!inner(id,name)")
+    .eq("user_id", ownerId).eq("role", "owner").is("revoked_at", null).limit(2);
+  // The pre-migration schema only has primary owners.
+  if (error?.code === "PGRST205" || error?.code === "42P01") return { error: ownerAccess.missing } as const;
   if (error?.code === "42501") return { error: ownerAccess.denied } as const;
   if (error || !Array.isArray(data)) return { error: unavailable } as const;
   if (!data.length) return { error: ownerAccess.missing } as const;
-  if (data.length > 1) return { error: "Ada lebih dari satu bisnis. Pilih bisnis secara eksplisit sebelum melanjutkan." } as const;
+  if (data.length > 1) return { error: ownerAccess.multiple } as const;
+  const member = data[0];
+  if (member?.user_id !== ownerId || member.role !== "owner" || member.revoked_at !== null ||
+      !member.business?.id || member.business.id !== member.business_id) return { error: ownerAccess.mismatch } as const;
+  return { business: { id: member.business.id, name: member.business.name } } as const;
+}
+
+export async function ownerBusiness(client: Client, ownerId: string) {
+  if (!ownerId) return { error: ownerAccess.mismatch } as const;
+  // Never retry a failed or inconsistent primary lookup as a member.
+  const { data, error } = await client.from("businesses").select("id,name,owner_id").eq("owner_id", ownerId).limit(2);
+  if (error?.code === "42501") return { error: ownerAccess.denied } as const;
+  if (error || !Array.isArray(data)) return { error: unavailable } as const;
+  if (!data.length) return additionalOwnerBusiness(client, ownerId);
+  if (data.length > 1) return { error: ownerAccess.multiple } as const;
   const row = data[0];
-  if (!row?.id || !ownerId || row.owner_id !== ownerId) return { error: ownerAccess.mismatch } as const;
+  if (!row?.id || row.owner_id !== ownerId) return { error: ownerAccess.mismatch } as const;
   return { business: { id: row.id, name: row.name } } as const;
 }
 

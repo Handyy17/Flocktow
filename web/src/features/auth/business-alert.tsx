@@ -27,7 +27,7 @@ export function BusinessAlert({ message, next }: { message: string; next: Menu }
     Gagal memuat: {message}
     {accountIssue && <>
       <p style={{ marginTop: 10, overflowWrap: "anywhere" }}>Akun aktif: <b>{email}</b></p>
-      <p style={{ marginTop: 6 }}>Gunakan akun Owner yang dipakai di Data Stok lama. Jika email sudah benar, minta administrator memeriksa akses bisnis di Supabase.</p>
+      <p style={{ marginTop: 6 }}>Gunakan akun Owner utama atau Owner tambahan yang sudah diberi akses. Jika email sudah benar, minta administrator memeriksa akses bisnis di Supabase.</p>
       <button type="button" className="btn" style={{ marginTop: 12 }} disabled={busy} onClick={signInAgain}>
         {busy ? "Keluar…" : "Masuk ulang sebagai Owner"}
       </button>

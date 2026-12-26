@@ -4,6 +4,8 @@ import { prepare, sizes, themes } from "./screens";
 import { waitForStock } from "./stock-screens";
 
 const api = "http://127.0.0.1:54321/test/";
+const member = "member@example.invalid";
+const business = "20000000-0000-4000-8000-000000000099";
 const signIn = async (page: Page, email = "sales@example.invalid") => {
   await page.locator("#flocktowEmail").fill(email);
   await page.locator("#flocktowPassword").fill("fixture-only");
@@ -84,4 +86,120 @@ test("Izin ditolak, pemilik berbeda atau hasil rangkap menutup akses semua menu 
     }
   }
   expect((await (await request.get(`${api}state`)).json()).commands).toEqual([]);
+});
+
+for (const size of sizes) for (const theme of themes) {
+  test(`Owner tambahan ${size.width}-${theme}: stok, Penjualan dan riwayat bisnis yang sama`, async ({ page }) => {
+    await prepare(page, theme);
+    await page.setViewportSize(size);
+    await page.goto("/stok");
+    await signIn(page, member);
+    await waitForStock(page);
+    await expect(page.locator(".auth-signed-user")).toHaveText(member);
+    await expect(page.locator(".metric")).toHaveText(["1", "12", "Rp300.000", "0"]);
+    await expect(page.locator(".tbl").first()).toContainText("OWNER-001");
+    await expect(page.locator("header").getByRole("button", { name: "Tambah Produk" })).toBeEnabled();
+    await expect(page.getByText("Kelola Owner")).toHaveCount(0);
+    await page.goto("/investasi");
+    await expect(page.getByRole("heading", { name: "Daftar Investasi & Aset" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Tambah Aset" }).first()).toBeEnabled();
+    await page.goto("/penjualan");
+    await expect(page.getByRole("button", { name: "Tambah Penjualan" }).first()).toBeEnabled();
+    await page.getByRole("button", { name: "Riwayat Import" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("Semua periode · Bisnis ini");
+    await expect(dialog).toContainText("Belum ada riwayat import");
+    expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await dialog.getByRole("button", { name: "Smart Import" }).click();
+    await expect(dialog.getByText("Pilih file atau letakkan di sini")).toBeVisible();
+  });
+}
+
+test("Keanggotaan harus aktif, tunggal, sesuai akun dan cocok dengan bisnis", async ({ page, request }) => {
+  await page.goto("/stok");
+  await signIn(page, member);
+  await waitForStock(page);
+  const alert = page.getByRole("main").getByRole("alert");
+  for (const [membership, message] of [
+    ["foreign", "tidak cocok"], ["wrongRole", "tidak cocok"], ["stale", "tidak cocok"],
+    ["differentBusiness", "tidak cocok"], ["multiple", "lebih dari satu bisnis"],
+    ["denied", "menolak akses"], ["unavailable", "Tidak dapat mengambil"], ["legacy", "belum terhubung"],
+  ]) {
+    await request.post(`${api}control`, { data: { membership } });
+    await page.reload();
+    await waitForStock(page, true);
+    await expect(alert).toContainText(message);
+    await expect(page.locator(".content .tbl, .content .metric")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Tambah Produk" })).toBeDisabled();
+  }
+  await request.post(`${api}control`, { data: { businessAccess: "denied" } });
+  await page.reload();
+  await expect(alert).toContainText("menolak akses");
+  expect((await (await request.get(`${api}state`)).json()).commands).toEqual([]);
+});
+
+test("Pencabutan memblokir formulir terbuka dan endpoint impor pada sesi yang sama", async ({ page, request, baseURL }) => {
+  await prepare(page, "dark");
+  await page.goto("/operasional");
+  await signIn(page, member);
+  await page.locator("tbody [data-action=edit]").first().click();
+  const params = { business, session: "70000000-0000-4000-8000-000000000099", revision: "3" };
+  const upload = () => page.request.post("/api/import", {
+    headers: { origin: baseURL! },
+    data: {
+      ...params, revision: 3, part: 1, parts: 1, count: 1, files: ["iklan.xlsx"],
+      rows: [{ kind: "ad", ref: "REF01", store: "80000000-0000-4000-8000-000000000099",
+        platform: "Shopee", date: "2026-01-01", name: "Iklan", amount: 25 }],
+    },
+  });
+  expect((await page.request.get("/api/import", { params })).status()).toBe(200);
+  expect((await page.request.get("/api/import", { params: { ...params, business: "20000000-0000-4000-8000-000000000098" } })).status()).toBe(403);
+  expect((await upload()).status()).toBe(200);
+  await request.post(`${api}control`, { data: { membership: "revoked" } });
+  await page.getByRole("button", { name: "Simpan", exact: true }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("belum terhubung ke bisnis");
+  expect((await page.request.get("/api/import", { params })).status()).toBe(403);
+  expect((await upload()).status()).toBe(403);
+  await page.goto("/stok");
+  await waitForStock(page, true);
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(member);
+  const { commands } = await (await request.get(`${api}state`)).json();
+  expect(commands).toHaveLength(1);
+  expect(commands[0]).toMatchObject({ p_business_id: business, p_session: params.session });
+  await request.post(`${api}control`, { data: {} });
+  await page.reload();
+  await waitForStock(page);
+});
+
+test("Dua akun terpisah melihat koreksi yang sama dengan identitas pelaku yang tepat", async ({ page, browser, baseURL, request }) => {
+  const primary = await browser.newPage({ baseURL, locale: "id-ID", timezoneId: "Asia/Jakarta" });
+  const correct = (tab: Page) => tab.getByRole("button", { name: "Koreksi", exact: true }).first();
+  try {
+    await primary.route("**/*", route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
+    await prepare(primary, "light");
+    await prepare(page, "dark");
+    await primary.goto("/absensi");
+    await signIn(primary);
+    await expect(correct(primary)).toBeVisible();
+    await page.goto("/absensi");
+    await signIn(page, member);
+    await correct(page).click();
+    await page.getByRole("dialog").getByLabel("Status").selectOption("Izin");
+    await page.getByLabel("Alasan Koreksi").fill("Konfirmasi izin");
+    await page.getByRole("button", { name: "Simpan", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await correct(page).click();
+    await expect(page.getByRole("dialog").locator(".detail-row")).toContainText("Anda");
+    await request.post(`${api}control`, { data: { membership: "revoked" } });
+    await primary.reload();
+    await correct(primary).click();
+    const audit = primary.getByRole("dialog").locator(".detail-row");
+    await expect(audit).toContainText("Owner lain");
+    await expect(audit).toContainText("Konfirmasi izin");
+    await expect(audit).not.toContainText(member);
+    const { changes } = await (await request.get(`${api}state`)).json();
+    expect(changes).toMatchObject([{ actor: "10000000-0000-4000-8000-000000000097", reason: "Konfirmasi izin" }]);
+  } finally {
+    await primary.close();
+  }
 });

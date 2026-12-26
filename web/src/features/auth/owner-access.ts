@@ -1,5 +1,6 @@
 export const ownerAccess = {
   missing: "Akun ini belum terhubung ke bisnis atau aksesnya dibatasi.",
-  mismatch: "Pemilik bisnis tidak cocok dengan akun yang masuk.",
+  mismatch: "Akses bisnis tidak cocok dengan akun yang masuk.",
+  multiple: "Akun ini terhubung ke lebih dari satu bisnis.",
   denied: "Supabase menolak akses ke daftar bisnis.",
 } as const;

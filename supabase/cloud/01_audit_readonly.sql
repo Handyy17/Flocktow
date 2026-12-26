@@ -1,4 +1,4 @@
--- Tahap 6.0–6C: jalankan seluruh file di SQL Editor proyek Flocktow lama.
+-- Tahap 6.0–6C dan Multi-Owner: jalankan utuh di SQL Editor proyek lama.
 -- Hanya katalog skema; tidak mengubah data, grant, RLS, fungsi atau migrasi.
 -- Hasil satu kolom JSON. Ketersediaan objek bukan bukti kesetaraan definisi.
 begin transaction isolation level repeatable read read only;
@@ -13,7 +13,8 @@ with wanted(name,stage,kind) as (values
   ('import_undos',5,'r'),
   ('operating_expenses',6,'r'), ('operating_expense_changes',6,'r'), ('operating_expense_entries',6,'v'),
   ('assets',6,'r'), ('asset_changes',6,'r'),
-  ('hosts',6,'r'), ('host_shifts',6,'r'), ('host_attendance',6,'r'), ('host_attendance_changes',6,'r')
+  ('hosts',6,'r'), ('host_shifts',6,'r'), ('host_attendance',6,'r'), ('host_attendance_changes',6,'r'),
+  ('business_members',6,'r')
 ), objects as (
   select w.*, c.oid, c.relkind, c.relrowsecurity, c.relforcerowsecurity, c.reloptions
   from wanted w left join pg_catalog.pg_class c on c.oid=to_regclass('public.'||w.name)
@@ -32,9 +33,14 @@ with wanted(name,stage,kind) as (values
   ('public.flocktow_save_expense(uuid,jsonb)',6),
   ('public.flocktow_save_asset(uuid,jsonb)',6),
   ('public.flocktow_save_attendance(uuid,jsonb)',6)
+), internal(signature) as (values
+  ('flocktow_private.write_sale(uuid,uuid,uuid,integer,jsonb,boolean)'),
+  ('flocktow_private.import_owner(uuid)'),
+  ('flocktow_private.owner_business()'),
+  ('flocktow_private.set_owner_access(uuid,uuid,text)')
 )
 select jsonb_build_object(
-  'audit', 'flocktow-cloud-6c',
+  'audit', 'flocktow-cloud-multi-owner',
   'postgres_version', current_setting('server_version'),
   'read_only', current_setting('transaction_read_only'),
   'migration_registry_present', to_regclass('supabase_migrations.schema_migrations') is not null,
@@ -69,8 +75,16 @@ select jsonb_build_object(
     'security_definer',p.prosecdef, 'settings',p.proconfig,
     'anon_execute',has_function_privilege('anon',p.oid,'EXECUTE'),
     'owner_execute',has_function_privilege('authenticated',p.oid,'EXECUTE'),
-    'definition_fingerprint',md5(pg_get_functiondef(p.oid))
+    'definition_fingerprint',md5(pg_get_functiondef(p.oid)),
+    'definition_lf',md5(replace(pg_get_functiondef(p.oid),E'\r\n',E'\n'))
   ) order by r.stage,r.signature) from rpc r left join pg_catalog.pg_proc p on p.oid=to_regprocedure(r.signature)),
+  'owner_functions', (select jsonb_agg(jsonb_build_object(
+    'signature',i.signature, 'present',p.oid is not null,
+    'security_definer',p.prosecdef, 'settings',p.proconfig,
+    'anon_execute',has_function_privilege('anon',p.oid,'EXECUTE'),
+    'owner_execute',has_function_privilege('authenticated',p.oid,'EXECUTE'),
+    'definition_lf',md5(replace(pg_get_functiondef(p.oid),E'\r\n',E'\n'))
+  ) order by i.signature) from internal i left join pg_catalog.pg_proc p on p.oid=to_regprocedure(i.signature)),
   'private_schema', (select jsonb_build_object(
     'anon_usage',has_schema_privilege('anon',n.oid,'USAGE'),
     'owner_usage',has_schema_privilege('authenticated',n.oid,'USAGE')

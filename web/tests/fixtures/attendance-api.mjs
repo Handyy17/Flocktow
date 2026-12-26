@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { attendanceExamples, hostExamples } from "./attendance-examples.ts";
 
-export function attendanceFixture(business, owner) {
+export function attendanceFixture(business) {
   const hosts = structuredClone(hostExamples), records = structuredClone(attendanceExamples);
   const changes = [], receipts = new Map();
   let control = {};
@@ -39,11 +39,11 @@ export function attendanceFixture(business, owner) {
       const total = control.oversized ? 10001 : data.length;
       return send(data.slice(start, end), 200, { "content-range": total ? `${start}-${end - 1}/${total}` : "*/0" });
     },
-    write({ p_business_id, p_command: cmd }, send) {
+    write({ p_business_id, p_command: cmd }, send, actor) {
       const error = code => send({ code }, 409);
       if (business !== p_business_id) return error("42501");
       const retry = receipts.get(cmd.request);
-      if (retry) return JSON.stringify(retry.cmd) === JSON.stringify(cmd) ? send(retry.id) : error("23505");
+      if (retry) return retry.actor === actor && JSON.stringify(retry.cmd) === JSON.stringify(cmd) ? send(retry.id) : error("23505");
       if (control.conflict) return error("40001");
       let id = cmd.id ?? randomUUID();
       const { kind, name, active, platform, shiftStart, shiftEnd, days, hostId, date, checkIn, checkOut, status } = cmd;
@@ -64,9 +64,9 @@ export function attendanceFixture(business, owner) {
         const snapshot = () => ({ status: entry.status, check_in: entry.checkIn, check_out: entry.checkOut });
         const before = snapshot();
         Object.assign(entry, { status, checkIn, checkOut, version: entry.version + 1 });
-        changes.unshift({ attendance_id: id, when: "2026-12-19T05:00:00Z", actor: owner, reason: cmd.reason, before, after: snapshot() });
+        changes.unshift({ attendance_id: id, when: "2026-12-19T05:00:00Z", actor, reason: cmd.reason, before, after: snapshot() });
       }
-      receipts.set(cmd.request, { id, cmd });
+      receipts.set(cmd.request, { id, cmd, actor });
       if (control.responseLost) { control.responseLost = false; return send({ code: "503" }, 503); }
       return send(id);
     },
