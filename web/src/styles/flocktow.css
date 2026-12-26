@@ -1159,30 +1159,6 @@ button.bar-button:hover .bar-head {
     text-align: right
 }
 
-.toastbox {
-    position: fixed;
-    right: 20px;
-    bottom: 20px;
-    z-index: 99;
-    display: grid;
-    gap: 8px
-}
-
-.toast {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-left: 3px solid var(--accent);
-    box-shadow: var(--shadow);
-    padding: 12px 16px;
-    border-radius: 10px;
-    max-width: 340px;
-    font-size: 12px
-}
-
-.toast.err {
-    border-left-color: var(--red)
-}
-
 .mobilemenu {
     display: none
 }

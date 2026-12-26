@@ -27,7 +27,12 @@ export async function prepare(page: Page, theme: Theme) {
 export async function snapshot(page: Page, name: string) {
   await page.mouse.move(0, 0);
   await page.evaluate(() => document.fonts.ready.then(() => window.scrollTo({ top: 0, behavior: "instant" })));
-  await expect(page).toHaveScreenshot(`${name}.png`, { threshold: repainted.has(name) ? 0.01 : 0 });
+  await expect(page).toHaveScreenshot(screenshotName(name), { threshold: repainted.has(name) ? 0.01 : 0 });
+}
+
+export function screenshotName(name: string) {
+  const original = ["reference", "branding"].includes(test.info().project.name) || name.startsWith("login-");
+  return original ? `${name}.png` : ["ui-6c1", `${name}.png`];
 }
 
 // A partial repaint during hydration can leave Chromium's rounded edges off
@@ -47,7 +52,7 @@ export async function catalogScreens(page: Page, view: "stok" | "penjualan", suf
       await snapshot(page, name);
     }).toPass({ intervals: [100], timeout: 12_000 });
   } else await snapshot(page, name);
-  await expect(page).toHaveScreenshot(`${view}-full-${suffix}.png`, { fullPage: true });
+  await expect(page).toHaveScreenshot(screenshotName(`${view}-full-${suffix}`), { fullPage: true });
 }
 
 export async function checkBreakpoints(page: Page) {
@@ -85,15 +90,18 @@ export async function checkDashboard(page: Page, theme: Theme) {
     "Rp7.064.000", "Rp3.245.000", "26 order", "Rp-6.213.062",
   ]);
   await expect(page.locator("body")).toHaveClass(theme === "light" ? /\blight\b/ : /^(?!.*\blight\b)/);
-  await expect(page.locator(".toast")).toHaveCount(0);
+  await expect(page.locator(".toast, [data-sonner-toast]")).toHaveCount(0);
 }
 
 export async function dashboardStates(page: Page) {
   await page.getByRole("button", { name: "Notifikasi" }).click();
   await snapshot(page, "notifikasi");
-  await page.getByRole("button", { name: "Pengaturan tampilan" }).click();
+  const settings = page.getByRole("button", {
+    name: ["reference", "branding"].includes(test.info().project.name) ? "Pengaturan tampilan" : "Pengaturan demo",
+  });
+  await settings.click();
   await snapshot(page, "pengaturan");
-  await page.getByRole("button", { name: "Pengaturan tampilan" }).click();
+  await settings.click();
   await page.locator("#periodSelect").selectOption("today");
   await expect(page.locator(".empty").first()).toBeVisible();
   await snapshot(page, "dashboard-kosong");

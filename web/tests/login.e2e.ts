@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { signIn, test } from "./browser";
+import { confirmation, toastMessage } from "./feedback";
 import { account, checkLoginBreakpoints, prepare, sizes, snapshot, themes } from "./screens";
 
 for (const size of sizes) {
@@ -15,7 +16,7 @@ for (const size of sizes) {
         await page.locator("#flocktowEmail").fill(account.email);
         await page.locator("#flocktowPassword").fill("salah");
         await page.locator("#authSubmit").click();
-        await expect(page.getByRole("status")).toHaveText("Login gagal: Invalid login credentials");
+        await expect(page.locator("form").getByRole("alert")).toHaveText("Login gagal: Invalid login credentials");
         await snapshot(page, "login-gagal");
       }
     });
@@ -40,16 +41,17 @@ test("Akses tamu, login demo, muat ulang, batal dan konfirmasi logout", async ({
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.locator(".sidebar")).toHaveCount(0);
   await signIn(page);
-  await expect(page.locator(".toast")).toHaveText("Login berhasil. Selamat datang di Flocktow.");
+  await expect(toastMessage(page, "success")).toHaveText("Login berhasil. Selamat datang di Flocktow.");
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.reload();
   await expect(page.locator(".auth-signed-user")).toHaveText(account.email);
   const logout = page.getByRole("button", { name: "Logout" });
-  page.once("dialog", d => d.dismiss());
   await logout.click();
+  await confirmation(page).getByRole("button", { name: "Batal", exact: true }).click();
+  await expect(logout).toBeFocused();
   await expect(page.locator(".sidebar")).toBeVisible();
-  page.once("dialog", d => d.accept());
   await logout.click();
+  await confirmation(page).getByRole("button", { name: "Keluar", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Anda berhasil logout.");
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/login$/);
@@ -65,7 +67,7 @@ test("Submit login ganda hanya mengirim satu permintaan", async ({ page }) => {
     form.requestSubmit();
     form.requestSubmit();
   });
-  await expect(page.getByRole("status")).toContainText("Login gagal");
+  await expect(page.locator("form").getByRole("alert")).toContainText("Login gagal");
   await expect(page.locator("#authSubmit")).toBeEnabled();
   expect(submissions).toBe(1);
 });

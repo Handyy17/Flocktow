@@ -1,27 +1,21 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { logout as signOut } from "@/features/auth/actions";
+import { useLogout } from "@/features/auth/use-logout";
 import { notifications, periods, type Period, type Range } from "@/features/dashboard/model";
 import { dateFmt, money } from "@/lib/format";
-import { menus, navigate } from "@/lib/navigation";
+import { appearance, menus, navigate, primaryActionLabels } from "@/lib/navigation";
+import { useConfirmation } from "./confirm-dialog";
+import { ThemeToggle } from "./theme-toggle";
 import { useWorkspace } from "./workspace";
 import { Icon } from "./icon";
 
-function Sidebar({ open, settings, close, active }: {
-  open: boolean; settings: () => void; close: () => void; active: keyof typeof pages;
+function Sidebar({ open, close, active }: {
+  open: boolean; close: () => void; active: keyof typeof subtitles;
 }) {
-  const { email, stats, toast } = useWorkspace();
+  const { email, stats } = useWorkspace();
   const [start, end] = stats.range;
-  async function logout() {
-    if (!confirm("Keluar dari akun Flocktow sekarang?")) return;
-    try {
-      await signOut();
-      window.location.replace("/login?logout=1");
-    } catch {
-      toast("Logout gagal: Coba lagi.", true);
-    }
-  }
+  const logout = useLogout();
 
   return (
     <aside id="sidebar" className={`sidebar${open ? " open" : ""}`}>
@@ -58,7 +52,6 @@ function Sidebar({ open, settings, close, active }: {
             <strong style={{ display: "block", fontSize: 12 }}>Akun Flocktow</strong>
             <span className="auth-signed-user" title={email}>{email}</span>
           </span>
-          <button className="iconbtn" aria-label="Pengaturan" onClick={settings}><Icon name="settings" /></button>
           <button className="iconbtn" title="Logout" aria-label="Logout" onClick={logout}><Icon name="logout" /></button>
         </div>
       </div>
@@ -100,13 +93,13 @@ function PeriodSelect() {
 
 type Dropdown = "notifications" | "settings" | null;
 
-const pages = {
-  dashboard: ["Dashboard", "Pantau performa dan perkembangan bisnis Anda"],
-  penjualan: ["Penjualan", "Kelola transaksi dan status pesanan", "Tambah Penjualan"],
-  stok: ["Data Stok", "Kelola SKU, persediaan, dan mutasi barang", "Tambah Produk"],
-  operasional: ["Operasional", "Catat pengeluaran operasional secara terstruktur", "Tambah Pengeluaran"],
-  investasi: ["Investasi & Aset", "Monitor nilai aset dan depresiasi", "Tambah Aset"],
-  absensi: ["Absensi Host", "Pantau kehadiran dan jadwal kerja host", "Kelola Host"],
+const subtitles = {
+  dashboard: "Pantau performa dan perkembangan bisnis Anda",
+  penjualan: "Kelola transaksi dan status pesanan",
+  stok: "Kelola SKU, persediaan, dan mutasi barang",
+  operasional: "Catat pengeluaran operasional secara terstruktur",
+  investasi: "Monitor nilai aset dan depresiasi",
+  absensi: "Pantau kehadiran dan jadwal kerja host",
 } as const;
 
 export function Shell({ children, stock, sales, expenses, assets, attendance }: {
@@ -118,9 +111,11 @@ export function Shell({ children, stock, sales, expenses, assets, attendance }: 
   attendance?: { add?: () => void; disabled: boolean; late: number };
 }) {
   const active = stock ? "stok" : sales ? "penjualan" : expenses ? "operasional" : assets ? "investasi" : attendance ? "absensi" : "dashboard";
-  const [title, subtitle, label] = pages[active];
+  const title = menus.find(([slug]) => slug === active)?.[1];
+  const label = primaryActionLabels[active];
   const primary = stock ?? sales ?? expenses ?? assets ?? attendance;
-  const { light, toggleTheme, reset, data, currentDay } = useWorkspace();
+  const { demo, reset, data, currentDay } = useWorkspace();
+  const confirm = useConfirmation();
   const { low: demoLow, unsent: demoUnsent, late: demoLate } = notifications(data, currentDay);
   const late = attendance?.late ?? demoLate;
   const low = stock?.low ?? sales?.low ?? demoLow;
@@ -128,19 +123,22 @@ export function Shell({ children, stock, sales, expenses, assets, attendance }: 
   const [mobile, setMobile] = useState(false);
   const [drop, setDrop] = useState<Dropdown>(null);
   const menu = useRef<HTMLButtonElement>(null);
+  const notificationsButton = useRef<HTMLButtonElement>(null);
+  const demoSettingsButton = useRef<HTMLButtonElement>(null);
   const toggle = (name: Dropdown) => setDrop(drop === name ? null : name);
   const close = () => { setDrop(null); setMobile(false); };
 
   useEffect(() => {
     if (!mobile && !drop) return;
     function escape(e: KeyboardEvent) {
-      if (e.key !== "Escape" || document.querySelector('[role="dialog"]')) return;
-      if (mobile) menu.current?.focus();
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      const trigger = drop === "settings" ? demoSettingsButton : drop === "notifications" ? notificationsButton : menu;
+      trigger.current?.focus();
       close();
     }
     function dismiss(e: PointerEvent) {
-      if (!(e.target instanceof Element)) return;
-      if (!e.target.closest(".dropwrap, .profile")) setDrop(null);
+      if (!(e.target instanceof Element) || document.querySelector('[role="alertdialog"]')) return;
+      if (!e.target.closest(".dropwrap")) setDrop(null);
       if (!e.target.closest("#sidebar, .mobilemenu")) setMobile(false);
     }
     document.addEventListener("keydown", escape);
@@ -153,8 +151,7 @@ export function Shell({ children, stock, sales, expenses, assets, attendance }: 
 
   return (
     <div className="app">
-      <Sidebar active={active} open={mobile}
-        settings={() => { setMobile(false); toggle("settings"); }} close={close} />
+      <Sidebar active={active} open={mobile} close={close} />
       <main className="main">
         <header className="topbar">
           <div className="flex">
@@ -163,14 +160,14 @@ export function Shell({ children, stock, sales, expenses, assets, attendance }: 
               <Icon name="menu" size={20} />
             </button>
             <div className="topbar-left">
-              <h1>{title}</h1>
-              <p>{subtitle}</p>
+              <h1 tabIndex={-1}>{title}</h1>
+              <p>{subtitles[active]}</p>
             </div>
           </div>
           <div className="top-actions">
             <PeriodSelect />
             <div className="dropwrap">
-              <button className="iconbtn" aria-label="Notifikasi" aria-expanded={drop === "notifications"}
+              <button className="iconbtn" aria-label="Notifikasi" aria-expanded={drop === "notifications"} ref={notificationsButton}
                 onClick={() => toggle("notifications")}>
                 <Icon name="bell" size={18} />{low + unsent + late > 0 && <span className="dot" />}
               </button>
@@ -189,32 +186,30 @@ export function Shell({ children, stock, sales, expenses, assets, attendance }: 
                 </div>
               )}
             </div>
-            <div className="dropwrap">
-              <button className="iconbtn" aria-label="Pengaturan tampilan" aria-expanded={drop === "settings"}
-                onClick={() => toggle("settings")}><Icon name="settings" size={18} /></button>
-              {drop === "settings" && (
-                <div className="dropdown">
-                  <h3>Pengaturan</h3>
-                  <div className="drop-row between">
-                    <span>Mode tampilan</span>
-                    <button className="btn" onClick={() => { toggleTheme(); close(); }}>
-                      <Icon name={light ? "moon" : "sun"} size={15} />{light ? " Dark mode" : " Light mode"}
-                    </button>
-                  </div>
-                  <div className="drop-row">
-                    <button className="btn danger" onClick={() => { reset(); close(); }}>Reset Data Demo</button>
-                    <p className="tiny muted" style={{ marginTop: 6 }}>Hanya mereset data demo lokal; stok Supabase tidak diubah.</p>
-                  </div>
+            <ThemeToggle />
+            {demo && <div className="dropwrap">
+              <button className="iconbtn" aria-label={appearance.demo.label} aria-expanded={drop === "settings"}
+                ref={demoSettingsButton} onClick={() => toggle("settings")}><Icon name="settings" size={18} /></button>
+              {drop === "settings" && <div className="dropdown">
+                <h3>{appearance.demo.label}</h3>
+                <div className="drop-row">
+                  <button className="btn danger" onClick={() => confirm({
+                    title: "Reset seluruh data demo?",
+                    description: "Perubahan data demo di browser ini akan hilang dan data contoh awal akan dipulihkan.",
+                    actionLabel: appearance.demo.reset, destructive: true,
+                    run: () => { close(); reset(); },
+                  })}>{appearance.demo.reset}</button>
+                  <p className="tiny muted" style={{ marginTop: 6 }}>Hanya mereset data demo lokal.</p>
                 </div>
-              )}
-            </div>
+              </div>}
+            </div>}
             {primary ? (
               <button className="btn primary" onClick={primary.add} disabled={primary.disabled}>
                 <Icon name="plus" size={15} /> {label}
               </button>
             ) : (
               <button className="btn primary" onClick={() => navigate("penjualan")}>
-                <Icon name="arrow-right" size={15} /> Lihat Penjualan
+                <Icon name="arrow-right" size={15} /> {label}
               </button>
             )}
           </div>

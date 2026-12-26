@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from "react";
-import { useWorkspace } from "./workspace";
 
 export type Column<T> = {
   label: string;
@@ -13,7 +12,6 @@ export type Column<T> = {
 export function Table<T extends { id: string }>({ rows, columns, reset }: {
   rows: T[]; columns: Column<T>[]; reset: () => void;
 }) {
-  const { toast } = useWorkspace();
   const [sort, setSort] = useState<{ index: number; ascending: boolean }>();
   const sorted = sort ? [...rows].sort((a, b) => {
     const { value } = columns[sort.index];
@@ -32,7 +30,6 @@ export function Table<T extends { id: string }>({ rows, columns, reset }: {
               function toggle() {
                 if (!sortable) return;
                 setSort({ index, ascending: sort?.index !== index || !sort.ascending });
-                toast(`Tabel diurutkan berdasarkan ${label}`);
               }
               return (
                 <th key={label} className={right ? "right" : undefined} tabIndex={sortable ? 0 : undefined}

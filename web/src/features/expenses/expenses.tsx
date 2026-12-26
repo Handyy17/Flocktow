@@ -9,6 +9,8 @@ import { Shell } from "@/components/shell";
 import { Pager, Table, type Column } from "@/components/table";
 import { useWorkspace } from "@/components/workspace";
 import { BusinessAlert } from "@/features/auth/business-alert";
+import { useConfirmation } from "@/components/confirm-dialog";
+import { notify } from "@/lib/notifications";
 import { getRange } from "@/features/dashboard/model";
 import { downloadCsv } from "@/lib/csv";
 import { dateFmt, money, number } from "@/lib/format";
@@ -31,7 +33,8 @@ type Selection = { kind: "create" } | { kind: "edit" | "import"; expense: Expens
 const badge = (status: string) => <span className={`badge ${status === "Lunas" ? "success" : "warn"}`}>{status}</span>;
 
 export function Expenses({ businessId, expenses }: ExpensesData) {
-  const { currentDay, period, stats, toast } = useWorkspace();
+  const { currentDay, period, stats } = useWorkspace();
+  const confirm = useConfirmation();
   const router = useRouter();
   const [filters, setFilters] = useState<Filters>(defaults);
   const [index, setIndex] = useState(1);
@@ -58,23 +61,28 @@ export function Expenses({ businessId, expenses }: ExpensesData) {
   async function save(value: unknown) {
     if (locked.current) return;
     const parsed = expenseCommand.safeParse(value);
-    if (!parsed.success) return toast("Tanggal, deskripsi dan nominal positif wajib diisi dengan benar.", true);
+    if (!parsed.success) return notify.error("Tanggal, deskripsi dan nominal positif wajib diisi dengan benar.");
     locked.current = true;
     setBusy(true);
     try {
       const result = await saveExpense(businessId, parsed.data);
-      if (result.error) return toast(result.error, true);
+      if (result.error) return notify.error(result.error);
       setSelection(undefined);
-      toast(parsed.data.kind === "delete" ? "Pengeluaran berhasil dihapus." : "Pengeluaran berhasil disimpan.");
+      notify.success(parsed.data.kind === "delete" ? "Pengeluaran berhasil dihapus." : "Pengeluaran berhasil disimpan.");
       const channel = new BroadcastChannel("flocktow-expenses");
       channel.postMessage("changed");
       channel.close();
-    } catch { toast("Penyimpanan belum dapat dikonfirmasi. Muat ulang daftar sebelum membuat pengeluaran baru.", true); }
+    } catch { notify.error("Penyimpanan belum dapat dikonfirmasi. Muat ulang daftar sebelum membuat pengeluaran baru."); }
     finally { locked.current = false; setBusy(false); }
   }
   function remove(expense: Expense) {
-    if (!locked.current && expense.source === "manual" && confirm("Hapus pengeluaran ini? Catatan perubahan tetap disimpan."))
-      void save({ kind: "delete", id: expense.recordId, version: expense.version });
+    if (locked.current || expense.source !== "manual") return;
+    confirm({
+      title: "Hapus pengeluaran?",
+      description: `Pengeluaran ${expense.number} akan dihapus dari daftar. Catatan perubahan tetap disimpan.`,
+      actionLabel: "Hapus Pengeluaran", destructive: true,
+      run: () => save({ kind: "delete", id: expense.recordId, version: expense.version }),
+    });
   }
   const columns: Column<Expense>[] = [
     { label: "Tanggal", value: e => e.date, render: e => dateFmt(e.date) },
@@ -111,8 +119,7 @@ export function Expenses({ businessId, expenses }: ExpensesData) {
         <div className="note-box" style={{ marginTop: 18 }}>Pengeluaran yang belum dibayar memengaruhi laba rugi, namun belum menjadi arus kas keluar. Campaign iklan ditampilkan sebagai metrik marketing dan harus ditautkan ke pengeluaran bila hendak dicatat dalam beban.</div>
       </div></div>
       <section className="card panel"><Heading title="Daftar Pengeluaran" subtitle="Kelola pengeluaran dan metode pembayaran"><div className="flex wrap">
-        <button className="btn" onClick={() => { downloadCsv("flocktow_operasional.csv", expensesCsv(rows)); toast("CSV berhasil disiapkan untuk diunduh."); }}><Icon name="download" size={14} /> Ekspor CSV</button>
-        <button className="btn primary" disabled={busy} onClick={() => open({ kind: "create" })}><Icon name="plus" size={15} /> Tambah Pengeluaran</button>
+        <button className="btn" onClick={() => { downloadCsv("flocktow_operasional.csv", expensesCsv(rows)); notify.info("CSV berhasil disiapkan untuk diunduh."); }}><Icon name="download" size={14} /> Ekspor CSV</button>
       </div></Heading>
         <div className="toolbar"><input className="field" type="search" placeholder="Cari pengeluaran..." aria-label="Cari pengeluaran..." data-filter="expSearch"
           value={filters.expSearch} onChange={e => filter({ ...filters, expSearch: e.target.value })} />

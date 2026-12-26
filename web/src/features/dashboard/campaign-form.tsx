@@ -1,10 +1,13 @@
 "use client";
 
 import { useForm } from "react-hook-form";
+import { useState } from "react";
 import { Dialog } from "@/components/dialog";
 import { Icon } from "@/components/icon";
+import { Alert } from "@/components/ui/alert";
 import { useWorkspace } from "@/components/workspace";
 import { money } from "@/lib/format";
+import { notify } from "@/lib/notifications";
 import { adPlatforms, campaignSchema, campaignStates, type Campaign } from "./model";
 
 const fields = [
@@ -15,7 +18,8 @@ const fields = [
 export function CampaignForm({ campaign, metricsOnly, close }: {
   campaign?: Campaign; metricsOnly: boolean; close: () => void;
 }) {
-  const { data, currentDay, toast, saveCampaigns } = useWorkspace();
+  const { data, currentDay, saveCampaigns } = useWorkspace();
+  const [error, setError] = useState("");
   const { register, handleSubmit } = useForm<Campaign>({
     defaultValues: campaign ?? {
       name: "", start: currentDay, end: currentDay, platform: adPlatforms[0], status: "Aktif",
@@ -26,13 +30,12 @@ export function CampaignForm({ campaign, metricsOnly, close }: {
   const title = metricsOnly ? "Input Metrik Marketing" : campaign ? "Edit Campaign" : "Tambah Campaign";
   const submit = handleSubmit(values => {
     const result = campaignSchema.safeParse({ ...values, id: campaign?.id ?? `CMP-${crypto.randomUUID()}` });
-    if (!result.success) return toast("Periksa nama, tanggal campaign dan metrik non-negatif.", true);
-    const next = campaign
-      ? data.campaigns.map(c => c.id === campaign.id ? result.data : c)
-      : [...data.campaigns, result.data];
-    if (saveCampaigns(next)) {
+    if (!result.success) return setError("Periksa nama, tanggal campaign dan metrik non-negatif.");
+    if (saveCampaigns(current => campaign
+      ? current.map(c => c.id === campaign.id ? result.data : c)
+      : [...current, result.data])) {
       close();
-      toast("Campaign dan metrik berhasil diperbarui.");
+      notify.success("Campaign dan metrik berhasil diperbarui.");
     }
   });
   return (
@@ -42,7 +45,8 @@ export function CampaignForm({ campaign, metricsOnly, close }: {
         <button className="btn primary" type="submit" form="campaignForm"><Icon name="check" size={15} /> Simpan</button>
       </>
     }>
-      <form id="campaignForm" onSubmit={submit}>
+      <form id="campaignForm" onSubmit={submit} onChange={() => { if (error) setError(""); }}>
+        {error && <Alert variant="destructive" style={{ marginBottom: 12 }}>{error}</Alert>}
         <div className="form-grid">
           <div className="form-group">
             <label htmlFor="f_name">Nama Campaign *</label>

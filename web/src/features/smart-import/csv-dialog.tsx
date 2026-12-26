@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { Dialog } from "@/components/dialog";
 import { Icon } from "@/components/icon";
 import { Table } from "@/components/table";
+import { Alert } from "@/components/ui/alert";
 import { useWorkspace } from "@/components/workspace";
 import { csv, downloadCsv } from "@/lib/csv";
+import { notify } from "@/lib/notifications";
 import type { StockProduct } from "../inventory/model";
 import type { SalesRow } from "../sales/model";
 import { autoMap, csvFields, validateCsv, type Mapping } from "./csv";
@@ -19,7 +21,7 @@ export function CsvDialog({ business, revision, products, orders, close, done }:
   business: string; revision: number; products: StockProduct[]; orders: SalesRow[]; close: () => void; done: () => void;
 }) {
   const router = useRouter();
-  const { toast, currentDay, setDates, setPeriod } = useWorkspace();
+  const { currentDay, setDates, setPeriod } = useWorkspace();
   const worker = useRef<Worker | null>(null), session = useRef<string | null>(null), saving = useRef(false);
   const [source, setSource] = useState<Source>();
   const [busy, setBusy] = useState("");
@@ -30,7 +32,7 @@ export function CsvDialog({ business, revision, products, orders, close, done }:
 
   function template() {
     const first = products.find(p => p.active);
-    if (!first) return toast("Tambahkan produk aktif di Data Stok terlebih dahulu.", true);
+    if (!first) return setError("Tambahkan produk aktif di Data Stok terlebih dahulu.");
     downloadCsv("flocktow_template_penjualan.csv", csv([csvFields.map(f => f[1]),
       ["ORD-CONTOH-001", currentDay, "Customer Contoh", "TikTok", first.sku, 1, first.price, 0, 0, "Belum Dikirim", "Lunas"]]));
   }
@@ -60,6 +62,7 @@ export function CsvDialog({ business, revision, products, orders, close, done }:
     saving.current = true;
     session.current ??= crypto.randomUUID();
     setError("");
+    const id = notify.loading("Sedang menyimpan impor CSV…");
     try {
       const result = await upload({ business, revision, session: session.current }, [source.sheet.file], plan.valid, setBusy);
       if (result.recovered) router.refresh();
@@ -68,9 +71,10 @@ export function CsvDialog({ business, revision, products, orders, close, done }:
       setPeriod("custom");
       done();
       close();
-      toast(`${plan.valid.length} pesanan CSV berhasil diimpor dan stok diperbarui.`);
+      notify.success(`${plan.valid.length} pesanan CSV berhasil diimpor dan stok diperbarui.`, { id });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Periksa status impor CSV.");
+      notify.error("Penyimpanan impor CSV belum dapat dikonfirmasi.", { id });
     } finally { saving.current = false; setBusy(""); }
   }
   return <Dialog wide title="Impor Data Penjualan (CSV)" close={dismiss} footer={<>
@@ -117,6 +121,6 @@ export function CsvDialog({ business, revision, products, orders, close, done }:
       </>}
     </div>
     {busy && <p role="status">{busy}</p>}
-    {error && <p role="alert" style={{ color: "var(--red)" }}>{error}</p>}
+    {error && <Alert variant="destructive">{error}</Alert>}
   </Dialog>;
 }

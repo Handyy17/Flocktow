@@ -8,6 +8,8 @@ import { Shell } from "@/components/shell";
 import { Pager, Table, type Column } from "@/components/table";
 import { useWorkspace } from "@/components/workspace";
 import { BusinessAlert } from "@/features/auth/business-alert";
+import { useConfirmation } from "@/components/confirm-dialog";
+import { notify } from "@/lib/notifications";
 import { getRange } from "@/features/dashboard/model";
 import { downloadCsv } from "@/lib/csv";
 import { dateFmt, money, number } from "@/lib/format";
@@ -34,7 +36,8 @@ const currency = (label: string, value: (a: Asset) => number): Column<Asset> => 
 });
 
 export function Assets({ businessId, assets }: AssetsData) {
-  const { currentDay, period, stats, toast } = useWorkspace();
+  const { currentDay, period, stats } = useWorkspace();
+  const confirm = useConfirmation();
   const router = useRouter();
   const [filters, setFilters] = useState(defaults);
   const [index, setIndex] = useState(1);
@@ -65,25 +68,29 @@ export function Assets({ businessId, assets }: AssetsData) {
     const parsed = assetCommand.safeParse(value);
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
-      return toast(issue.code === "custom" ? issue.message : "Periksa nama, lokasi, tanggal, nilai aset dan umur manfaat (0,1–100 tahun).", true);
+      return notify.error(issue.code === "custom" ? issue.message : "Periksa nama, lokasi, tanggal, nilai aset dan umur manfaat (0,1–100 tahun).");
     }
     locked.current = true;
     setBusy(true);
     try {
       const result = await saveAsset(businessId, parsed.data);
-      if (result.error) return toast(result.error, true);
+      if (result.error) return notify.error(result.error);
       setSelection(undefined);
-      toast(parsed.data.kind === "delete" ? "Aset berhasil dihapus." : "Aset berhasil disimpan.");
+      notify.success(parsed.data.kind === "delete" ? "Aset berhasil dihapus." : "Aset berhasil disimpan.");
       const channel = new BroadcastChannel("flocktow-assets");
       channel.postMessage("changed");
       channel.close();
-    } catch { toast("Penyimpanan belum dapat dikonfirmasi. Periksa daftar atau coba lagi dengan formulir yang sama.", true); }
+    } catch { notify.error("Penyimpanan belum dapat dikonfirmasi. Periksa daftar atau coba lagi dengan formulir yang sama."); }
     finally { locked.current = false; setBusy(false); }
   }
   function remove(asset: Asset) {
-    if (!locked.current && confirm(`Hapus aset ${asset.name}? Riwayat perubahan tetap disimpan.`)) {
-      void save({ kind: "delete", id: asset.id, version: asset.version, request: crypto.randomUUID() });
-    }
+    if (locked.current) return;
+    confirm({
+      title: "Hapus aset?",
+      description: `Aset ${asset.name} akan dihapus dari daftar. Riwayat perubahan tetap disimpan.`,
+      actionLabel: "Hapus Aset", destructive: true,
+      run: () => save({ kind: "delete", id: asset.id, version: asset.version, request: crypto.randomUUID() }),
+    });
   }
   const columns: Column<Asset>[] = [
     { label: "Tanggal", value: a => a.date, render: a => dateFmt(a.date) },
@@ -114,8 +121,7 @@ export function Assets({ businessId, assets }: AssetsData) {
         <Kpi title="Nilai Buku Saat Ini" value={money(summary.book)} foot="Tidak kurang dari nilai residu" icon="wallet" color="amber" />
       </div>
       <section className="card panel"><Heading title="Daftar Investasi & Aset" subtitle="Investasi dicatat terpisah dari pengeluaran operasional"><div className="flex wrap">
-        <button className="btn" onClick={() => { downloadCsv("flocktow_aset.csv", assetsCsv(rows, currentDay)); toast("CSV berhasil disiapkan untuk diunduh."); }}><Icon name="download" size={14} /> Ekspor CSV</button>
-        <button className="btn primary" disabled={busy} onClick={add}><Icon name="plus" size={15} /> Tambah Aset</button>
+        <button className="btn" onClick={() => { downloadCsv("flocktow_aset.csv", assetsCsv(rows, currentDay)); notify.info("CSV berhasil disiapkan untuk diunduh."); }}><Icon name="download" size={14} /> Ekspor CSV</button>
       </div></Heading>
         <div className="toolbar"><input className="field" type="search" placeholder="Cari aset atau lokasi..." aria-label="Cari aset atau lokasi..." data-filter="assetSearch"
           value={filters.assetSearch} onChange={e => filter({ ...filters, assetSearch: e.target.value })} />

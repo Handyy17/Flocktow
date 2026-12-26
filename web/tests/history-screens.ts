@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { sizes, themes } from "./screens";
+import { screenshotName, sizes, themes } from "./screens";
 
 export const history = (page: Page) => page.getByRole("button", { name: "Riwayat Import", exact: true }).click();
 const smart = (page: Page) => page.getByRole("button", { name: "Smart Import", exact: true }).click();
@@ -8,7 +8,7 @@ const file = (name: string, text: string) => ({ name, mimeType: "text/csv", buff
 export async function emptyHistoryScreens(page: Page, suffix: string) {
   await history(page);
   await page.mouse.move(0, 0);
-  await expect(page.locator(".ihEmpty")).toHaveScreenshot(`riwayat-kosong-${suffix}.png`);
+  await expect(page.locator(".ihEmpty")).toHaveScreenshot(screenshotName(`riwayat-kosong-${suffix}`));
   await page.locator("#si").getByRole("button", { name: "Smart Import" }).click();
   await page.getByRole("button", { name: "CSV Flocktow" }).click();
   await expect(page.locator("#importConfirm")).toBeDisabled();
@@ -47,7 +47,8 @@ export async function historyScreens(page: Page, suffix?: string) {
           window.dispatchEvent(new Event("storage"));
         }, theme);
         await expect(page.locator("body")).toHaveClass(theme === "light" ? /\blight\b/ : /^(?!.*\blight\b)/);
-        await expect(target).toHaveScreenshot(`${name}-${size.width}-${theme}.png`);
+        // Continue to Undo when a visual assertion fails, so later tests start clean.
+        await expect.soft(target).toHaveScreenshot(screenshotName(`${name}-${size.width}-${theme}`));
       }
     }
     await page.setViewportSize(sizes[0]);

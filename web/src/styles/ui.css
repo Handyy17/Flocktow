@@ -1,0 +1,65 @@
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "../components/ui";
+
+/* Use Flocktow's existing tokens, including when Radix portals into body. */
+@theme inline {
+    --color-background: var(--card);
+    --color-foreground: var(--text);
+    --color-muted-foreground: var(--muted);
+    --color-border: var(--line);
+    --color-primary: var(--accent);
+    --color-primary-foreground: #111115;
+    --color-destructive: var(--red);
+    --color-control: var(--card2);
+}
+
+[data-sonner-toaster][data-sonner-theme].flocktow-toaster {
+    --normal-bg: var(--card);
+    --normal-border: var(--line);
+    --normal-text: var(--text);
+    --gray2: var(--card2);
+    --gray5: var(--line);
+    font-family: inherit;
+}
+
+.flocktow-toaster [data-sonner-toast].flocktow-toast {
+    border-inline-start: 3px solid var(--accent);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    font-size: 12px;
+    padding-inline-end: 42px;
+}
+
+.flocktow-toaster [data-sonner-toast].flocktow-toast [data-close-button] {
+    inset-inline-start: auto;
+    inset-inline-end: 10px;
+    top: 50%;
+    width: 24px;
+    height: 24px;
+    transform: translateY(-50%);
+    border-radius: 6px;
+    pointer-events: auto;
+}
+
+/* Keep actions reachable when a toast overlaps the edge of a modal. */
+body:has([role="dialog"], [role="alertdialog"]) .flocktow-toaster [data-sonner-toast] {
+    pointer-events: none;
+}
+
+.flocktow-toaster [data-sonner-toast][data-type="success"] [data-icon] {
+    color: var(--green);
+}
+
+.flocktow-toaster [data-sonner-toast][data-type="error"] {
+    border-inline-start-color: var(--red);
+}
+
+.flocktow-toaster [data-sonner-toast][data-type="warning"] {
+    border-inline-start-color: var(--amber);
+}
+
+.flocktow-toaster [data-sonner-toast][data-type="info"] {
+    border-inline-start-color: var(--purple);
+}

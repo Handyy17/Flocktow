@@ -4,9 +4,10 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { configuredLogo } from "@/lib/branding/logo";
 import type { Menu } from "@/lib/navigation";
-import { storageKeys } from "@/lib/storage";
+import { demoAccount, storageKeys } from "@/lib/storage";
 import type { Account } from "@/features/auth/session";
 import { brandPreview } from "./branding";
+import { previewControls } from "./controls";
 
 // Temporary, local-only navigation to screens that have not reached their
 // migration stage. Never publish either original HTML document as a static file.
@@ -49,24 +50,27 @@ export async function legacyPreview(menu: PreviewMenu, account: Account) {
       .replace("Pantau kehadiran dan sesi live host", "Pantau kehadiran dan jadwal kerja host");
   }
   script = script.replace("db=demoData();save();appState.filters={}", "resetPreview();appState.filters={}");
-  const importPreview = menu === "penjualan" && account.id !== "synthetic";
+  const demo = demoAccount(account.id);
+  const importPreview = menu === "penjualan" && !demo;
+  script = previewControls(script, demo, importPreview);
   if (importPreview) {
-    // Keep the original controls in place. The preview cannot create manual
-    // orders; both add buttons lead back to the business catalog instead.
-    script = script.replaceAll("'Tambah Penjualan'", "'Kembali ke Penjualan Supabase'")
-      .replace("'Kelola transaksi dan status pesanan'", "'Pratinjau demo lokal · Impor dan Undo tidak mengubah stok Supabase'");
+    // The topbar action leads back to the business catalog for manual orders.
+    script = script.replace("'Kelola transaksi dan status pesanan'", "'Pratinjau demo lokal · Impor dan Undo tidak mengubah stok Supabase'");
   }
   if (/authClient|FLOCKTOW_SUPABASE_CONFIG|sb_publishable_|supabase\.co|cdn\.jsdelivr|flocktow_business_dashboard_v1|<\/script/i.test(styles + script)) {
     throw Error("Pratinjau tidak terisolasi.");
   }
 
   const nonce = randomBytes(18).toString("base64");
-  const favicon = await readFile(resolve(process.cwd(), "src/app/favicon.ico"), "base64");
+  const [favicon, chromeCss] = await Promise.all([
+    readFile(resolve(process.cwd(), "src/app/favicon.ico"), "base64"),
+    readFile(resolve(process.cwd(), "src/styles/chrome.css"), "utf8"),
+  ]);
   const body = `<!doctype html><html lang="id"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="theme-color" content="#111115"><title>Flocktow — Business Dashboard</title>
     <link rel="icon" href="data:image/x-icon;base64,${favicon}" sizes="any">
-    ${styles}<style>.brand-symbol { background: ${await configuredLogo()}; border-radius: 50% }</style></head><body class="auth-verified">
+    ${styles}<style>.brand-symbol { background: ${await configuredLogo()}; border-radius: 50% }${chromeCss}</style></head><body class="auth-verified">
     <div id="app"></div><div id="portal"></div><div class="toastbox" id="toastbox" aria-live="polite"></div>
     <form id="logout" action="/logout" method="post" hidden></form>
     <script nonce="${nonce}">
@@ -121,6 +125,13 @@ export async function legacyPreview(menu: PreviewMenu, account: Account) {
       document.addEventListener("click", e => {
         if (e.target.closest('#siConfirm, [data-action="confirmUndo"]')) rememberPeriod();
       });
+      document.addEventListener("keydown", e => {
+        if (e.key !== "Escape" || e.defaultPrevented || !appState.drop || document.getElementById("portal").hasChildNodes()) return;
+        const drop = appState.drop;
+        appState.drop = "";
+        render();
+        document.querySelector('[data-action="' + drop + '"]')?.focus({ preventScroll: true });
+      }, true);
       const query = new URLSearchParams(location.search);
       if (PLATFORMS.includes(query.get("salesPlatform"))) appState.filters.salesPlatform = query.get("salesPlatform");
       if (["Dikirim","Belum Dikirim"].includes(query.get("salesShip"))) appState.filters.salesShip = query.get("salesShip");

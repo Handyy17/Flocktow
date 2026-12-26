@@ -26,6 +26,7 @@ let foreignAsset = false, duplicate = false;
 const assetRequests = new Map();
 let attendance = attendanceFixture(business);
 let businessAccess, membership;
+let sale;
 
 const server = createServer(async (request, response) => {
   const url = new URL(request.url, "http://127.0.0.1:54321");
@@ -42,6 +43,7 @@ const server = createServer(async (request, response) => {
     assets = structuredClone(assetExamples); lastNumber = assets.length; assetRequests.clear();
     attendance = attendanceFixture(business);
     businessAccess = membership = undefined;
+    sale = undefined;
     foreignAsset = duplicate = false;
     failing = conflict = changedOwner = responseLost = malformed = oversized = false; createIds = new Map();
     return send(true);
@@ -55,6 +57,17 @@ const server = createServer(async (request, response) => {
     responseLost = !!input.responseLost; malformed = !!input.malformed; oversized = !!input.oversized;
     foreignAsset = !!input.foreignAsset; duplicate = !!input.duplicate;
     if (input.empty) { rows = []; assets = []; }
+    if (input.sale) {
+      sale = {
+        id: "40000000-0000-4000-8000-000000000099", number: "ORD-FIXTURE", source: "manual", version: 1,
+        date: "2026-11-19", customer: "Pelanggan uji", platform: "Offline", state: "Selesai", shipStatus: "Belum Dikirim",
+        payStatus: "Lunas", method: "Transfer Bank", discount: 0, fee: 0, notes: "", item_count: 1,
+        items: [{
+          lineId: "50000000-0000-4000-8000-000000000099", productId: "30000000-0000-4000-8000-000000000099", position: 1,
+          sku: "OWNER-001", name: "Produk bisnis uji", variant: "", qty: 1, price: 50000, expectedCost: 25000,
+        }],
+      };
+    }
     if (input.more) for (let i = 0; i < 10; i++) {
       assets.push({ ...assetExamples[6], name: `Perangkat uji ${i + 1}`, id: randomUUID(), number: ++lastNumber });
     }
@@ -108,14 +121,22 @@ const server = createServer(async (request, response) => {
   if (actor !== owner && !isMember) return send({ code: "42501" }, 403);
   if (/^\/rest\/v1\/(sales_orders|marketplace_stores|marketplace_orders|marketplace_reports|import_settings|import_examples|import_batches|import_sessions)$/.test(url.pathname)) {
     if (url.searchParams.get("business_id") !== `eq.${business}`) return send({ code: "42501" }, 403);
+    if (url.pathname.endsWith("/sales_orders") && sale) return send([sale], 200, { "content-range": "0-0/1" });
     if (url.pathname.endsWith("/import_settings")) return send([{ revision: 3 }]);
     if (url.pathname.endsWith("/import_sessions") && url.searchParams.get("actor") !== `eq.${actor}`) return send({ code: "42501" }, 403);
     return send([], 200, { "content-range": "*/0" });
   }
   if (url.pathname === "/rest/v1/rpc/flocktow_stage_import")
     return input.p_business_id === business ? send(false) : send({ code: "42501" }, 403);
+  if (url.pathname === "/rest/v1/rpc/flocktow_cancel_sale") {
+    if (!sale || input.p_business_id !== business || input.p_order_id !== sale.id) return send({ code: "42501" }, 403);
+    if (input.p_version !== sale.version) return send({ code: "P0001", message: "Pesanan telah berubah." }, 409);
+    sale = { ...sale, version: sale.version + 1, state: "Batal" };
+    return send(sale.id);
+  }
   if (url.pathname === "/rest/v1/products" || url.pathname === "/rest/v1/stock_movements") {
-    if (request.method !== "GET" || url.searchParams.get("business_id") !== `eq.${business}`) return send({ code: "42501" }, 403);
+    if (!["GET", "HEAD"].includes(request.method) || url.searchParams.get("business_id") !== `eq.${business}`)
+      return send({ code: "42501" }, 403);
     if (url.pathname.endsWith("/stock_movements")) return send([], 200, { "content-range": "*/0" });
     return send([{ id: "30000000-0000-4000-8000-000000000099", sku: "OWNER-001", name: "Produk bisnis uji", barcode: null,
       size: "", color: "", variant: "", category: "Lainnya", location: "Gudang", stock_qty: 12, min_stock: 3,

@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { currentSession } from "@/features/auth/session";
 import { legacyPreview } from "@/features/preview/legacy";
 import { menus } from "@/lib/navigation";
+import { demoAccount } from "@/lib/storage";
 
 export async function GET(_request: Request, context: RouteContext<"/[menu]">) {
   const { menu } = await context.params;
@@ -15,7 +16,7 @@ export async function GET(_request: Request, context: RouteContext<"/[menu]">) {
       : menus.find(([id]) => id === menu)?.[0];
   if (!slug || slug === "dashboard" || slug === "stok") notFound();
   if (!session) redirect(`/login?next=${slug}`);
-  if ((slug === "operasional" || slug === "investasi" || slug === "absensi") && session.account.id !== "synthetic") notFound();
+  if ((slug === "operasional" || slug === "investasi" || slug === "absensi") && !demoAccount(session.account.id)) notFound();
   try {
     return await legacyPreview(slug, session.account);
   } catch (error) {

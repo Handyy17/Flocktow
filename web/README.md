@@ -476,6 +476,34 @@ tidak menyediakan menu administrasi akun.
   tetap sama. Akses per UID, transaksi serentak dan isolasi beberapa akun
   masih perlu diuji di Cloud.
 
+## Tahap 6C.1 · Komponen UI/UX
+
+- **Topbar** menyediakan satu tombol aksi utama per halaman dan satu tombol
+  matahari/bulan untuk mengganti tema langsung. Tombol Logout tetap di
+  sidebar. **Reset Data Demo** ada di Pengaturan demo dan hanya tersedia
+  saat masuk dengan akun demo.
+- Gunakan `notify.success`, `notify.info`, `notify.warning` atau
+  `notify.error` dari [`src/lib/notifications.ts`](src/lib/notifications.ts)
+  untuk pesan singkat. Untuk operasi panjang, teruskan ID dari
+  `notify.loading` ke notifikasi hasil. Satu Sonner Toaster mengikuti tema
+  Flocktow; pengurutan tabel cukup menggunakan `aria-sort`.
+- Gunakan [Alert](src/components/ui/alert.tsx) untuk pesan yang perlu
+  tetap terlihat, seperti kesalahan akses bisnis atau isian formulir.
+  [`useConfirmation`](src/components/confirm-dialog.tsx) membuka
+  `AlertDialog` bersama sebelum menjalankan tindakan. Tombol Batal
+  mendapat fokus awal; Escape dan Batal mengembalikan fokus. Selama
+  tindakan berjalan, konfirmasi tidak dapat dijalankan ulang.
+- Formulir, drawer, pratinjau Smart Import dan dampak Undo tetap memakai
+  dialog yang sudah ada. Pratinjau HTML berbagi label navigasi dan aksi
+  dengan React, serta memakai toast dan konfirmasi lamanya sampai modulnya
+  dimigrasikan. HTML acuan tetap utuh.
+- Komponen shadcn/ui menggunakan Radix UI dan Tailwind tanpa Preflight.
+  [`src/styles/ui.css`](src/styles/ui.css) membaca token Flocktow dari
+  `:root` dan `body.light`. Konfigurasi shadcn/ui ada di
+  [`components.json`](components.json).
+
+[Acuan Playwright tahap 6C.1](tests/ACUAN.md#tahap-6c1--komponen-uiux).
+
 ## Cakupan dan berkas
 
 - `src/app/`, `src/features/auth/`, `src/proxy.ts`, `src/lib/supabase/`:

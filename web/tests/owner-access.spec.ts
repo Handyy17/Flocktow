@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./browser";
+import { confirmation, toastMessage } from "./feedback";
 import { prepare, sizes, themes } from "./screens";
 import { waitForStock } from "./stock-screens";
 
@@ -12,6 +13,37 @@ const signIn = async (page: Page, email = "sales@example.invalid") => {
   await page.locator("#authSubmit").click();
 };
 test.beforeEach(async ({ request }) => { await request.post(`${api}reset`); });
+
+test("Batal konfirmasi mempertahankan formulir Penjualan dan tidak mengirim RPC", async ({ page, request }) => {
+  await request.post(`${api}control`, { data: { sale: true } });
+  await page.goto("/penjualan");
+  await signIn(page);
+  await expect(page.getByRole("button", { name: "Tambah Penjualan", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Pengaturan demo" })).toHaveCount(0);
+  const row = page.getByRole("row").filter({ hasText: "ORD-FIXTURE" });
+  await row.getByTitle("Edit").click();
+  const order = page.getByRole("dialog", { name: /Edit Penjualan/ });
+  const save = order.getByRole("button", { name: "Simpan" });
+  await order.getByLabel("Status Transaksi").selectOption("Batal");
+  await save.click();
+  const dialog = confirmation(page);
+  await expect(dialog).toContainText("ORD-FIXTURE");
+  await page.keyboard.press("Escape");
+  await expect(order.getByLabel("Status Transaksi")).toHaveValue("Batal");
+  await expect(save).toBeFocused();
+  expect((await (await request.get(`${api}state`)).json()).commands).toEqual([]);
+
+  await save.click();
+  await dialog.getByRole("button", { name: "Batalkan Pesanan", exact: true }).click();
+  await expect(toastMessage(page, "success").filter({ hasText: "Pesanan dibatalkan" })).toBeVisible();
+  await expect(page.locator("#orderForm")).toHaveCount(0);
+  expect((await (await request.get(`${api}state`)).json()).commands).toEqual([{
+    p_business_id: business, p_order_id: "40000000-0000-4000-8000-000000000099", p_version: 1,
+  }]);
+  await page.goto("/keuangan");
+  await expect(page.getByRole("button", { name: "Pengaturan demo" })).toHaveCount(0);
+  await expect(page.locator('[data-action="exportCash"]')).toHaveCount(1);
+});
 
 for (const size of sizes) for (const theme of themes) {
   test(`Akses Owner ${size.width}-${theme}: login ulang kembali ke stok lama`, async ({ page, request }) => {
@@ -28,11 +60,11 @@ for (const size of sizes) for (const theme of themes) {
     await expect(page.locator(".tbl, .metric")).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     const retry = alert.getByRole("button", { name: "Masuk ulang sebagai Owner" });
-    page.once("dialog", d => d.dismiss());
     await retry.click();
+    await confirmation(page).getByRole("button", { name: "Batal", exact: true }).click();
     await expect(alert).toBeVisible();
-    page.once("dialog", d => d.accept());
     await retry.click();
+    await confirmation(page).getByRole("button", { name: "Keluar dan Masuk Ulang" }).click();
     await expect(page).toHaveURL(/\/login\?logout=1&next=stok$/);
     await signIn(page);
     await waitForStock(page);

@@ -5,6 +5,7 @@ import { configuration } from "../src/lib/supabase/config";
 import { demoSession, test } from "./browser";
 import { prepare, sizes, themes } from "./screens";
 import { stockScreens, waitForStock } from "./stock-screens";
+import { confirmation, toastMessage } from "./feedback";
 
 const password = "flocktow-local-2";
 const businessA = "20000000-0000-4000-8000-000000000001";
@@ -40,7 +41,7 @@ test("Sesi Auth bertahan saat reload, cookie demo ditolak, logout menghapus sesi
   await page.locator("#flocktowEmail").fill("owner@example.invalid");
   await page.locator("#flocktowPassword").fill("demo-flocktow");
   await page.locator("#authSubmit").click();
-  await expect(page.getByRole("status")).toContainText("Login gagal");
+  await expect(page.locator("form").getByRole("alert")).toContainText("Login gagal");
   await page.locator("#flocktowPassword").fill(password);
   await page.locator("#authSubmit").click();
   await waitForStock(page);
@@ -51,8 +52,8 @@ test("Sesi Auth bertahan saat reload, cookie demo ditolak, logout menghapus sesi
   await waitForStock(page);
   await expect(page.getByText("FLK-0001", { exact: true })).toBeVisible();
   await expect(page.locator(".auth-signed-user")).toHaveText("owner@example.invalid");
-  page.once("dialog", d => d.accept());
   await page.getByRole("button", { name: "Logout" }).click();
+  await confirmation(page).getByRole("button", { name: "Keluar", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Anda berhasil logout.");
   expect((await page.context().cookies()).some(c => c.name.startsWith("flocktow_stage2_"))).toBe(false);
   await page.goto("/stok");
@@ -77,7 +78,7 @@ test("Bisnis tidak ditemukan: katalog demo dan semua jalur tulis tertutup", asyn
   await expect(page.getByRole("button", { name: "Tambah Produk" })).toBeDisabled();
   await expect(page.locator(".tbl, .metric, #productForm, #adjustForm")).toHaveCount(0);
   await page.getByRole("button", { name: "Coba Refresh Supabase" }).click();
-  await expect(page.locator(".toast.err")).toContainText("Gagal sinkronisasi");
+  await expect(toastMessage(page, "error")).toContainText("Gagal sinkronisasi");
   await expect(page.locator(".content")).not.toContainText("FLK-");
 });
 
@@ -157,11 +158,11 @@ test("Gangguan baca produk menutup form lama dan menahan RPC sampai katalog puli
   await writeFile(marker!, "", { flag: "wx" });
   try {
     await page.getByRole("button", { name: "Simpan" }).click();
-    await expect(page.locator(".note-box[role=alert]")).toContainText("Gagal memuat");
+    await expect(page.locator(".content").getByRole("alert")).toContainText("Gagal memuat");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.reload();
     await waitForStock(page, true);
-    await expect(page.locator(".note-box[role=alert]")).toContainText("Gagal memuat");
+    await expect(page.locator(".content").getByRole("alert")).toContainText("Gagal memuat");
     await expect(page.locator(".tbl, .metric")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Tambah Produk" })).toBeDisabled();
   } finally {
@@ -209,7 +210,7 @@ test("Tambah, edit, scan, submit ganda dan stok tidak cukup diverifikasi di Post
   await page.locator("#f_price").fill("50000");
   await page.locator("#f_active").selectOption("Nonaktif");
   await save.click();
-  await expect(page.locator(".toast.err").last()).toContainText("Aktif terlebih dahulu");
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Aktif terlebih dahulu");
   await page.locator("#f_active").selectOption("Aktif");
   await save.click();
   await expect(dialog).toHaveCount(0);
@@ -262,7 +263,7 @@ test("Tambah, edit, scan, submit ganda dan stok tidak cukup diverifikasi di Post
   await page.locator("#f_type").selectOption("Penyesuaian Kurang");
   await page.locator("#f_qty").fill("6");
   await save.click();
-  await expect(page.locator(".toast.err").last()).toContainText("Stok tidak cukup");
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Stok tidak cukup");
   expect(await history()).toEqual(moved);
   expect((await read()).stock_qty).toBe(5);
   await page.locator("#f_type").selectOption("Stok Masuk");
@@ -288,8 +289,8 @@ test("Logout dari Penjualan menutup tab stok A sebelum masuk sebagai B", async (
   const second = await page.context().newPage();
   await second.goto("/penjualan");
   await expect(second.locator(".auth-signed-user")).toHaveText("owner@example.invalid");
-  second.once("dialog", d => d.accept());
   await second.getByRole("button", { name: "Logout" }).click();
+  await confirmation(second).getByRole("button", { name: "Keluar", exact: true }).click();
   await expect(second.getByRole("status")).toHaveText("Anda berhasil logout.");
   await expect(page).toHaveURL(/\/login\?next=stok$/);
   await expect(page.locator("#productForm")).toHaveCount(0);

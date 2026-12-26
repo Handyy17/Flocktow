@@ -7,6 +7,7 @@ import { test } from "./browser";
 import { importFiles, importScreens } from "./import-screens";
 import { emptyHistoryScreens, fixedHistoryClock, history, historyScreens } from "./history-screens";
 import { prepare, sizes, themes } from "./screens";
+import { toastMessage } from "./feedback";
 
 const business = "20000000-0000-4000-8000-000000000005";
 const store = "80000000-0000-4000-8000-000000000001";
@@ -137,7 +138,9 @@ test("Bagian kedua terputus: ulangi sesi yang sama, pertahankan stok dan penjual
     };
   });
   await confirm(page);
-  await expect(page.locator("#siFooter")).toContainText("Pengiriman terputus");
+  await expect(page.getByRole("dialog").getByRole("alert").filter({ hasText: "Pengiriman terputus" })).toBeVisible();
+  await expect(toastMessage(page, "error")).toContainText("Penyimpanan Smart Import belum dapat dikonfirmasi");
+  await expect(page.locator('[data-sonner-toast][data-type="loading"]')).toHaveCount(0);
   const stage = (await client.from("import_staging").select("session_id,part").not("payload", "is", null)).data;
   expect(stage).toEqual([{ session_id: expect.any(String), part: 1 }]);
   expect((await client.from("marketplace_orders").select("id")).data).toEqual([]);
@@ -145,6 +148,8 @@ test("Bagian kedua terputus: ulangi sesi yang sama, pertahankan stok dan penjual
   expect((await client.from("import_changes").select("kind").eq("session_id", stage![0].session_id)).data).toEqual([]);
   await confirm(page);
   await expect(page.locator(".siSummary")).toContainText("Rp980.115");
+  await expect(toastMessage(page, "success").filter({ hasText: "Impor berhasil" })).toBeVisible();
+  await expect(page.locator('[data-sonner-toast][data-type="loading"]')).toHaveCount(0);
   expect((await client.from("import_batches").select("id,sample,changes").is("undone_at", null)).data)
     .toEqual([{ id: stage![0].session_id, sample: false, changes: 43 }]);
   expect(await snapshot()).toEqual(before);
@@ -174,7 +179,7 @@ test("Empat XLSX: angka, impor ulang dan Undo lintas sesi setelah respons hilang
   if (marker) await writeFile(marker, "", { flag: "wx" });
   try {
     await page.locator("#siConfirm").dblclick();
-    await expect(page.locator(".toast").filter({ hasText: "Impor berhasil" })).toBeVisible();
+    await expect(toastMessage(page, "success").filter({ hasText: "Impor berhasil" })).toBeVisible();
     if (marker) expect(checked).toBe(1);
   } finally {
     if (marker) await unlink(marker);
@@ -234,7 +239,7 @@ test("Empat XLSX: angka, impor ulang dan Undo lintas sesi setelah respons hilang
     if (marker) await writeFile(marker, "", { flag: "wx" });
     try {
       await mobile.locator('[data-action="confirmUndo"]').dblclick();
-      await expect(mobile.locator(".toast").filter({ hasText: "Undo berhasil" })).toBeVisible();
+      await expect(toastMessage(mobile, "success").filter({ hasText: "Undo berhasil" })).toBeVisible();
     } finally {
       if (marker) await unlink(marker);
     }
@@ -393,7 +398,7 @@ test("CSV Flocktow: dua order, mutasi susulan dan dua Undo serentak hanya mengom
   const responses = await Promise.all([client, other].map(c => c.rpc("flocktow_undo_import", { ...key, p_guard: guard })));
   expect(responses.map(r => r.data).sort()).toEqual([false,true]);
   await page.getByText("Konfirmasi Undo").click();
-  await expect(page.locator(".toast").filter({ hasText: "sudah dibatalkan" })).toBeVisible();
+  await expect(toastMessage(page, "info").filter({ hasText: "sudah dibatalkan" })).toBeVisible();
   expect((await product()).data!.stock_qty).toBe(initial.stock_qty+5);
   expect((await client.from("sales_orders").select("id").eq("source","flocktow_csv")).data).toEqual([]);
   expect((await client.from("stock_movements").select("reference,qty_delta").eq("movement_type","sale_cancel")

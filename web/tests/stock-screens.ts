@@ -39,7 +39,7 @@ export async function waitForStock(page: Page, unavailable = false) {
 export async function stockScreens(page: Page, suffix: string) {
   await waitForStock(page);
   await expect(page.locator(".metric")).toHaveText(["3", "15", "Rp480.000", "2"]);
-  await expect(page.locator(".toast")).toHaveCount(0);
+  await expect(page.locator(".toast, [data-sonner-toast]")).toHaveCount(0);
   await catalogScreens(page, "stok", suffix);
   if (suffix !== "1440-dark") return;
 

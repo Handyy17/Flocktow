@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Detail, DetailActions, Dialog } from "@/components/dialog";
-import { useWorkspace } from "@/components/workspace";
 import { dateFmt, money, percent } from "@/lib/format";
+import { notify } from "@/lib/notifications";
 import { correctReturn } from "../smart-import/actions";
 import { titles } from "../smart-import/detect";
 import { costs, type ImportData } from "../smart-import/schema";
@@ -16,7 +16,6 @@ function Badge({ text }: { text: string }) {
 function ImportDetails({ sale, business, imports, close }: {
   sale: ImportedSale; business: string; imports: ImportData; close: () => void;
 }) {
-  const { toast } = useWorkspace();
   const [busy, setBusy] = useState(false);
   const f = sale.finance;
   async function correct(form: FormData) {
@@ -24,11 +23,11 @@ function ImportDetails({ sale, business, imports, close }: {
     try {
       const { error } = await correctReturn({ business, revision: imports.revision, store: sale.store, ref: sale.ref,
         units: form.getAll("units").map(Number) });
-      if (error) return toast(error, true);
+      if (error) return notify.error(error);
       close();
-      toast("HPP retur diperbarui tanpa mengubah stok fisik.");
+      notify.success("HPP retur diperbarui tanpa mengubah stok fisik.");
     } catch {
-      toast("Periksa kembali koreksi retur di Penjualan.", true);
+      notify.error("Periksa kembali koreksi retur di Penjualan.");
     } finally { setBusy(false); }
   }
   return <>

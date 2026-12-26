@@ -1,8 +1,9 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Dialog } from "@/components/dialog";
 import { Icon } from "@/components/icon";
-import { useWorkspace } from "@/components/workspace";
+import { Alert } from "@/components/ui/alert";
 import { number } from "@/lib/format";
+import { notify } from "@/lib/notifications";
 import { saveInventory } from "./actions";
 import { commandSchema, movementKinds, type StockProduct } from "./model";
 
@@ -13,13 +14,12 @@ export type Selection =
 export function Scanner({ products, open, close }: {
   products: StockProduct[]; open: (target: Selection) => void; close: () => void;
 }) {
-  const { toast } = useWorkspace();
   const [value, setValue] = useState("");
   const [code, setCode] = useState<string>();
   const product = code ? products.find(p => p.barcode === code) : undefined;
   function simulate() {
     const first = products.find(p => p.barcode);
-    if (!first) return toast("Belum ada produk Supabase yang memiliki barcode.", true);
+    if (!first) return notify.warning("Belum ada produk Supabase yang memiliki barcode.");
     setValue(first.barcode);
     setCode(first.barcode);
   }
@@ -137,7 +137,7 @@ function command(data: FormData, product: StockProduct | undefined, adjusting: b
 export function StockForm({ product, categories, adjusting, businessId, close }: {
   product?: StockProduct; categories: string[]; adjusting: boolean; businessId?: string; close: () => void;
 }) {
-  const { toast } = useWorkspace();
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
   const form = adjusting ? "adjustForm" : "productForm";
@@ -146,24 +146,26 @@ export function StockForm({ product, categories, adjusting, businessId, close }:
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (locked.current) return;
-    if (!businessId) return toast("Data Stok hanya dapat ditinjau dalam demo lokal.", true);
+    setError("");
+    if (!businessId) return setError("Data Stok hanya dapat ditinjau dalam demo lokal.");
     const data = new FormData(event.currentTarget);
     if (!adjusting && !product && data.get("active") !== "Aktif") {
-      return toast("Buat produk sebagai Aktif terlebih dahulu; status dapat diubah setelahnya.", true);
+      return setError("Buat produk sebagai Aktif terlebih dahulu; status dapat diubah setelahnya.");
     }
     const parsed = commandSchema.safeParse(command(data, product, adjusting));
     if (!parsed.success) {
-      return toast(adjusting ? "Qty harus bilangan bulat positif dan alasan wajib diisi."
-        : "Periksa kembali SKU, nama, lokasi, stok dan harga produk.", true);
+      return setError(adjusting ? "Qty harus bilangan bulat positif dan alasan wajib diisi."
+        : "Periksa kembali SKU, nama, lokasi, stok dan harga produk.");
     }
     locked.current = true;
     setBusy(true);
     try {
       const result = await saveInventory(businessId, parsed.data);
-      if (result.ok) close();
-      toast(result.message, !result.ok);
+      if (!result.ok) return setError(result.message);
+      close();
+      notify.success(result.message);
     } catch {
-      toast("Penyimpanan belum dapat dikonfirmasi. Refresh Supabase dan periksa riwayat sebelum mengulang.", true);
+      setError("Penyimpanan belum dapat dikonfirmasi. Refresh Supabase dan periksa riwayat sebelum mengulang.");
     } finally {
       locked.current = false;
       setBusy(false);
@@ -178,7 +180,8 @@ export function StockForm({ product, categories, adjusting, businessId, close }:
         </button>
       </>
     }>
-      <form id={form} onSubmit={submit}>
+      <form id={form} onSubmit={submit} onChange={() => { if (error) setError(""); }}>
+        {error && <Alert variant="destructive" style={{ marginBottom: 12 }}>{error}</Alert>}
         {adjusting && product ? <AdjustmentFields product={product} /> : <MasterFields product={product} categories={categories} />}
       </form>
     </Dialog>

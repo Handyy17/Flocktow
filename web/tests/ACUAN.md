@@ -354,3 +354,39 @@ interaksi, termasuk nama sepanjang 100 karakter di ponsel, daftar lebih
 dari sepuluh host, jam perangkat yang keliru, koreksi dari dua tab,
 pengulangan setelah respons hilang dan fokus keyboard saat simpan ditolak.
 Kedua suite tidak menulis ke Supabase Cloud.
+
+## Tahap 6C.1 · Komponen UI/UX
+
+[Acuan React 6C.1](baselines/win32/branding/ui-6c1/) dipisahkan dari gambar
+HTML asli dan branding sebelumnya. Periksa topbar, sidebar, dan halaman
+yang kehilangan tombol duplikat pada Chromium Windows, 1440×900, 1024×768,
+dan 390×844, tema gelap dan terang. `konfirmasi-*` merekam dialog reset
+demo; `toast-*` merekam hasil reset pada enam kombinasi itu. Cuplikan
+komponen yang tidak terpengaruh, seperti formulir host dan tampilan login
+awal, masih memakai acuan sebelumnya. Cuplikan dialog Smart Import,
+Riwayat Import, dan Undo dari fixture SQL memakai acuan React 6C.1 untuk
+menjaga gambar acuan HTML tetap utuh.
+
+Skenario browser juga memeriksa fokus awal Batal, fokus kembali saat
+Escape, konfirmasi Penjualan dari formulir yang tetap terbuka, penghapusan
+sekali saat permintaan masih berjalan, tema lintas React/HTML, serta
+penolakan reset dari UI akun Supabase. Jalankan `pnpm exec playwright test`
+dan `pnpm test:expenses`, `pnpm test:assets`, `pnpm test:attendance`
+bergantian dengan direktori build yang sama. `pnpm test:local` menjalankan
+regresi Inventaris, Penjualan dan Impor pada klaster sekali pakai yang sudah
+disiapkan dan menggunakan build standar `.next`; rangkaian tes ini tidak
+menggunakan Supabase Cloud.
+
+Build produksi `.next-ui` lulus **138/138** Playwright HTML/demo (49 acuan,
+61 branding, 28 Next.js), **32/32** Operasional/Owner, **14/14** Investasi
+dan **15/15** Absensi. Di klaster uji, **607/607** pgTAP dan **53/53**
+Playwright Inventaris, Penjualan, dan Impor lulus pada putaran akhir.
+Putaran akhir tidak memperbarui gambar acuan.
+
+Regresi klaster uji juga menemukan kegagalan sporadis pada dua panggilan
+`flocktow_create_sale` identik yang dikirim bersamaan. Salah satu panggilan
+dapat menerima `23505` pada nomor pesanan, walau keduanya diharapkan
+mengembalikan ID pesanan yang sama. Skenario ini memanggil RPC langsung;
+[definisi SQL Penjualan](../../supabase/migrations/20261222010000_sales.sql#L167-L182)
+belum diubah di 6C.1. Skenario lulus pada putaran akhir dan pada lima
+pengulangan terarah berikutnya.

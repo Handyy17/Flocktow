@@ -15,7 +15,7 @@ export const salesExamples = [
 export async function salesScreens(page: Page, suffix: string) {
   await expect(page.locator(".topbar h1")).toHaveText(["Penjualan"]);
   await expect(page.locator(".metric")).toHaveText(["Rp139.000", "Rp128.000", "Rp11.000", "7,9%"]);
-  await expect(page.locator(".toast")).toHaveCount(0);
+  await expect(page.locator(".toast, [data-sonner-toast]")).toHaveCount(0);
   await catalogScreens(page, "penjualan", suffix);
   if (suffix !== "1440-dark") return;
 

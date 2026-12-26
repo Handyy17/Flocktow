@@ -8,6 +8,7 @@ import { Shell } from "@/components/shell";
 import { Pager, Table, type Column } from "@/components/table";
 import { useWorkspace } from "@/components/workspace";
 import { BusinessAlert } from "@/features/auth/business-alert";
+import { notify } from "@/lib/notifications";
 import { getRange } from "@/features/dashboard/model";
 import { downloadCsv } from "@/lib/csv";
 import { dateFmt, number, today } from "@/lib/format";
@@ -49,7 +50,7 @@ function WeeklySchedule({ hosts, day }: { hosts: Host[]; day: string }) {
 }
 
 export function AttendancePage({ businessId, hosts, records, serverTime }: AttendanceData) {
-  const { stats, period, toast } = useWorkspace();
+  const { stats, period } = useWorkspace();
   const router = useRouter();
   const [now, setNow] = useState(serverTime);
   const day = today(new Date(now));
@@ -107,27 +108,27 @@ export function AttendancePage({ businessId, hosts, records, serverTime }: Atten
     const parsed = attendanceCommand.safeParse(input);
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
-      return toast(["custom", "too_small"].includes(issue.code) ? issue.message : "Periksa data host, jadwal dan waktu absensi.", true);
+      return notify.error(["custom", "too_small"].includes(issue.code) ? issue.message : "Periksa data host, jadwal dan waktu absensi.");
     }
     const cmd = parsed.data;
     if ("checkIn" in cmd) {
       if (selection?.kind !== "entry") return;
       const shift = cmd.kind === "record" ? selection.hosts.find(h => h.id === cmd.hostId) : selection.record;
       const date = cmd.kind === "record" ? cmd.date : selection.record?.date;
-      if (!shift || !date) return toast("Data absensi berubah. Muat ulang sebelum menyimpan.", true);
-      if ("days" in shift && !shift.days.includes(weekday(date))) return toast("Host tidak terjadwal pada tanggal ini.", true);
-      if (!fitsShift(date, shift, cmd)) return toast("Jam kehadiran tidak sesuai tanggal shift.", true);
+      if (!shift || !date) return notify.error("Data absensi berubah. Muat ulang sebelum menyimpan.");
+      if ("days" in shift && !shift.days.includes(weekday(date))) return notify.error("Host tidak terjadwal pada tanggal ini.");
+      if (!fitsShift(date, shift, cmd)) return notify.error("Jam kehadiran tidak sesuai tanggal shift.");
     }
     locked.current = true;
     setBusy(true);
     try {
       const result = await saveAttendance(businessId, cmd);
-      if (result.error) return toast(result.error, true);
+      if (result.error) return notify.error(result.error);
       setSelection(undefined);
-      toast(cmd.kind === "correct" ? "Koreksi dan riwayat berhasil disimpan." :
+      notify.success(cmd.kind === "correct" ? "Koreksi dan riwayat berhasil disimpan." :
         cmd.kind === "record" ? "Absensi berhasil dicatat." : "Data host dan shift berhasil disimpan.");
       channel.current?.postMessage("changed");
-    } catch { toast("Penyimpanan belum dapat dikonfirmasi. Periksa daftar atau coba lagi dengan formulir yang sama.", true); }
+    } catch { notify.error("Penyimpanan belum dapat dikonfirmasi. Periksa daftar atau coba lagi dengan formulir yang sama."); }
     finally { locked.current = false; setBusy(false); }
   }
   const columns: Column<Attendance>[] = [
@@ -161,9 +162,8 @@ export function AttendancePage({ businessId, hosts, records, serverTime }: Atten
         <Heading title="Riwayat Absensi" subtitle="Kehadiran dipisahkan dari sesi live"><div className="flex wrap">
           <button className="btn" onClick={() => {
             downloadCsv("flocktow_rekap_absensi.csv", attendanceCsv(rows, names, now));
-            toast("CSV berhasil disiapkan untuk diunduh.");
+            notify.info("CSV berhasil disiapkan untuk diunduh.");
           }}><Icon name="download" size={15} /> Ekspor Rekap</button>
-          <button className="btn primary" disabled={busy} onClick={manage}><Icon name="plus" size={15} /> Kelola Host</button>
         </div></Heading>
         <div className="toolbar">
           <select className="sel" aria-label="Semua host" data-filter="attHost" value={filters.hostId} onChange={e => filter({ ...filters, hostId: e.target.value })}>

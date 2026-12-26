@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Dialog } from "@/components/dialog";
 import { Icon } from "@/components/icon";
+import { Alert } from "@/components/ui/alert";
 import { useWorkspace } from "@/components/workspace";
+import { notify } from "@/lib/notifications";
 import type { StockProduct } from "../inventory/model";
 import { detect, type Sheet, type Worksheet } from "./detect";
 import { review, type Choices } from "./normalize";
@@ -63,7 +65,7 @@ function Help({ pending }: { pending: number }) {
 export function SmartImport({ business, data, products, close, csv, done }: {
   business: string; data: ImportData; products: StockProduct[]; close: () => void; csv: () => void; done: () => void;
 }) {
-  const { currentDay, toast, setPeriod, setDates } = useWorkspace();
+  const { currentDay, setPeriod, setDates } = useWorkspace();
   const router = useRouter();
   const picker = useRef<HTMLInputElement>(null), worker = useRef<Worker | null>(null);
   const nextFile = useRef(1), session = useRef<string | null>(null), saving = useRef(false);
@@ -99,7 +101,7 @@ export function SmartImport({ business, data, products, close, csv, done }: {
   async function load(files: File[]) {
     if (busy || !files.length) return;
     const rows = sheets.filter(s => !s.sample);
-    if (files.length + new Set(rows.map(s => s.fileId)).size > 50) return toast("Pilih maksimal 50 file.", true);
+    if (files.length + new Set(rows.map(s => s.fileId)).size > 50) return setError("Pilih maksimal 50 file.");
     resetSession();
     if (sample) setChoices(new Map());
     const failed = problems.slice();
@@ -128,6 +130,7 @@ export function SmartImport({ business, data, products, close, csv, done }: {
     setError("");
     session.current ??= crypto.randomUUID();
     const files = [...new Map(plan.active.map(s => [s.fileId, s.file])).values()];
+    const id = notify.loading("Sedang menyimpan Smart Import…");
     try {
       const { recovered } = await upload({ business, revision: data.revision, session: session.current }, files, plan.changes, setBusy);
       if (recovered) router.refresh();
@@ -138,18 +141,19 @@ export function SmartImport({ business, data, products, close, csv, done }: {
         done();
       }
       close();
-      toast(`Impor berhasil · ${plan.created} baru, ${plan.updated} diperbarui, ${plan.pending} menunggu pesanan. Stok tetap.`);
+      notify.success(`Impor berhasil · ${plan.created} baru, ${plan.updated} diperbarui, ${plan.pending} menunggu pesanan. Stok tetap.`, { id });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Periksa status penyimpanan impor.";
       setError(message);
-      toast(message, true);
+      notify.error("Penyimpanan Smart Import belum dapat dikonfirmasi.", { id });
     } finally {
       saving.current = false;
       setBusy("");
     }
   }
   return <Dialog wide title="Smart Import" close={dismiss} footer={<>
-    <span id="siFooter" className="muted" role="status">{busy || error || footer}</span>
+    {error ? <Alert id="siFooter" variant="destructive">{error}</Alert>
+      : <span id="siFooter" className="muted" role="status">{busy || footer}</span>}
     <button className="btn" onClick={dismiss}>Batal</button>
     <button className="btn primary" id="siConfirm" disabled={disabled} onClick={commit}><Icon name="check" size={15} /> Konfirmasi Impor</button>
   </>}>
@@ -167,9 +171,9 @@ export function SmartImport({ business, data, products, close, csv, done }: {
       </button>
       <div id="siBusy" role="status">{busy}</div>
       <div id="siFilesList">
-        {problems.map((problem,i) => <div key={i} className="siProblem">{problem}{" "}
+        {problems.map((problem,i) => <Alert key={i} className="siProblem" variant="destructive">{problem}{" "}
           <button className="btn" data-problem={i} onClick={() => setProblems(problems.filter((_,j) => i !== j))}>Hapus</button>
-        </div>)}
+        </Alert>)}
         <Sheets sheets={sheets} stores={data.stores} remove={id => update(sheets.filter(sh => sh.fileId !== id))}
           update={(i, change) => update(sheets.map((sh,j) => i === j ? { ...sh, ...change } : sh))} />
       </div>
@@ -178,7 +182,7 @@ export function SmartImport({ business, data, products, close, csv, done }: {
           <button className="btn ghost" data-sample="1" onClick={() => {
             const product = products.find(p => p.active);
             if (product) update(simulation(product.sku, currentDay, data.stores));
-            else toast("Simulasi memerlukan satu produk aktif.", true);
+            else notify.warning("Simulasi memerlukan satu produk aktif.");
           }}>Lihat simulasi impor <Icon name="arrow-right" size={14} /></button>
         </div> : <>
           <MatchProducts plan={plan} choices={choices} products={products}

@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { snapshot } from "./screens";
+import { screenshotName, snapshot } from "./screens";
 
 export const attendanceNote = "Jam kerja mengikuti WIB. Shift malam dihitung pada tanggal mulai. Koreksi absensi menyimpan alasan dan riwayat perubahan.";
 
@@ -11,7 +11,7 @@ export async function attendanceScreens(page: Page, suffix: string) {
   await expect(page.getByText("Jadwal berulang untuk pekan 14 Des 2026 – 20 Des 2026")).toBeVisible();
   await page.screenshot({ fullPage: true, animations: "disabled" });
   await snapshot(page, `absensi-${suffix}`);
-  await expect(page).toHaveScreenshot(`absensi-full-${suffix}.png`, { fullPage: true });
+  await expect(page).toHaveScreenshot(screenshotName(`absensi-full-${suffix}`), { fullPage: true });
 
   await page.getByRole("button", { name: "Kelola Host", exact: true }).first().click();
   await expect(page.getByRole("dialog")).toContainText("Kelola Host & Shift");

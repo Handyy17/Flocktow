@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Heading, Kpi } from "@/components/panels";
 import { ProductDetails } from "@/features/inventory/details";
 import { useWorkspace } from "@/components/workspace";
+import { notify } from "@/lib/notifications";
 import { dateFmt, money, number, percent } from "@/lib/format";
 import { navigate } from "@/lib/navigation";
 import { TrendChart } from "./chart";
@@ -63,14 +64,14 @@ function PlatformRevenue() {
 }
 
 function BestSellers() {
-  const { stats, data, toast, demo } = useWorkspace();
+  const { stats, data, demo } = useWorkspace();
   const [rank, setRank] = useState<"unit" | "revenue">("unit");
   const [selected, setSelected] = useState<Product>();
   const rows = ranking(stats.orders, rank);
   function detail(id: string) {
     const product = data.products.find(p => p.id === id);
     if (product) setSelected(product);
-    else toast("Data tidak ditemukan.", true);
+    else notify.warning("Data tidak ditemukan.");
   }
   return (
     <section className="card panel">

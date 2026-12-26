@@ -11,14 +11,16 @@ const november: [string, string] = ["2026-11-01", "2026-11-30"];
 const summary = metrics(demo, november);
 
 describe("Acuan demo HTML inventaris", () => {
-  it("mempertahankan aturan CSS asli setelah pemformatan", () => {
+  it("mempertahankan aturan CSS asli selain renderer toast React", () => {
     const html = readFileSync("../index.html", "utf8");
     const css = readFileSync("src/styles/flocktow.css", "utf8");
     // The committed stylesheet is indented. Keep descendant combinators and
     // spaces inside values (including calc), normalize only formatting tokens.
     const normalize = (source: string) => source.trim().replaceAll("\r\n", "\n")
       .replace(/\s*([,;{}])\s*/g, "$1").replace(/:\s+/g, ":").replace(/\s+!important/g, "!important");
-    expect(normalize(css)).toEqual(normalize(html.split("<style>")[1].split("</style>")[0]));
+    const original = html.split("<style>")[1].split("</style>")[0]
+      .replace(/\.toast(?:box|\.err)?\s*\{[^}]*\}/g, "");
+    expect(normalize(css)).toEqual(normalize(original));
   });
   it("memuat katalog, biaya, dan data demo yang valid", () => {
     expect(dashboardSchema.parse(demo)).toEqual(demo);

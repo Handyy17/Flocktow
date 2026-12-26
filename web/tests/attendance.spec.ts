@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { toastMessage } from "./feedback";
 import { test } from "./browser";
 import { prepare, sizes, themes, type Theme } from "./screens";
 import { attendanceScreens } from "./attendance-screens";
@@ -41,7 +42,7 @@ for (const size of sizes) for (const theme of themes) {
   });
 }
 
-const errorToast = (page: Page) => page.locator(".toast.err").last();
+const errorToast = (page: Page) => toastMessage(page, "error").first();
 const table = (page: Page) => page.locator(".content .panel").first().locator("tbody");
 async function setStatus(page: Page, status: string) {
   await dialog(page).getByLabel("Status").selectOption(status);
@@ -115,6 +116,9 @@ test("Absensi berjalan, lima menit toleransi, duplikasi dan riwayat sebelum/sesu
   await page.getByLabel("Check-in (WIB)").fill("2026-12-19T12:01");
   await submit(page).click();
   await expect(errorToast(page)).toContainText("masa depan");
+  const futureError = toastMessage(page, "error").filter({ hasText: "masa depan" });
+  await futureError.getByRole("button", { name: "Tutup pemberitahuan" }).click();
+  await expect(futureError).toHaveCount(0);
   expect((await (await request.get(`${api}state`)).json()).commands).toHaveLength(0);
   await page.getByLabel("Check-in (WIB)").fill("2026-12-19T09:06");
   await expect(page.getByLabel("Check-out (WIB)")).toBeDisabled();
@@ -298,7 +302,7 @@ test("Breakpoint 850, 760 dan 420: dialog, gulir tabel, tema serta akses keyboar
     await page.keyboard.press("Escape");
     await expect(manage(page)).toBeFocused();
   }
-  await page.getByLabel("Pengaturan tampilan").click();
-  await page.getByText("Light mode").click();
+  await expect(page.getByRole("button", { name: "Pengaturan demo" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Aktifkan tema terang" }).click();
   await expect(page.locator("body")).toHaveClass(/light/);
 });

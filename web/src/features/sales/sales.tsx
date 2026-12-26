@@ -8,6 +8,8 @@ import { Shell } from "@/components/shell";
 import { Pager, Table } from "@/components/table";
 import { useWorkspace } from "@/components/workspace";
 import { BusinessAlert } from "@/features/auth/business-alert";
+import { useConfirmation } from "@/components/confirm-dialog";
+import { notify } from "@/lib/notifications";
 import { getRange, platforms } from "@/features/dashboard/model";
 import { ImportHistory } from "@/features/import-history/dialog";
 import type { Batch } from "@/features/import-history/model";
@@ -64,7 +66,8 @@ function ImportSummary({ rows }: { rows: SalesRow[] }) {
 }
 
 export function Sales({ businessId, products, orders, imports, initial }: SalesData & { initial: Filters }) {
-  const { currentDay, period, setPeriod, stats, toast } = useWorkspace();
+  const { currentDay, period, setPeriod, stats } = useWorkspace();
+  const confirm = useConfirmation();
   const [filters, setFilters] = useState(initial);
   const [index, setIndex] = useState(1);
   const [selection, setSelection] = useState<Selection>();
@@ -85,7 +88,7 @@ export function Sales({ businessId, products, orders, imports, initial }: SalesD
   const open = (target: Selection) => { if (!locked.current) setSelection(target); };
   const close = () => { if (!locked.current) setSelection(undefined); };
   function add() {
-    if (!active.length) return toast("Tambahkan produk aktif di Data Stok terlebih dahulu.", true);
+    if (!active.length) return notify.error("Tambahkan produk aktif di Data Stok terlebih dahulu.");
     open({ kind: "create" });
   }
   function filter(next: Filters) {
@@ -118,33 +121,37 @@ export function Sales({ businessId, products, orders, imports, initial }: SalesD
   async function save(value: unknown, message: string) {
     if (locked.current) return;
     const parsed = saleCommand.safeParse(value);
-    if (!parsed.success) return toast("Periksa kembali tanggal, nama customer, jumlah, dan nominal pesanan.", true);
+    if (!parsed.success) return notify.error("Periksa kembali tanggal, nama customer, jumlah, dan nominal pesanan.");
     locked.current = true;
     setBusy(true);
     try {
       const result = await saveSale(businessId, parsed.data);
-      if (result.error) return toast(result.error, true);
+      if (result.error) return notify.error(result.error);
       const command = parsed.data;
       if (selection && command.kind !== "cancel") {
         filter({ ...filters, salesSource: "", salesState: command.order.state === "Selesai" ? "" : command.order.state });
       }
       setSelection(undefined);
-      toast(message);
+      notify.success(message);
     } catch {
-      toast("Penyimpanan belum dapat dikonfirmasi. Periksa daftar sebelum membuat pesanan baru.", true);
+      notify.error("Penyimpanan belum dapat dikonfirmasi. Periksa daftar sebelum membuat pesanan baru.");
     } finally {
       locked.current = false;
       setBusy(false);
     }
   }
   function cancel(sale: Sale) {
-    if (!locked.current && confirm("Batalkan pesanan dan kembalikan stok terpakai?")) {
-      void save({ kind: "cancel", id: sale.id, version: sale.version }, "Pesanan dibatalkan dan stok disesuaikan.");
-    }
+    if (locked.current) return;
+    confirm({
+      title: "Batalkan pesanan?",
+      description: `Pesanan ${sale.number} akan dibatalkan. Stok yang terpakai akan dikembalikan dan riwayat transaksi tetap tersimpan.`,
+      actionLabel: "Batalkan Pesanan", destructive: true,
+      run: () => save({ kind: "cancel", id: sale.id, version: sale.version }, "Pesanan dibatalkan dan stok disesuaikan."),
+    });
   }
   function download() {
     downloadCsv("flocktow_penjualan.csv", salesCsv(rows));
-    toast("CSV berhasil disiapkan untuk diunduh.");
+    notify.info("CSV berhasil disiapkan untuk diunduh.");
   }
   return (
     <>
@@ -171,7 +178,6 @@ export function Sales({ businessId, products, orders, imports, initial }: SalesD
             <button className="btn" title={imports ? "Riwayat Supabase uji" : "Pratinjau demo lokal"}
               onClick={() => imports ? open({ kind: "history" }) : preview("riwayat")}><Icon name="history" size={14} /> Riwayat Import</button>
             <button className="btn" onClick={download} disabled={["Draft", "Batal"].includes(filters.salesState)}><Icon name="download" size={14} /> Ekspor CSV</button>
-            <button className="btn primary" disabled={busy} onClick={add}><Icon name="plus" size={15} /> Tambah Penjualan</button>
           </div>
           <ImportSummary rows={rows} />
           <Table key={JSON.stringify([range, filters, page])} rows={rows.slice((page - 1) * 10, page * 10)}

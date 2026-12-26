@@ -8,6 +8,7 @@ import { Shell } from "@/components/shell";
 import { useWorkspace } from "@/components/workspace";
 import { BusinessAlert } from "@/features/auth/business-alert";
 import { money, number } from "@/lib/format";
+import { notify } from "@/lib/notifications";
 import { sum } from "../dashboard/model";
 import { ProductDetails } from "./details";
 import { Scanner, StockForm, type Selection } from "./forms";
@@ -34,7 +35,7 @@ export function StockNotice({ loading, message, reload }: {
 }
 
 export function Stock({ catalog, edit }: { catalog: Inventory; edit?: string }) {
-  const { data, toast } = useWorkspace();
+  const { data } = useWorkspace();
   const router = useRouter();
   const [loading, start] = useTransition();
   const requested = useRef(false);
@@ -45,9 +46,9 @@ export function Stock({ catalog, edit }: { catalog: Inventory; edit?: string }) 
   useEffect(() => {
     if (loading || !requested.current) return;
     requested.current = false;
-    if (catalog.mode === "error") toast(`Gagal sinkronisasi stok: ${catalog.message}`, true);
-    else if (catalog.mode === "supabase") toast("Data Stok berhasil disinkronkan dari Supabase.");
-  }, [catalog, loading, toast]);
+    if (catalog.mode === "error") notify.error(`Gagal sinkronisasi stok: ${catalog.message}`);
+    else if (catalog.mode === "supabase") notify.success("Data Stok berhasil disinkronkan dari Supabase.");
+  }, [catalog, loading]);
 
   if (catalog.mode === "error") {
     return <StockNotice loading={loading} message={catalog.message} reload={reload} />;

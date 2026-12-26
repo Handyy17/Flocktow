@@ -3,8 +3,8 @@ import { Table, Pager, type Column } from "@/components/table";
 import { downloadCsv } from "@/lib/csv";
 import { Icon } from "@/components/icon";
 import { Heading } from "@/components/panels";
-import { useWorkspace } from "@/components/workspace";
 import { dateTime, money, number } from "@/lib/format";
+import { notify } from "@/lib/notifications";
 import { StockBadge } from "./details";
 import type { Selection } from "./forms";
 import { stockCsv, stockStatus, type Movement, type StockProduct } from "./model";
@@ -64,7 +64,6 @@ export function StockTables({ products, movements, categories, open, reload, loa
   products: StockProduct[]; movements: Movement[]; categories: string[]; open: (target: Selection) => void;
   reload: () => void; loading: boolean; demo: boolean;
 }) {
-  const { toast } = useWorkspace();
   const [filters, setFilters] = useState(defaults);
   const [index, setIndex] = useState(1);
   const search = filters.stockSearch.toLowerCase();
@@ -91,7 +90,7 @@ export function StockTables({ products, movements, categories, open, reload, loa
   }
   function download() {
     downloadCsv("flocktow_stok.csv", stockCsv(filtered));
-    toast("CSV berhasil disiapkan untuk diunduh.");
+    notify.info("CSV berhasil disiapkan untuk diunduh.");
   }
   return (
     <>
@@ -101,7 +100,6 @@ export function StockTables({ products, movements, categories, open, reload, loa
           <div className="flex wrap">
             <button className="btn" onClick={() => open({ kind: "scan" })}><Icon name="scan-line" size={15} /> Scan Barcode</button>
             <button className="btn" onClick={download}><Icon name="download" size={15} /> Ekspor CSV</button>
-            <button className="btn primary" onClick={() => open({ kind: "create" })}><Icon name="plus" size={15} /> Tambah Produk</button>
             <button className="btn" onClick={reload} disabled={loading}><Icon name="refresh-cw" size={15} /> Refresh Supabase</button>
           </div>
         </Heading>

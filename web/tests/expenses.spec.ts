@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { test } from "./browser";
 import { prepare, sizes, themes } from "./screens";
 import { expenseScreens } from "./expense-screens";
+import { confirmation, toastMessage } from "./feedback";
 
 const api = "http://127.0.0.1:54321/test/";
 test.beforeEach(async ({ request }) => { await request.post(`${api}reset`); });
@@ -82,11 +83,31 @@ test("Tambah, edit, hapus terkonfirmasi dan lampiran tetap lokal", async ({ page
   await page.getByLabel("Status Pembayaran").selectOption("Lunas");
   await page.getByRole("button", { name: "Simpan", exact: true }).click();
   await expect(row).toContainText("Lunas");
-  page.once("dialog", d => d.dismiss());
   await row.getByTitle("Hapus").click();
+  await confirmation(page).getByRole("button", { name: "Batal", exact: true }).click();
   await expect(row).toContainText("Biaya uji baru");
-  page.once("dialog", d => d.accept());
   await row.getByTitle("Hapus").click();
+  const dialog = confirmation(page);
+  // Hold the browser response after the server executes so double activation
+  // and Escape are exercised while the confirmation is still pending.
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/operasional", async route => {
+    if (route.request().method() !== "POST") return route.continue();
+    const response = await route.fetch({ maxRedirects: 0 });
+    await held;
+    await route.fulfill({ response });
+  });
+  try {
+    await dialog.getByRole("button", { name: "Hapus Pengeluaran", exact: true }).click();
+    const pending = dialog.getByRole("button", { name: "Memproses…" });
+    await expect(pending).toBeDisabled();
+    await pending.press("Enter");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeVisible();
+  } finally {
+    release();
+  }
   await expect(page.locator(".empty")).toBeVisible();
   expect((await (await request.get(`${api}state`)).json()).commands).toHaveLength(3);
 });
@@ -95,11 +116,11 @@ test("Konflik dan akun berubah menahan simpan; gagal baca tidak memakai demo", a
   await page.locator("tbody [data-action=edit]").first().click();
   await request.post(`${api}control`, { data: { conflict: true } });
   await page.getByRole("button", { name: "Simpan", exact: true }).click();
-  await expect(page.locator(".toast.err")).toContainText("berubah di sesi lain");
+  await expect(toastMessage(page, "error")).toContainText("berubah di sesi lain");
   await expect(page.getByRole("dialog")).toBeVisible();
   await request.post(`${api}control`, { data: { changedOwner: true } });
   await page.getByRole("button", { name: "Simpan", exact: true }).click();
-  await expect(page.locator(".toast.err").last()).toContainText("Akun atau bisnis berubah");
+  await expect(toastMessage(page, "error").filter({ hasText: "Akun atau bisnis berubah" })).toBeVisible();
   expect((await (await request.get(`${api}state`)).json()).commands).toHaveLength(1);
   await request.post(`${api}control`, { data: { failing: true } });
   await page.reload();
@@ -130,7 +151,7 @@ test("Respons simpan hilang: retry formulir mempertahankan identitas permintaan"
   await page.getByLabel("Nominal (Rp)").fill("1000");
   await request.post(`${api}control`, { data: { responseLost: true } });
   await page.getByRole("button", { name: "Simpan", exact: true }).click();
-  await expect(page.locator(".toast.err")).toContainText("belum dapat disimpan");
+  await expect(toastMessage(page, "error")).toContainText("belum dapat disimpan");
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "Simpan", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -173,7 +194,7 @@ test("Dua tab: penyegaran silang mempertahankan formulir lama untuk pemeriksaan 
   await page.getByRole("button", { name: "Simpan", exact: true }).click();
   await expect(other.locator("tbody")).toContainText("Perubahan tab pertama");
   await other.getByRole("button", { name: "Simpan", exact: true }).click();
-  await expect(other.locator(".toast.err")).toContainText("berubah di sesi lain");
+  await expect(toastMessage(other, "error")).toContainText("berubah di sesi lain");
   await expect(other.getByRole("dialog")).toBeVisible();
   await other.close();
 });

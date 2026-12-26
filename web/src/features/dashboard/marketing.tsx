@@ -7,6 +7,8 @@ import {
 import { Detail, DetailActions, Dialog } from "@/components/dialog";
 import { Icon } from "@/components/icon";
 import { useWorkspace } from "@/components/workspace";
+import { useConfirmation } from "@/components/confirm-dialog";
+import { notify } from "@/lib/notifications";
 import { dateFmt, money, number } from "@/lib/format";
 import { CampaignForm } from "./campaign-form";
 import { adPlatforms, campaignStates, sum, type Campaign } from "./model";
@@ -56,7 +58,8 @@ type Selection = { mode: "detail" | "edit" | "metrics"; campaign: Campaign } | {
 
 function CampaignTable({ select }: { select: (selection: Selection) => void }) {
   "use no memo"; // TanStack Table v8 mutates the table instance when filters change.
-  const { stats, data, saveCampaigns, toast } = useWorkspace();
+  const { stats, saveCampaigns } = useWorkspace();
+  const confirm = useConfirmation();
   // eslint-disable-next-line react-hooks/incompatible-library -- Table stays in this non-memoized component.
   const table = useReactTable({
     data: stats.campaigns, columns, getRowId: c => c.id,
@@ -64,10 +67,17 @@ function CampaignTable({ select }: { select: (selection: Selection) => void }) {
     getFilteredRowModel: getFilteredRowModel(), enableSortingRemoval: false, sortDescFirst: false,
   });
   const rows = table.getRowModel().rows;
-  function remove(id: string) {
-    if (confirm("Hapus campaign ini?") && saveCampaigns(data.campaigns.filter(c => c.id !== id))) {
-      toast("Data berhasil dihapus.");
-    }
+  function remove(campaign: Campaign) {
+    confirm({
+      title: "Hapus campaign?",
+      description: `Campaign ${campaign.name} dan metriknya akan dihapus dari data demo lokal.`,
+      actionLabel: "Hapus Campaign", destructive: true,
+      run: () => {
+        if (saveCampaigns(current => current.filter(c => c.id !== campaign.id))) {
+          notify.success("Campaign berhasil dihapus.");
+        }
+      },
+    });
   }
   function filter(id: string, first: string, options: readonly string[]) {
     const column = table.getColumn(id);
@@ -95,7 +105,6 @@ function CampaignTable({ select }: { select: (selection: Selection) => void }) {
                 const sort = () => {
                   if (rows.length < 2) return;
                   column.toggleSorting();
-                  toast(`Tabel diurutkan berdasarkan ${label}`);
                 };
                 return (
                   <th key={column.id} className={i >= 4 ? "right" : ""} onClick={sort} tabIndex={0}
@@ -124,7 +133,7 @@ function CampaignTable({ select }: { select: (selection: Selection) => void }) {
                   <div className="actions">
                     <button className="action" title="Detail" onClick={() => select({ mode: "detail", campaign: c })}><Icon name="eye" size={13} /></button>
                     <button className="action" title="Edit" onClick={() => select({ mode: "edit", campaign: c })}><Icon name="edit" size={13} /></button>
-                    <button className="action" title="Hapus" onClick={() => remove(c.id)}><Icon name="trash" size={13} /></button>
+                     <button className="action" title="Hapus" onClick={() => remove(c)}><Icon name="trash" size={13} /></button>
                   </div>
                 </td>
               </tr>
@@ -163,13 +172,13 @@ function CampaignDetails({ campaign: c, edit, close }: { campaign: Campaign; edi
 }
 
 export function Marketing() {
-  const { stats, data, toast } = useWorkspace();
+  const { stats, data } = useWorkspace();
   const [selected, select] = useState<Selection>();
   const close = () => select(undefined);
   function inputMetrics() {
     const first = data.campaigns[0];
     if (first) select({ mode: "metrics", campaign: first });
-    else toast("Buat campaign dahulu.", true);
+    else notify.warning("Buat campaign dahulu.");
   }
   return (
     <section className="card panel" style={{ marginBottom: 18 }}>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Alert } from "@/components/ui/alert";
 import { menuFrom, type Menu } from "@/lib/navigation";
 import { login } from "./actions";
 
@@ -67,9 +68,10 @@ export function LoginForm({ loggedOut, destination }: { loggedOut: boolean; dest
       <button className="auth-submit" type="submit" id="authSubmit" disabled={busy}>
         {busy ? "Memproses..." : "Masuk ke Dashboard"}
       </button>
-      <div id="authMessage" className={`auth-message${error ? " error" : ""}`} role="status" aria-live="polite">
-        {busy ? "Memverifikasi email dan password..." : error || prompt}
-      </div>
+      {error ? <Alert id="authMessage" className="auth-message error" variant="destructive">{error}</Alert>
+        : <div id="authMessage" className="auth-message" role="status">
+          {busy ? "Memverifikasi email dan password..." : prompt}
+        </div>}
     </form>
   );
 }
