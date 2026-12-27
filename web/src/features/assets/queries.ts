@@ -1,10 +1,11 @@
 import "server-only";
+import { cache } from "react";
 import { requireSession } from "@/features/auth/session";
-import { allRows, ownerBusiness, type Client } from "@/features/inventory/queries";
+import { allRows, readBusiness, type Client } from "@/features/inventory/queries";
 import { annualDepreciation, sumAssetCents } from "./depreciation";
 import { assetRow, type AssetsData } from "./model";
 
-export async function businessAssets(client: Client, businessId: string) {
+export const businessAssets = cache(async (client: Client, businessId: string) => {
   const rows = await allRows(start => client.from("assets")
     .select("business_id,id,number:asset_number,version,date:purchase_date,name,category,location,cost,residual,life,status", { count: "exact" })
     .eq("business_id", businessId).is("deleted_at", null).order("purchase_date", { ascending: false }).order("asset_number")
@@ -18,13 +19,13 @@ export async function businessAssets(client: Client, businessId: string) {
   }
   sumAssetCents(assets, a => a.cost);
   return assets;
-}
+});
 
 export async function assetsData(): Promise<AssetsData | { error: string }> {
   const { account, client } = await requireSession("investasi");
   if (!client) return { error: "Investasi & Aset memerlukan sesi Owner." };
   try {
-    const owner = await ownerBusiness(client, account.id);
+    const owner = await readBusiness(client, account.id);
     if (!owner.business) return { error: owner.error };
     const businessId = owner.business.id;
     const assets = await businessAssets(client, businessId);

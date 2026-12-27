@@ -1,9 +1,13 @@
 import "server-only";
+import { cache } from "react";
 import { requireSession } from "@/features/auth/session";
-import { allRows, ownerBusiness, type Client } from "@/features/inventory/queries";
+import { allRows, readBusiness, type Client } from "@/features/inventory/queries";
+import { initialRevision } from "@/features/smart-import/queries";
 import { expenseRow, expenseSummary, type ExpensesData } from "./model";
 
-export async function businessExpenses(client: Client, businessId: string) {
+export const businessExpenses = cache(async (client: Client, businessId: string) => {
+  // Operasional remains usable if only the sidebar's revision check fails.
+  await initialRevision(client, businessId).catch(() => undefined);
   const rows = await allRows(start => client.from("operating_expense_entries")
     .select("business_id,id,recordId:record_id,number,source,version,date:expense_date,category,description,amount,status,method,store:store_id,platform", { count: "exact" })
     .eq("business_id", businessId).order("expense_date", { ascending: false }).order("id").range(start, start + 999));
@@ -13,13 +17,13 @@ export async function businessExpenses(client: Client, businessId: string) {
   });
   if (new Set(expenses.map(e => e.id)).size !== expenses.length) throw Error("Data rangkap.");
   return expenses;
-}
+});
 
 export async function expensesData(): Promise<ExpensesData | { error: string }> {
   const { account, client } = await requireSession("operasional");
   if (!client) return { error: "Operasional Supabase memerlukan sesi Owner." };
   try {
-    const result = await ownerBusiness(client, account.id);
+    const result = await readBusiness(client, account.id);
     if (!result.business) return { error: result.error };
     const businessId = result.business.id;
     const expenses = await businessExpenses(client, businessId);

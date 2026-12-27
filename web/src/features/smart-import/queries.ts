@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { currentSession } from "@/features/auth/session";
 import { allRows, ownerBusiness, type Client } from "@/features/inventory/queries";
 import { entry, entryKey, marketplaceOrder, orderKey, report, storeSchema, type Ad, type ImportData } from "./schema";
@@ -24,9 +25,13 @@ export async function importRevision(client: Client, businessId: string) {
   return data?.revision;
 }
 
+// Page and sidebar must start from the same revision, before reading any
+// imported sales or advertising expenses. The final check remains uncached.
+export const initialRevision = cache(importRevision);
+
 // Only confirmed business records. Examples and private upload sessions are
 // never financial inputs, even for accounts that can use Smart Import.
-export async function marketplaceRows(client: Client, businessId: string) {
+export const marketplaceRows = cache(async (client: Client, businessId: string) => {
   const [stores, orders, reports] = await Promise.all([
     allRows(start => client.from("marketplace_stores").select("business_id,id,platform,name", { count: "exact" })
       .eq("business_id", businessId).order("id").range(start, start + 999)),
@@ -61,10 +66,10 @@ export async function marketplaceRows(client: Client, businessId: string) {
     throw Error("Data impor rangkap atau toko tidak sesuai.");
   }
   return { saved, stores: storeSchema.array().parse(stores), rows, ads };
-}
+});
 
 export async function marketplace(client: Client, businessId: string) {
-  const revision = await importRevision(client, businessId);
+  const revision = await initialRevision(client, businessId);
   if (revision === undefined) return;
   const [{ saved, stores, rows }, examples] = await Promise.all([
     marketplaceRows(client, businessId),

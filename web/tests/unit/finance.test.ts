@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildBook } from "../../src/features/finance/book";
-import { cashCsv, cashTotals, filterCash, defaults, previousPeriod, profitForRange, reportRange } from "../../src/features/finance/report";
+import { cashCsv, cashTotals, filterCash, defaults, previousPeriod, profitForRange, profitTotals, reportRange } from "../../src/features/finance/report";
+import { dashboardBook, dashboardMetrics, sidebarSummary } from "../../src/features/dashboard/report";
 import { savedOrder, salesSummary } from "../../src/features/sales/model";
 import { expenseSummary, filterExpenses } from "../../src/features/expenses/model";
 import { assetPeriod } from "../../src/features/assets/model";
@@ -25,6 +26,65 @@ const payment: Settlement = {
   net: 87000, sales: 94000, refund: 5000, adj: 0, fees: 6500, topup: 500, admin: 4000, service: 0, process: 0, transaction: 0,
   affiliate: 0, affAds: 0, shipping: 0, returns: 0,
 };
+
+describe("Dashboard dan sidebar Owner", () => {
+  it("menyamakan semua periode termasuk bulan dengan pencairan saja, piutang, biaya dan penyusutan", () => {
+    const book = buildBook({ stores, rows: [market, payment], assets: assetExamples, expenses: expenseExamples,
+      sales: [sale, { ...sale, source: "flocktow_csv", payStatus: "Belum Lunas", discount: 0.05, fee: 2.11 },
+        { ...sale, state: "Batal" }, { ...sale, state: "Draft", date: "2027-03-01" }] });
+    const dashboard = dashboardBook(book), sidebar = sidebarSummary(book);
+    for (const period of ["latest", "week", "today", "month", "custom"] as const) {
+      const range = reportRange(book, period, "2026-11-19", november);
+      expect(reportRange(dashboard, period, "2026-11-19", november)).toEqual(range);
+      expect(reportRange(sidebar, period, "2026-11-19", november)).toEqual(range);
+      if (period === "latest") expect(range).toEqual(december);
+      const profit = profitForRange(book, range);
+      const { opening, income, out, net, ending } = cashTotals(book.movements, range);
+      const metrics = dashboardMetrics(dashboard, range);
+      expect(metrics.net).toBe(profit.net / 100);
+      expect(metrics.reconciliation.profit).toEqual(profitTotals(book, range));
+      expect(metrics.reconciliation.cash).toMatchObject({ opening, income, out, net, ending });
+      expect(profitTotals(sidebar, range)).toEqual(metrics.reconciliation.profit);
+    }
+    expect(dashboardMetrics(dashboard, november)).toMatchObject({ count: 3, sent: 1, rev: 193999.95 });
+    expect(JSON.stringify(dashboard)).not.toContain(sale.customer);
+    expect(JSON.stringify(sidebar)).not.toContain(sale.items[0].sku);
+    expect(JSON.stringify(sidebar)).not.toContain(market.ref);
+  });
+  it("mengurutkan berdasarkan unit atau omzet dan membagikan diskon sampai satu sen menurut ID produk", () => {
+    const item = sale.items[0];
+    const split = { ...sale, discount: 0.01, items: [
+      { ...item, productId: "a", qty: 2, price: 1 }, { ...item, productId: "b", price: 3 },
+      { ...item, productId: "a", price: 0.5 },
+    ] };
+    const metrics = dashboardMetrics(dashboardBook(buildBook({ ...empty, sales: [split] })), november);
+    expect(metrics.top("unit")).toMatchObject([{ id: "a", qty: 3, rev: 2.5 }, { id: "b", qty: 1, rev: 2.99 }]);
+    expect(metrics.top("revenue")[0].id).toBe("b");
+    expect(metrics.rev).toBe(5.49);
+  });
+  it("mempertahankan total netto, HPP koreksi retur dan jumlah pesanan lintas toko", () => {
+    const returned = { ...market, state: "Retur" as const, items: [{ ...market.items[0], restocked: 1 }] };
+    const rows = [returned, payment, { ...market, store: stores[1].id }, { ...payment, store: stores[1].id, sales: -10, net: -20 }];
+    const book = buildBook({ ...empty, rows, stores });
+    const m = dashboardMetrics(dashboardBook(book), november);
+    expect(m).toMatchObject({ rev: 93990, gross: 18990, count: 2, sent: 2 });
+    expect(m.top("unit")).toMatchObject([{ qty: 4, rev: 93990 }]);
+    expect(m.points("mingguan")).toEqual([{ label: "11-30", revenue: 93990, profit: 18990 }]);
+    expect(m.reconciliation.cash.net).toBe(0);
+    expect(dashboardMetrics(dashboardBook(book), december).reconciliation.cash.net).toBe(8698000);
+  });
+  it("menangani bisnis kosong, dua mutasi searah pada hari yang sama dan bulan kabisat", () => {
+    const book = buildBook(empty);
+    const range = reportRange(sidebarSummary(book), "latest", "2024-02-17", november);
+    expect(range).toEqual(["2024-02-01", "2024-02-29"]);
+    const metrics = dashboardMetrics(dashboardBook(book), range);
+    expect(metrics.top("unit")).toEqual([]);
+    expect(metrics.points("bulanan").map(p => p.profit)).toEqual([0, 0]);
+    const two = dashboardBook(buildBook({ ...empty, sales: [sale, { ...sale, id: "2", fee: 0.01 }] }));
+    expect(two.movements).toHaveLength(2);
+    expect(dashboardMetrics(two, november).reconciliation.cash).toMatchObject({ out: 1, income: 10000000, net: 9999999 });
+  });
+});
 
 describe("Arus kas dan profitabilitas bisnis", () => {
   it("saldo nol, bulan terbaru, periode sebelumnya dan hari kabisat", () => {

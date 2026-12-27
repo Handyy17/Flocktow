@@ -20,6 +20,11 @@ test("Batal konfirmasi mempertahankan formulir Penjualan dan tidak mengirim RPC"
   await signIn(page);
   await expect(page.getByRole("button", { name: "Tambah Penjualan", exact: true })).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Pengaturan demo" })).toHaveCount(0);
+  const dashboard = await page.context().newPage();
+  await dashboard.goto("/dashboard");
+  await expect(dashboard.locator(".metric").last()).toHaveText("Rp-9.286.062");
+  await dashboard.getByRole("button", { name: "Lihat rekonsiliasi laba dan kas" }).click();
+  await expect(dashboard.getByRole("dialog")).toContainText("Rp-68.525.000");
   const row = page.getByRole("row").filter({ hasText: "ORD-FIXTURE" });
   await row.getByTitle("Edit").click();
   const order = page.getByRole("dialog", { name: /Edit Penjualan/ });
@@ -37,6 +42,10 @@ test("Batal konfirmasi mempertahankan formulir Penjualan dan tidak mengirim RPC"
   await dialog.getByRole("button", { name: "Batalkan Pesanan", exact: true }).click();
   await expect(toastMessage(page, "success").filter({ hasText: "Pesanan dibatalkan" })).toBeVisible();
   await expect(page.locator("#orderForm")).toHaveCount(0);
+  await expect(page.locator(".side-profit strong")).toHaveText("Rp-9.311.062");
+  await expect(dashboard.locator(".metric")).toHaveText(["Rp0", "Rp0", "0 order", "Rp-9.311.062"]);
+  await expect(dashboard.getByRole("dialog")).toContainText("Rp-68.575.000");
+  await dashboard.close();
   expect((await (await request.get(`${api}state`)).json()).commands).toEqual([{
     p_business_id: business, p_order_id: "40000000-0000-4000-8000-000000000099", p_version: 1,
   }]);
@@ -112,7 +121,7 @@ test("Izin ditolak, pemilik berbeda atau hasil rangkap menutup akses semua menu 
   await expect(page.locator(".metric")).toHaveCount(4);
   for (const [businessAccess, message] of [["denied", "menolak akses"], ["multiple", "lebih dari satu bisnis"], ["foreign", "tidak cocok"]]) {
     await request.post(`${api}control`, { data: { businessAccess } });
-    for (const menu of ["stok", "penjualan", "operasional", "investasi", "keuangan", "absensi"]) {
+    for (const menu of ["dashboard", "stok", "penjualan", "operasional", "investasi", "keuangan", "absensi"]) {
       await page.goto(`/${menu}`);
       if (menu === "stok") await waitForStock(page, true);
       await expect(page.getByRole("main").getByRole("alert")).toContainText(message);

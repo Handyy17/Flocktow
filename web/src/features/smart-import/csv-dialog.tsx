@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { businessChanged } from "@/components/business-refresh";
 import { Dialog } from "@/components/dialog";
 import { Icon } from "@/components/icon";
 import { Table } from "@/components/table";
@@ -66,6 +67,7 @@ export function CsvDialog({ business, revision, products, orders, close, done }:
     try {
       const result = await upload({ business, revision, session: session.current }, [source.sheet.file], plan.valid, setBusy);
       if (result.recovered) router.refresh();
+      businessChanged("sales");
       const dates = plan.valid.map(o => o.date).sort();
       setDates([dates[0], dates.at(-1)!]);
       setPeriod("custom");

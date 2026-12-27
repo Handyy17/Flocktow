@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { businessChanged } from "@/components/business-refresh";
 import { Dialog } from "@/components/dialog";
 import { Icon } from "@/components/icon";
 import { Alert } from "@/components/ui/alert";
@@ -134,6 +135,7 @@ export function SmartImport({ business, data, products, close, csv, done }: {
     try {
       const { recovered } = await upload({ business, revision: data.revision, session: session.current }, files, plan.changes, setBusy);
       if (recovered) router.refresh();
+      businessChanged("sales");
       const days = plan.preview.map(p => p.order.date).sort();
       if (days.length) {
         setDates([days[0], days.at(-1)!]);

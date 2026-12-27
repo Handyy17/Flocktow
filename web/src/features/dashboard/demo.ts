@@ -61,6 +61,24 @@ export function demoData(): DashboardData {
     product.stock = stock;
   });
 
+  const { expenses, campaigns } = marketingExamples();
+  const attendance = Array.from({ length: 40 }, (_, i) => {
+    const day = 2 + 3 * Math.floor(i / 5);
+    const date = `2026-11-${pad(day)}`;
+    const hour = ["09", "13", "16", "19", "10"][i % 5];
+    return { date, shiftStart: `${hour}:00`, checkIn: `${date}T${hour}:${pad((day + i % 5) % 3 * 7)}:00+07:00` };
+  });
+  const assets = [
+    ["2026-04-05", 1850000, 150000, 3], ["2026-05-08", 12500000, 1000000, 4],
+    ["2026-06-12", 4200000, 200000, 5], ["2026-07-17", 7800000, 800000, 4],
+    ["2026-08-03", 2850000, 250000, 5], ["2026-09-09", 16000000, 2000000, 8],
+    ["2026-10-14", 2200000, 100000, 3],
+  ] as const;
+  return { products, orders, expenses, campaigns, attendance, movements,
+    assets: assets.map(([date, cost, residual, life]) => ({ date, cost, residual, life })) };
+}
+
+function marketingExamples() {
   const expenses = Array.from({ length: 30 }, (_, i) => ({
     id: `EXP-${String(i + 1).padStart(3, "0")}`,
     date: `2026-${pad(9 + Math.floor(i / 10))}-${pad(2 + (i * 3) % 26)}`,
@@ -78,18 +96,12 @@ export function demoData(): DashboardData {
       expenseId: expenses.find(e => e.category === expenseTypes[0] && e.date.startsWith(month))?.id ?? "",
     };
   });
-  const attendance = Array.from({ length: 40 }, (_, i) => {
-    const day = 2 + 3 * Math.floor(i / 5);
-    const date = `2026-11-${pad(day)}`;
-    const hour = ["09", "13", "16", "19", "10"][i % 5];
-    return { date, shiftStart: `${hour}:00`, checkIn: `${date}T${hour}:${pad((day + i % 5) % 3 * 7)}:00+07:00` };
-  });
-  const assets = [
-    ["2026-04-05", 1850000, 150000, 3], ["2026-05-08", 12500000, 1000000, 4],
-    ["2026-06-12", 4200000, 200000, 5], ["2026-07-17", 7800000, 800000, 4],
-    ["2026-08-03", 2850000, 250000, 5], ["2026-09-09", 16000000, 2000000, 8],
-    ["2026-10-14", 2200000, 100000, 3],
-  ] as const;
-  return { products, orders, expenses, campaigns, attendance, movements,
-    assets: assets.map(([date, cost, residual, life]) => ({ date, cost, residual, life })) };
+  return { campaigns, expenses };
+}
+
+// On Owner pages only the campaign editor needs synthetic expense references.
+export function marketingOnly(): DashboardData {
+  const { campaigns, expenses } = marketingExamples();
+  return { campaigns, expenses: expenses.filter(e => e.category === expenseTypes[0]),
+    products: [], orders: [], movements: [], assets: [], attendance: [] };
 }

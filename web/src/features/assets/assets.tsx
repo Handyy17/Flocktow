@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
+import { businessChanged } from "@/components/business-refresh";
+import type { SidebarData } from "@/features/dashboard/report";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { Heading, Kpi } from "@/components/panels";
@@ -35,28 +37,18 @@ const currency = (label: string, value: (a: Asset) => number): Column<Asset> => 
   label, value, right: true, className: "right num", render: a => money(value(a)),
 });
 
-export function Assets({ businessId, assets }: AssetsData) {
-  const { currentDay, period, stats } = useWorkspace();
+export function Assets({ businessId, assets, sidebar }: AssetsData & { sidebar?: SidebarData }) {
+  const { currentDay, period, custom } = useWorkspace();
   const confirm = useConfirmation();
-  const router = useRouter();
   const [filters, setFilters] = useState(defaults);
   const [index, setIndex] = useState(1);
   const [selection, setSelection] = useState<Selection>();
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
-  const range = useMemo(() => getRange({ purchases: assets }, period, currentDay, stats.range), [assets, period, currentDay, stats.range]);
+  const range = useMemo(() => getRange({ purchases: assets }, period, currentDay, custom), [assets, period, currentDay, custom]);
   const summary = useMemo(() => assetSummary(assets, currentDay), [assets, currentDay]);
   const rows = useMemo(() => filterAssets(assets, range, filters), [assets, range, filters]);
   const page = Math.min(index, Math.max(1, Math.ceil(rows.length / 10)));
-
-  useEffect(() => {
-    const refresh = () => { if (document.visibilityState === "visible" && !locked.current) router.refresh(); };
-    const channel = new BroadcastChannel("flocktow-assets");
-    channel.onmessage = refresh;
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    return () => { channel.close(); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
-  }, [router]);
 
   const filter = (value: typeof defaults) => { setIndex(1); setFilters(value); };
   const reset = () => filter(defaults);
@@ -77,9 +69,7 @@ export function Assets({ businessId, assets }: AssetsData) {
       if (result.error) return notify.error(result.error);
       setSelection(undefined);
       notify.success(parsed.data.kind === "delete" ? "Aset berhasil dihapus." : "Aset berhasil disimpan.");
-      const channel = new BroadcastChannel("flocktow-assets");
-      channel.postMessage("changed");
-      channel.close();
+      businessChanged("assets");
     } catch { notify.error("Penyimpanan belum dapat dikonfirmasi. Periksa daftar atau coba lagi dengan formulir yang sama."); }
     finally { locked.current = false; setBusy(false); }
   }
@@ -112,7 +102,7 @@ export function Assets({ businessId, assets }: AssetsData) {
     </select>;
   }
   return <>
-    <Shell assets={{ add, disabled: busy }}>
+    <Shell sidebar={sidebar} assets={{ add, disabled: busy }}>
       <div className="grid kpis">
         <Kpi title="Total Investasi Aset" value={money(summary.cost)} foot="Total harga perolehan aset aktif" icon="pie-chart" color="lime" />
         <Kpi title="Depresiasi / Tahun" value={money(summary.annual)} foot="Metode garis lurus" icon="activity" color="purple"

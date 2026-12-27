@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import sharp from "sharp";
 
 export const account = { email: "owner@example.invalid", password: "demo-flocktow" };
 export const sizes = [
@@ -27,7 +28,62 @@ export async function prepare(page: Page, theme: Theme) {
 export async function snapshot(page: Page, name: string) {
   await page.mouse.move(0, 0);
   await page.evaluate(() => document.fonts.ready.then(() => window.scrollTo({ top: 0, behavior: "instant" })));
-  await expect(page).toHaveScreenshot(screenshotName(name), { threshold: repainted.has(name) ? 0.01 : 0 });
+  await workspaceScreen(page, name);
+}
+
+// The 6C.1 full-window images include a demo profit card and a demo bell
+// indicator. Compare every other pixel without editing the page or those PNGs.
+// The actual Owner card has its own exact HTML screenshots in dashboard-screens.
+export async function workspaceScreen(page: Page, name: string, fullPage = false) {
+  const file = screenshotName(name);
+  if (!Array.isArray(file) || !/^(operasional|investasi|absensi|stok|penjualan)-/.test(name)) {
+    return expect(page).toHaveScreenshot(file, { fullPage, threshold: repainted.has(name) ? 0.01 : 0 });
+  }
+  await expect(page.locator(".side-profit .demo-label")).toHaveCount(0);
+  const catalog = /^(stok|penjualan)-/.test(name);
+  const profit = name.startsWith("investasi-") ? "Rp-27.320.315" : catalog ? "Rp0" : "Rp-9.311.062";
+  await expect(page.locator(".side-profit strong")).toHaveText(profit);
+  await expect(page.locator('[aria-label="Notifikasi"] .dot')).toHaveCount(catalog ? 1 : 0);
+  const expected = await sharp(test.info().snapshotPath(...file)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { boxes, dialog } = await page.evaluate(() => {
+    const card = document.querySelector(".side-profit")!.getBoundingClientRect();
+    const bell = document.querySelector('[aria-label="Notifikasi"]')!.getBoundingClientRect();
+    const element = document.querySelector('[role="dialog"]');
+    const modal = element?.getBoundingClientRect();
+    const radius = element ? parseFloat(getComputedStyle(element).borderBottomLeftRadius) : 0;
+    // The old label added 3px to the card. Account for the 2px backdrop
+    // blur (three standard deviations) only when an overlay is present.
+    const blur = modal ? 6 : 0;
+    return {
+      boxes: [
+        [card.left - blur, card.top - 4 - blur, card.right + blur, card.bottom + blur],
+        [bell.right - 15 - blur, bell.top + 6 - blur, bell.right - 7 + blur, bell.top + 14 + blur],
+      ],
+      dialog: modal && { left: modal.left, top: modal.top, bottom: modal.bottom, radius },
+    };
+  });
+  const { width, height } = expected.info;
+  const png = await page.screenshot({ fullPage, animations: "disabled", caret: "hide" });
+  const actual = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  expect(actual.info).toMatchObject({ width, height, channels: 3 });
+  for (const [left, top, right, bottom] of boxes) {
+    if (right <= 0 || bottom <= 0) continue;
+    const start = Math.max(0, Math.floor(left)), end = Math.min(width, Math.ceil(right));
+    for (let y = Math.max(0, Math.floor(top)); y < Math.min(height, bottom); y++) {
+      // A tablet dialog overlaps the sidebar. Its rounded corners still
+      // show the blurred card behind it; keep comparing the opaque body.
+      let stop = end;
+      if (dialog && y >= Math.ceil(dialog.top) && y < Math.floor(dialog.bottom) && left < dialog.left) {
+        const corner = y < dialog.top + dialog.radius || y >= dialog.bottom - 1 - dialog.radius;
+        stop = Math.min(end, Math.ceil(dialog.left + (corner ? dialog.radius : 0)));
+      }
+      const offset = (y * width + start) * 3;
+      expected.data.copy(actual.data, offset, offset, (y * width + stop) * 3);
+    }
+  }
+  // Use Playwright's original anti-aliasing comparison on all remaining pixels.
+  const image = await sharp(actual.data, { raw: { width, height, channels: 3 } }).png().toBuffer();
+  expect(image).toMatchSnapshot(file, { threshold: repainted.has(name) ? 0.01 : 0, maxDiffPixels: 0 });
 }
 
 export function screenshotName(name: string) {
@@ -40,7 +96,7 @@ export function screenshotName(name: string) {
 // at threshold 0. Never reload the HTML reference, a dialog or a full page.
 export async function catalogScreens(page: Page, view: "stok" | "penjualan", suffix: string) {
   const name = `${view}-${suffix}`;
-  if (test.info().project.name === "supabase" && (view === "penjualan" || suffix.startsWith("1024-"))) {
+  if (Array.isArray(screenshotName(name))) {
     let visits = 0;
     await expect(async () => {
       if (visits++) {
@@ -52,7 +108,7 @@ export async function catalogScreens(page: Page, view: "stok" | "penjualan", suf
       await snapshot(page, name);
     }).toPass({ intervals: [100], timeout: 12_000 });
   } else await snapshot(page, name);
-  await expect(page).toHaveScreenshot(screenshotName(`${view}-full-${suffix}`), { fullPage: true });
+  await workspaceScreen(page, `${view}-full-${suffix}`, true);
 }
 
 export async function checkBreakpoints(page: Page) {

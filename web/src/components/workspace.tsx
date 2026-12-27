@@ -16,7 +16,9 @@ type Workspace = {
   email: string;
   demo: boolean;
   data: DashboardData;
-  stats: Metrics;
+  demoStats?: Metrics;
+  custom: Range;
+  campaigns: Campaign[];
   currentDay: string;
   light: boolean;
   period: Period;
@@ -64,14 +66,16 @@ export function WorkspaceProvider({ account, initial, day, children }: {
   const campaigns = useStored(keys.campaigns);
   const dates = useStored(keys.dates);
   const data = useMemo(() => {
-    const records = dashboardSchema.safeParse(parseStored(raw)).data ?? initial;
+    const records = demo ? dashboardSchema.safeParse(parseStored(raw)).data ?? initial : initial;
     const saved = campaignList.safeParse(parseStored(campaigns)).data;
     return saved ? { ...records, campaigns: saved } : records;
-  }, [initial, raw, campaigns]);
-  const stats = useMemo(() => {
-    const custom = datePair.safeParse(parseStored(dates)).data ?? defaults;
-    return metrics(data, getRange(data, period, currentDay, custom));
-  }, [currentDay, data, dates, period]);
+  }, [demo, initial, raw, campaigns]);
+  const custom = useMemo(() => datePair.safeParse(parseStored(dates)).data ?? defaults, [dates]);
+  const demoRange = useMemo(() => getRange(data, period, currentDay, custom), [data, period, currentDay, custom]);
+  const demoStats = useMemo(() => demo ? metrics(data, demoRange) : undefined, [demo, data, demoRange]);
+  // Keep the original campaign period independent of the business book.
+  const visibleCampaigns = useMemo(() => data.campaigns.filter(c => c.start <= demoRange[1] && c.end >= demoRange[0]),
+    [data.campaigns, demoRange]);
   const [resetVersion, setResetVersion] = useState(0);
 
   useEffect(() => {
@@ -126,7 +130,7 @@ export function WorkspaceProvider({ account, initial, day, children }: {
 
   return (
     <Context.Provider value={{
-      email: account.email, demo, data, stats, currentDay, light, period, reset,
+      email: account.email, demo, data, demoStats, custom, campaigns: visibleCampaigns, currentDay, light, period, reset,
       toggleTheme: () => write(keys.theme, light ? "dark" : "light"),
       setPeriod: value => write(keys.period, value),
       setDates: value => {
@@ -136,7 +140,7 @@ export function WorkspaceProvider({ account, initial, day, children }: {
       saveCampaigns: value => {
         if (typeof value === "function") {
           const snapshot = campaignList.safeParse(parseStored(stored(keys.campaigns))).data
-            ?? dashboardSchema.safeParse(parseStored(stored(keys.demo))).data?.campaigns ?? initial.campaigns;
+            ?? (demo ? dashboardSchema.safeParse(parseStored(stored(keys.demo))).data?.campaigns : undefined) ?? initial.campaigns;
           value = value(snapshot);
         }
         return write(keys.campaigns, JSON.stringify(value));

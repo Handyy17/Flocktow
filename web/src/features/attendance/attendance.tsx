@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { businessChanged } from "@/components/business-refresh";
+import type { SidebarData } from "@/features/dashboard/report";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { Heading, Kpi } from "@/components/panels";
@@ -49,20 +51,18 @@ function WeeklySchedule({ hosts, day }: { hosts: Host[]; day: string }) {
   </section>;
 }
 
-export function AttendancePage({ businessId, hosts, records, serverTime }: AttendanceData) {
-  const { stats, period } = useWorkspace();
-  const router = useRouter();
+export function AttendancePage({ businessId, hosts, records, serverTime, sidebar }: AttendanceData & { sidebar?: SidebarData }) {
+  const { custom, period } = useWorkspace();
   const [now, setNow] = useState(serverTime);
   const day = today(new Date(now));
   const [filters, setFilters] = useState(initial);
   const [position, setPosition] = useState({ range: "", index: 1 });
   const [selection, setSelection] = useState<Selection>();
   const locked = useRef(false);
-  const channel = useRef<BroadcastChannel | null>(null);
   const [busy, setBusy] = useState(false);
   const active = useMemo(() => hosts.filter(h => h.active), [hosts]);
   const names = useMemo(() => new Map(hosts.map(h => [h.id, h.name])), [hosts]);
-  const range = useMemo(() => getRange({ attendance: records }, period, day, stats.range), [records, period, day, stats.range]);
+  const range = useMemo(() => getRange({ attendance: records }, period, day, custom), [records, period, day, custom]);
   const rows = useMemo(() => filterRecords(records, range, filters.hostId, filters.status), [records, range, filters]);
   const metrics = summary(hosts, records, rows, day, now);
   const key = range.join("/");
@@ -83,22 +83,6 @@ export function AttendancePage({ businessId, hosts, records, serverTime }: Atten
       window.clearInterval(timer);
     };
   }, [serverTime]);
-
-  useEffect(() => {
-    const refresh = () => { if (document.visibilityState === "visible" && !locked.current) router.refresh(); };
-    // The action refreshes this tab. Reuse the listener to notify only other tabs.
-    const listener = new BroadcastChannel("flocktow-attendance");
-    channel.current = listener;
-    listener.onmessage = refresh;
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      listener.close();
-      channel.current = null;
-      window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [router]);
 
   const open = (value?: Selection) => { if (!locked.current) setSelection(value); };
   const close = () => open();
@@ -127,7 +111,7 @@ export function AttendancePage({ businessId, hosts, records, serverTime }: Atten
       setSelection(undefined);
       notify.success(cmd.kind === "correct" ? "Koreksi dan riwayat berhasil disimpan." :
         cmd.kind === "record" ? "Absensi berhasil dicatat." : "Data host dan shift berhasil disimpan.");
-      channel.current?.postMessage("changed");
+      businessChanged("attendance");
     } catch { notify.error("Penyimpanan belum dapat dikonfirmasi. Periksa daftar atau coba lagi dengan formulir yang sama."); }
     finally { locked.current = false; setBusy(false); }
   }
@@ -145,7 +129,7 @@ export function AttendancePage({ businessId, hosts, records, serverTime }: Atten
       <button className="action" disabled={busy} onClick={() => open({ kind: "entry", hosts, record: a })}><Icon name="edit" size={13} /> Koreksi</button> },
   ];
   return <>
-    <Shell attendance={{ add: manage, disabled: busy, late: metrics.late }}>
+    <Shell sidebar={sidebar} attendance={{ add: manage, disabled: busy, late: metrics.late }}>
       <div className="between wrap" style={{ marginBottom: 17 }}>
         <div className="tabbar"><button type="button" className="active" aria-current="page" onClick={reset}>Dashboard Admin</button></div>
         <button className="btn primary" disabled={busy || !active.length} onClick={() => open({ kind: "entry", hosts: active })}>

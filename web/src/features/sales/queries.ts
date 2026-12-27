@@ -1,11 +1,13 @@
 import "server-only";
+import { cache } from "react";
 import { requireSession } from "@/features/auth/session";
-import { allRows, businessProducts, ownerBusiness, type Client } from "@/features/inventory/queries";
+import { allRows, businessProducts, readBusiness, type Client } from "@/features/inventory/queries";
 import { savedOrder, type SalesData } from "./model";
-import { marketplace } from "@/features/smart-import/queries";
+import { initialRevision, marketplace } from "@/features/smart-import/queries";
 
 // Read the basket and the order in one query, including historical unit costs.
-export async function businessSales(client: Client, businessId: string) {
+export const businessSales = cache(async (client: Client, businessId: string) => {
+  await initialRevision(client, businessId);
   const rows = await allRows(start => client.from("sales_orders").select(`
     business_id,id,number:order_number,source,version,date:order_date,customer,platform,state,shipStatus:ship_status,
     payStatus:pay_status,method,discount,fee,notes,item_count,
@@ -20,13 +22,13 @@ export async function businessSales(client: Client, businessId: string) {
     }
     return savedOrder.parse(row);
   });
-}
+});
 
 export async function salesData(): Promise<SalesData | { error: string }> {
   const { account, client } = await requireSession("penjualan");
   if (!client) return { error: "Penjualan Supabase memerlukan sesi Owner." };
   try {
-    const result = await ownerBusiness(client, account.id);
+    const result = await readBusiness(client, account.id);
     if (!result.business) return { error: result.error };
     const businessId = result.business.id;
     const [products, orders, market] = await Promise.all([

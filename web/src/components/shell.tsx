@@ -1,23 +1,26 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLogout } from "@/features/auth/use-logout";
 import { notifications, periods, type Period, type Range } from "@/features/dashboard/model";
+import type { BusinessAlerts, SidebarData } from "@/features/dashboard/report";
+import { profitTotals, reportRange } from "@/features/finance/report";
 import { dateFmt, money } from "@/lib/format";
 import { appearance, menus, navigate, primaryActionLabels } from "@/lib/navigation";
 import { useConfirmation } from "./confirm-dialog";
 import { ThemeToggle } from "./theme-toggle";
 import { useWorkspace } from "./workspace";
 import { Icon } from "./icon";
+import { useBusinessRefresh } from "./business-refresh";
 
-type FinanceControls = { exportCash?: () => void; exportHint?: string; profit?: { net: number; range: Range }; warning?: string };
+type Profit = { net: number; range: Range };
+type FinanceControls = { exportCash?: () => void; exportHint?: string; profit?: Profit; warning?: string };
 
-function Sidebar({ open, close, active, finance }: {
+function Sidebar({ open, close, active, profit }: {
   open: boolean; close: () => void; active: keyof typeof subtitles;
-  finance?: FinanceControls;
+  profit?: Profit;
 }) {
-  const { email, stats } = useWorkspace();
-  const [start, end] = finance?.profit?.range ?? stats.range;
+  const { email, demo } = useWorkspace();
   const logout = useLogout();
 
   return (
@@ -45,9 +48,9 @@ function Sidebar({ open, close, active, finance }: {
       </nav>
       <div className="side-bottom">
         <div className="side-profit">
-          <div className="between"><span className="small muted">Laba Bersih</span>{!finance && <span className="demo-label">Mode Demo</span>}</div>
-          <strong className="num">{finance && !finance.profit ? "—" : money(finance?.profit?.net ?? stats.net)}</strong>
-          <span className="tiny muted">{finance && !finance.profit ? "Laporan belum tersedia" : `${dateFmt(start)} – ${dateFmt(end)} · sebelum pajak`}</span>
+          <div className="between"><span className="small muted">Laba Bersih</span>{demo && <span className="demo-label">Mode Demo</span>}</div>
+          <strong className="num">{profit ? money(profit.net) : "—"}</strong>
+          <span className="tiny muted">{profit ? `${dateFmt(profit.range[0])} – ${dateFmt(profit.range[1])} · sebelum pajak` : "Laporan belum tersedia"}</span>
         </div>
         <div className="profile">
           <span className="avatar">{email.slice(0, 2).toUpperCase()}</span>
@@ -63,9 +66,9 @@ function Sidebar({ open, close, active, finance }: {
 }
 
 function CustomDates() {
-  const { setDates, stats } = useWorkspace();
+  const { setDates, custom } = useWorkspace();
   const [draft, setDraft] = useState<Range>();
-  const [start, end] = draft ?? stats.range;
+  const [start, end] = draft ?? custom;
   function change(range: Range) {
     // Keep the draft while the user moves both ends past the previous range.
     setDraft(!range[0] || !range[1] || range[0] > range[1] ? range : undefined);
@@ -106,8 +109,10 @@ const subtitles = {
   absensi: "Pantau kehadiran dan jadwal kerja host",
 } as const;
 
-export function Shell({ children, stock, sales, expenses, assets, attendance, finance }: {
+export function Shell({ children, stock, sales, expenses, assets, attendance, finance, dashboard, sidebar }: {
   children: ReactNode;
+  dashboard?: { profit?: Profit; alerts?: BusinessAlerts };
+  sidebar?: SidebarData;
   stock?: { add?: () => void; disabled: boolean; low: number };
   sales?: { add?: () => void; disabled: boolean; low: number; unsent: number };
   expenses?: { add?: () => void; disabled: boolean };
@@ -119,12 +124,23 @@ export function Shell({ children, stock, sales, expenses, assets, attendance, fi
   const title = menus.find(([slug]) => slug === active)?.[1];
   const label = primaryActionLabels[active];
   const primary = stock ?? sales ?? expenses ?? assets ?? attendance;
-  const { demo, reset, data, currentDay } = useWorkspace();
+  const { demo, reset, data, currentDay, demoStats, period, custom } = useWorkspace();
+  useBusinessRefresh(!demo && !primary?.disabled);
   const confirm = useConfirmation();
-  const { low: demoLow, unsent: demoUnsent, late: demoLate } = finance ? { low: 0, unsent: 0, late: 0 } : notifications(data, currentDay);
-  const late = attendance?.late ?? demoLate;
-  const low = stock?.low ?? sales?.low ?? demoLow;
-  const unsent = sales?.unsent ?? demoUnsent;
+  const summary = sidebar?.summary;
+  const computed = useMemo(() => {
+    if (!summary) return;
+    const range = reportRange(summary, period, currentDay, custom);
+    return { range, net: profitTotals(summary, range).net / 100 };
+  }, [summary, period, currentDay, custom]);
+  const profit = demoStats ?? dashboard?.profit ?? finance?.profit ?? computed;
+  const business = dashboard?.alerts ?? sidebar?.alerts;
+  const alerts = demo ? notifications(data, currentDay) : business;
+  const late = attendance?.late ?? alerts?.late;
+  const low = stock?.low ?? sales?.low ?? alerts?.low;
+  const unsent = sales?.unsent ?? alerts?.unsent;
+  const warning = finance?.warning || business?.warning;
+  const hasAlert = warning || (!finance && [low, unsent, late].some(count => count === undefined || count > 0));
   const [mobile, setMobile] = useState(false);
   const [drop, setDrop] = useState<Dropdown>(null);
   const menu = useRef<HTMLButtonElement>(null);
@@ -156,7 +172,7 @@ export function Shell({ children, stock, sales, expenses, assets, attendance, fi
 
   return (
     <div className="app">
-      <Sidebar active={active} open={mobile} close={close} finance={finance} />
+      <Sidebar active={active} open={mobile} close={close} profit={profit} />
       <main className="main">
         <header className="topbar">
           <div className="flex">
@@ -174,7 +190,7 @@ export function Shell({ children, stock, sales, expenses, assets, attendance, fi
             <div className="dropwrap">
               <button className="iconbtn" aria-label="Notifikasi" aria-expanded={drop === "notifications"} ref={notificationsButton}
                 onClick={() => toggle("notifications")}>
-                <Icon name="bell" size={18} />{(finance?.warning || low + unsent + late > 0) && <span className="dot" />}
+                <Icon name="bell" size={18} />{hasAlert && <span className="dot" />}
               </button>
               {drop === "notifications" && (finance ? (
                 <div className="dropdown">
@@ -187,15 +203,17 @@ export function Shell({ children, stock, sales, expenses, assets, attendance, fi
               ) : (
                 <div className="dropdown">
                   <h3>Notifikasi Bisnis</h3>
+                  {!profit && <div className="drop-row">Laporan keuangan belum tersedia.</div>}
+                  {warning && <div className="drop-row">{warning}{" "}<button className="btn ghost" onClick={() => navigate("keuangan")}>Lihat Keuangan</button></div>}
                   <div className="drop-row">
-                    <span className="badge warn">Stok</span>{` ${low} SKU stok menipis / habis `}
+                    <span className="badge warn">Stok</span>{low === undefined ? " Data belum tersedia " : ` ${low} SKU stok menipis / habis `}
                     <button className="btn ghost" onClick={() => navigate("stok")}>Lihat</button>
                   </div>
                   <div className="drop-row">
-                    <span className="badge warn">Pesanan</span>{` ${unsent} pesanan belum dikirim `}
+                    <span className="badge warn">Pesanan</span>{unsent === undefined ? " Data belum tersedia " : ` ${unsent} pesanan belum dikirim `}
                     <button className="btn ghost" onClick={() => navigate("penjualan", { salesShip: "Belum Dikirim" })}>Lihat</button>
                   </div>
-                  <div className="drop-row"><span className="badge neutral">Host</span>{` ${late} catatan terlambat hari ini`}</div>
+                  <div className="drop-row"><span className="badge neutral">Host</span>{late === undefined ? " Data belum tersedia" : ` ${late} catatan terlambat hari ini`}</div>
                 </div>
               ))}
             </div>
@@ -225,7 +243,7 @@ export function Shell({ children, stock, sales, expenses, assets, attendance, fi
                 <Icon name="plus" size={15} /> {label}
               </button>
             ) : (
-              <button className="btn primary" onClick={() => navigate("penjualan")}>
+              <button className="btn primary" disabled={!demo && !dashboard?.profit} onClick={() => navigate("penjualan")}>
                 <Icon name="arrow-right" size={15} /> {label}
               </button>
             )}

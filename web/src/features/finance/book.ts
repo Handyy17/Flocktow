@@ -10,8 +10,11 @@ export type Movement = {
   id: string; date: string; ref: string; type: "Masuk" | "Keluar";
   category: string; description: string; amount: number; method: string;
 };
-type Product = { id: string; name: string; gross: number };
-type Income = { date: string; platform: string; revenue: number; hpp: number; fee: number; products: Product[] };
+type Product = { id: string; name: string; sku: string; qty: number; revenue: number; gross: number };
+type Income = {
+  date: string; platform: Sale["platform"]; shipStatus: Sale["shipStatus"]; returned: boolean;
+  revenue: number; hpp: number; fee: number; products: Product[];
+};
 export type Book = {
   movements: Movement[];
   income: Income[];
@@ -34,9 +37,9 @@ function products(order: Sale | MarketOrder, revenue: number): Product[] {
     weight += BigInt(subtotal ? weights[index] : i.qty);
     const share = Math.sign(revenue) * Number((BigInt(Math.abs(revenue)) * weight + basis / 2n) / basis);
     const hpp = (i.qty - ("restocked" in i ? i.restocked : 0)) * cents(i.expectedCost);
-    const gross = share - allocated - hpp;
+    const lineRevenue = share - allocated;
     allocated = share;
-    return { id: i.productId, name: i.name, gross };
+    return { id: i.productId, name: i.name, sku: i.sku, qty: i.qty, revenue: lineRevenue, gross: lineRevenue - hpp };
   });
 }
 
@@ -48,7 +51,8 @@ export function buildBook({ sales, rows, stores, expenses, assets }: Sources): B
   }
   function recognize(order: Sale | MarketOrder, result: { revenue: number; hpp: number; fee: number }) {
     const revenue = cents(result.revenue);
-    income.push({ date: order.date, platform: order.platform, revenue, hpp: cents(result.hpp), fee: cents(result.fee),
+    income.push({ date: order.date, platform: order.platform, shipStatus: order.shipStatus, returned: order.state === "Retur",
+      revenue, hpp: cents(result.hpp), fee: cents(result.fee),
       products: products(order, revenue) });
   }
   for (const order of sales) {

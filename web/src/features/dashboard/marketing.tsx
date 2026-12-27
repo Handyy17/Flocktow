@@ -58,11 +58,11 @@ type Selection = { mode: "detail" | "edit" | "metrics"; campaign: Campaign } | {
 
 function CampaignTable({ select }: { select: (selection: Selection) => void }) {
   "use no memo"; // TanStack Table v8 mutates the table instance when filters change.
-  const { stats, saveCampaigns } = useWorkspace();
+  const { campaigns, saveCampaigns } = useWorkspace();
   const confirm = useConfirmation();
   // eslint-disable-next-line react-hooks/incompatible-library -- Table stays in this non-memoized component.
   const table = useReactTable({
-    data: stats.campaigns, columns, getRowId: c => c.id,
+    data: campaigns, columns, getRowId: c => c.id,
     getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(), enableSortingRemoval: false, sortDescFirst: false,
   });
@@ -172,7 +172,7 @@ function CampaignDetails({ campaign: c, edit, close }: { campaign: Campaign; edi
 }
 
 export function Marketing() {
-  const { stats, data } = useWorkspace();
+  const { campaigns, data } = useWorkspace();
   const [selected, select] = useState<Selection>();
   const close = () => select(undefined);
   function inputMetrics() {
@@ -192,7 +192,7 @@ export function Marketing() {
           <button className="btn primary" onClick={() => select({ mode: "new" })}><Icon name="plus" size={15} /> Tambah Campaign</button>
         </div>
       </div>
-      <Insights campaigns={stats.campaigns} />
+      <Insights campaigns={campaigns} />
       <CampaignTable select={select} />
       <div className="summary-strip">* ROAS = attributed revenue ÷ spend. Belanja iklan yang sudah masuk pengeluaran operasional tidak dihitung ulang.</div>
       {selected && (selected.mode === "detail"

@@ -477,3 +477,99 @@ Jalankan `pnpm exec playwright test --project=branding --grep "HTML keuangan"`
 untuk acuan dan `pnpm test:finance` untuk React. Pengujian HTTP memakai data
 sintetis. [Penerimaan sesi dan transaksi di Cloud](../../supabase/cloud/README.md#11-pemasukan--pengeluaran--tahap-6d)
 dicatat terpisah.
+
+## Tahap 6E · Dashboard dan rekonsiliasi laba
+
+Verifikasi 27 Desember 2026 di Chromium Windows, `id-ID`, `Asia/Jakarta`.
+Jam browser: 19 Desember 2026 pukul 12.00 WIB. Sebelum mengubah Dashboard,
+[tes HTML](reference.spec.ts) merekam salinan terisolasi dari `index.html`
+dengan branding Flocktow, transaksi sintetis November yang sama dengan 6D
+dan contoh Marketing bawaan. Label **Mode Demo** dihapus hanya dari kartu
+laba pada salinan HTML. Berkas asli dan gambar 6C.1 tetap utuh.
+
+| [Acuan Dashboard](baselines/win32/branding/dashboard/) | Area perbandingan | PNG |
+|---|---|---:|
+| `bisnis-{lebar}-{tema}` | Isi Dashboard, termasuk KPI, grafik, pengiriman, kanal, peringkat dan Marketing | 6 |
+| `sidebar-{lebar}-{tema}` | Kartu laba, tanggal dan keterangan pajak; menu dibuka di ponsel | 6 |
+
+**12/12 PNG** cocok pada 1440×900, 1024×768 dan 390×844 dalam tema gelap
+dan terang. [Prosedur bersama](dashboard-screens.ts) memakai
+`--disable-partial-raster`, `threshold: 0`, `maxDiffPixels: 0` dan topbar
+statis saat merekam isi halaman. Tidak ada area yang dikecualikan di dalam
+kedua cuplikan. Tombol **Laba Bersih** diuji dengan keyboard, termasuk
+Escape, pengembalian fokus dan lebar drawer.
+
+### Regresi menu Owner
+
+[Pembanding](screens.ts) memakai **136 PNG 6C.1**: 30 Operasional, 42
+Investasi, 30 Absensi, 18 Data Stok dan 16 Penjualan. Kartu laba demo dan
+titik notifikasi lama dikecualikan dari perbandingan gambar ini. Tes memeriksa
+langsung nilai laba bisnis, hilangnya label demo dan ada/tidaknya titik
+notifikasi. Pada dialog, pengecualian mencakup efek blur latar hingga 6 px
+dan bagian kartu yang terlihat di sudut membulat. Isi dialog tetap diperiksa.
+Enam cuplikan formulir host dan 18 cuplikan Keuangan memakai acuan terpisah.
+
+`maxDiffPixels: 0` tetap berlaku. Ambang warna tetap `0`, kecuali dua
+keadaan lama `stok-kosong` dan `penjualan-kosong` yang memakai `0.01`.
+Saat Chromium merender sebagian tepi kartu, nilai kanal RGB dapat berbeda
+1–2 tingkat. Tes tampilan awal Stok dan Penjualan dapat memuat ulang halaman
+untuk memeriksa kembali dengan ambang yang sama. Pengulangan ini tidak
+berlaku pada dialog atau gambar halaman penuh.
+
+### Perhitungan yang dicocokkan
+
+- **November 2026:** 1 pesanan, omzet Rp50.000 − HPP Rp25.000 = profit
+  kotor Rp25.000. Biaya platform Rp0, operasional Rp8.575.000 dan penyusutan
+  Rp736.062,30 menghasilkan laba **−Rp9.286.062,30**. Kas awal −Rp60.875.000
+  + masuk Rp50.000 − keluar Rp7.700.000 = saldo akhir **−Rp68.525.000**.
+  Drawer menampilkan pecahan rupiah; KPI dan sidebar membulatkan ke rupiah.
+- [Pembatalan di tab Penjualan](owner-access.spec.ts): Escape mempertahankan
+  formulir dan tidak mengirim RPC. Konfirmasi mengirim satu RPC sintetis.
+  Laba di sidebar dan Dashboard menjadi −Rp9.311.062. Saldo akhir di drawer
+  yang masih terbuka berubah menjadi −Rp68.575.000. Keuangan tidak lagi
+  memuat pembayaran pesanan itu.
+- **1–19 Desember 2026:** [empat XLSX](unit/import.test.ts) menghasilkan 24
+  pesanan unik, 18 diakui dan 19 rincian keuangan. Omzet Rp3.292.000 − HPP
+  Rp1.936.000 = profit kotor Rp1.356.000. Setelah biaya efektif Rp375.885,
+  laba **Rp980.115** sebelum operasional dan penyusutan. Kas masuk Rp2.918.115
+  − keluar Rp2.000 = **Rp2.916.115**. [Tes browser](dashboard.spec.ts)
+  menggunakan hasil normalisasi sintetis dan mencocokkan Dashboard,
+  peringkat, filter Penjualan, sidebar dan Keuangan.
+- [Tes unit](unit/finance.test.ts) membandingkan hasil hingga sen untuk
+  lima pilihan periode, termasuk bulan dengan pencairan saja, tagihan,
+  penjualan belum lunas, diskon, retur, unit layak jual dan dua toko.
+  Pencarian serta filter tabel tidak mengubah laba bisnis pada periode itu.
+
+### Isolasi dan reproduksi
+
+Tes browser memeriksa angka dan tanggal di tujuh menu Owner, penggunaan
+bersama pembacaan awal per render, dua akun sintetis, pencabutan akses,
+data asing, batas pembacaan dan perubahan revisi impor. Laporan gagal
+menampilkan `—`; bisnis kosong menampilkan Rp0. Perubahan Marketing
+Campaign bertahan setelah pemuatan ulang hanya untuk akun yang mengubahnya.
+Ringkasan Marketing tetap memakai data contoh dan tidak mengubah laba atau
+kas. Suite Dashboard memeriksa bahwa aplikasi tidak memanggil RPC tulis.
+
+Build produksi `.next-6e`, ESLint, `pnpm typecheck`, `tsc --noEmit` dan
+**100/100 Vitest** lulus. **247/247 Playwright** lulus:
+
+| Suite | Lulus |
+|---|---:|
+| HTML asli, branding dan Next.js demo | 150/150 |
+| Dashboard, termasuk regresi Stok dan Penjualan | 24/24 |
+| Keuangan | 12/12 |
+| Operasional dan akses Owner | 32/32 |
+| Investasi | 14/14 |
+| Absensi | 15/15 |
+
+Pemeriksaan terpisah pada halaman login mode Cloud lulus 6/6 kombinasi
+ukuran/tema. Cookie demo tetap diarahkan ke login. `pnpm check:cloud`
+memeriksa proyek dan Auth dengan GET; 27/27 objek menolak akses anonim
+(HTTP 401). Suite klaster sementara `test:supabase` dan pgTAP tidak
+dijalankan ulang untuk 6E. Tidak ada perubahan SQL atau penulisan ke Cloud.
+
+Dari `web/`, ikuti [petunjuk build terpisah](../README.md#tes-tanpa-database-lokal).
+Gunakan `pnpm exec playwright test --project=branding --grep "HTML dashboard bisnis"`
+untuk acuan dan `pnpm test:dashboard` untuk React. Auth dan transaksi pada
+pengujian ini memakai fixture HTTP. [Penerimaan Cloud 6E](../../supabase/cloud/README.md#12-dashboard-dan-rekonsiliasi-laba--tahap-6e)
+tetap terpisah.

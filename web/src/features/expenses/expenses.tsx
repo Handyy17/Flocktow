@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
+import { businessChanged } from "@/components/business-refresh";
+import type { SidebarData } from "@/features/dashboard/report";
 import { useRouter } from "next/navigation";
 import { Dialog, Detail } from "@/components/dialog";
 import { Icon } from "@/components/icon";
@@ -32,28 +34,19 @@ export function ExpensesNotice({ message }: { message: string }) {
 type Selection = { kind: "create" } | { kind: "edit" | "import"; expense: Expense };
 const badge = (status: string) => <span className={`badge ${status === "Lunas" ? "success" : "warn"}`}>{status}</span>;
 
-export function Expenses({ businessId, expenses }: ExpensesData) {
-  const { currentDay, period, stats } = useWorkspace();
+export function Expenses({ businessId, expenses, sidebar }: ExpensesData & { sidebar?: SidebarData }) {
+  const { currentDay, period, custom } = useWorkspace();
   const confirm = useConfirmation();
-  const router = useRouter();
   const [filters, setFilters] = useState<Filters>(defaults);
   const [index, setIndex] = useState(1);
   const [selection, setSelection] = useState<Selection>();
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
-  const range = getRange({ orders: [], expenses }, period, currentDay, stats.range);
+  const range = getRange({ orders: [], expenses }, period, currentDay, custom);
   const all = filterExpenses(expenses, range);
   const rows = filterExpenses(expenses, range, filters);
   const summary = expenseSummary(all), filtered = expenseSummary(rows);
   const page = Math.min(index, Math.max(1, Math.ceil(rows.length / 10)));
-  useEffect(() => {
-    const refresh = () => { if (document.visibilityState === "visible" && !locked.current) router.refresh(); };
-    const channel = new BroadcastChannel("flocktow-expenses");
-    channel.onmessage = refresh;
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    return () => { channel.close(); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
-  }, [router]);
   function filter(value: Filters) { setIndex(1); setFilters(value); }
   const reset = () => filter(defaults);
   const open = (value: Selection) => { if (!locked.current) setSelection(value); };
@@ -69,9 +62,7 @@ export function Expenses({ businessId, expenses }: ExpensesData) {
       if (result.error) return notify.error(result.error);
       setSelection(undefined);
       notify.success(parsed.data.kind === "delete" ? "Pengeluaran berhasil dihapus." : "Pengeluaran berhasil disimpan.");
-      const channel = new BroadcastChannel("flocktow-expenses");
-      channel.postMessage("changed");
-      channel.close();
+      businessChanged("expenses");
     } catch { notify.error("Penyimpanan belum dapat dikonfirmasi. Muat ulang daftar sebelum membuat pengeluaran baru."); }
     finally { locked.current = false; setBusy(false); }
   }
@@ -101,7 +92,7 @@ export function Expenses({ businessId, expenses }: ExpensesData) {
     </select>;
   }
   return <>
-    <Shell expenses={{ add: () => open({ kind: "create" }), disabled: busy }}>
+    <Shell sidebar={sidebar} expenses={{ add: () => open({ kind: "create" }), disabled: busy }}>
       <div className="grid kpis">
         <Kpi title="Total Pengeluaran" value={money(filtered.total)} foot="Pengeluaran operasional dalam filter" icon="receipt" color="lime" />
         <Kpi title="Kategori Terbesar" value={summary.byCategory[0].name} foot={money(summary.byCategory[0].total)} icon="activity" color="purple" />

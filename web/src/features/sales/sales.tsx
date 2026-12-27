@@ -2,6 +2,8 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { businessChanged } from "@/components/business-refresh";
+import type { SidebarData } from "@/features/dashboard/report";
 import { Icon } from "@/components/icon";
 import { Heading, Kpi } from "@/components/panels";
 import { Shell } from "@/components/shell";
@@ -65,16 +67,15 @@ function ImportSummary({ rows }: { rows: SalesRow[] }) {
   </div>;
 }
 
-export function Sales({ businessId, products, orders, imports, initial }: SalesData & { initial: Filters }) {
-  const { currentDay, period, setPeriod, stats } = useWorkspace();
+export function Sales({ businessId, products, orders, imports, initial, sidebar }: SalesData & { initial: Filters; sidebar?: SidebarData }) {
+  const { currentDay, period, setPeriod, custom } = useWorkspace();
   const confirm = useConfirmation();
   const [filters, setFilters] = useState(initial);
   const [index, setIndex] = useState(1);
   const [selection, setSelection] = useState<Selection>();
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
-  // Only custom dates are shared with the demo; 'latest' comes from this business.
-  const range = getRange({ orders, expenses: [] }, period, currentDay, stats.range);
+  const range = getRange({ orders, expenses: [] }, period, currentDay, custom);
   const rows = filterSales(orders, range, filters);
   // As in the original importer, the first import unlocks source/status
   // filters. Always keep them available for manual draft and cancellation history.
@@ -97,6 +98,7 @@ export function Sales({ businessId, products, orders, imports, initial }: SalesD
   }
   const reset = () => filter(defaults);
   function afterUndo(batch: Batch) {
+    businessChanged("sales");
     const refs = new Set(batch.refs.map(([store, , ref]) => `${store}:${ref}`));
     const remaining = orders.filter(o => {
       if (o.source === "manual" || !batch.created || batch.updated) return true;
@@ -127,6 +129,7 @@ export function Sales({ businessId, products, orders, imports, initial }: SalesD
     try {
       const result = await saveSale(businessId, parsed.data);
       if (result.error) return notify.error(result.error);
+      businessChanged("sales");
       const command = parsed.data;
       if (selection && command.kind !== "cancel") {
         filter({ ...filters, salesSource: "", salesState: command.order.state === "Selesai" ? "" : command.order.state });
@@ -155,7 +158,7 @@ export function Sales({ businessId, products, orders, imports, initial }: SalesD
   }
   return (
     <>
-      <Shell sales={{ add, disabled: busy, low, unsent }}>
+      <Shell sidebar={sidebar} sales={{ add, disabled: busy, low, unsent }}>
         <div className="grid kpis">
           <Kpi title="Total Revenue" value={money(revenue)} foot={`${rows.length} pesanan pada hasil filter`} icon="trending-up" color="lime" />
           <Kpi title="Total Modal / HPP" value={money(hpp)} foot="HPP saat transaksi tersimpan" icon="package" color="purple" />

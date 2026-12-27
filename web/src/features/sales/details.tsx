@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { businessChanged } from "@/components/business-refresh";
 import { Detail, DetailActions, Dialog } from "@/components/dialog";
 import { dateFmt, money, percent } from "@/lib/format";
 import { notify } from "@/lib/notifications";
@@ -24,6 +25,7 @@ function ImportDetails({ sale, business, imports, close }: {
       const { error } = await correctReturn({ business, revision: imports.revision, store: sale.store, ref: sale.ref,
         units: form.getAll("units").map(Number) });
       if (error) return notify.error(error);
+      businessChanged("sales");
       close();
       notify.success("HPP retur diperbarui tanpa mengubah stok fisik.");
     } catch {

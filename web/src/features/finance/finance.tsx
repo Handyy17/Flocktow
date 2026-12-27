@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Heading } from "@/components/panels";
 import { Shell } from "@/components/shell";
@@ -11,7 +11,7 @@ import { notify } from "@/lib/notifications";
 import type { Book } from "./book";
 import { CashOverview, CashTable } from "./cash";
 import { Profit } from "./profit";
-import { cashCsv, cashTotals, defaults, filterCash, profitForRange, reportRange } from "./report";
+import { cashCsv, cashTotals, defaults, filterCash, marketWarning, profitForRange, reportRange } from "./report";
 
 export function FinanceNotice({ message }: { message: string }) {
   const router = useRouter();
@@ -24,27 +24,9 @@ export function FinanceNotice({ message }: { message: string }) {
 }
 
 export function Finance({ book }: { book: Book }) {
-  const { currentDay, period, stats } = useWorkspace();
-  const range = useMemo(() => reportRange(book, period, currentDay, stats.range), [book, period, currentDay, stats.range]);
+  const { currentDay, period, custom } = useWorkspace();
+  const range = useMemo(() => reportRange(book, period, currentDay, custom), [book, period, currentDay, custom]);
   const [showProfit, setProfit] = useState(false);
-  const router = useRouter();
-  useEffect(() => {
-    let frame = 0;
-    const refresh = () => {
-      cancelAnimationFrame(frame);
-      if (document.visibilityState === "visible") frame = requestAnimationFrame(() => router.refresh());
-    };
-    const channels = [new BroadcastChannel("flocktow-assets"), new BroadcastChannel("flocktow-expenses")];
-    for (const channel of channels) channel.onmessage = refresh;
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      cancelAnimationFrame(frame);
-      for (const channel of channels) channel.close();
-      window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [router]);
   const periodKey = range.join(":");
   const [selection, setSelection] = useState({ periodKey, filters: defaults });
   const cash = useMemo(() => cashTotals(book.movements, range), [book, range]);
@@ -59,8 +41,7 @@ export function Finance({ book }: { book: Book }) {
     downloadCsv("flocktow_mutasi_kas.csv", cashCsv(rows));
     notify.info(`${rows.length} mutasi kas siap diunduh.`);
   }
-  const warning = [book.pending && `${book.pending} referensi menunggu pesanan.`,
-    book.incomplete && `${book.incomplete} pesanan belum memiliki rincian pencairan lengkap.`].filter(Boolean).join(" ");
+  const warning = marketWarning(book);
   const exportHint = showProfit ? "Ekspor semua mutasi pada periode ini" : "Ekspor semua halaman sesuai filter mutasi";
   return <Shell finance={{ exportCash, exportHint, warning, profit: { net: profit.net / 100, range } }}>
     <div className="tabbar" role="group" aria-label="Laporan keuangan" style={{ marginBottom: 18 }}>

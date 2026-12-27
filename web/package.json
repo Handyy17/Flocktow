@@ -22,6 +22,7 @@
     "test:assets": "playwright test --config=playwright.assets.config.ts",
     "test:attendance": "playwright test --config=playwright.attendance.config.ts",
     "test:finance": "playwright test --config=playwright.finance.config.ts",
+    "test:dashboard": "playwright test --config=playwright.dashboard.config.ts",
     "test:db": "python -B -X utf8 scripts/native-supabase.py db",
     "test:local": "python -B -X utf8 scripts/native-supabase.py test",
     "test:supabase": "playwright test --config=playwright.supabase.config.ts"

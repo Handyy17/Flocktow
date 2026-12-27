@@ -33,7 +33,7 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
           <p className="auth-desc">Gunakan email dan password akun yang telah dibuat oleh administrator di Supabase.</p>
           <LoginForm loggedOut={params.logout === "1"} destination={destination} />
           <p className="auth-note">Tidak ada pendaftaran publik. Hubungi administrator jika belum memiliki akun. {cloud
-            ? <>Data Stok memakai Supabase Cloud. Dashboard dan modul pendukung masih <strong>Mode Demo lokal</strong>.</>
+            ? <>Dashboard dan transaksi memakai Supabase Cloud. Campaign dan Ringkasan Marketing masih memakai <strong>data demo lokal</strong>.</>
             : <>Data transaksi masih <strong>Mode Demo lokal</strong>, bukan database Supabase.</>}</p>
           <div className="auth-support">
             <Icon name="lock" /> Akses akun diverifikasi oleh Supabase Authentication.

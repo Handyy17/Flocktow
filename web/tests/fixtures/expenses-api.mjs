@@ -1,5 +1,5 @@
 // HTTP contract fixture, never a database or a replacement for RLS/SQL tests.
-// Loopback only. Shared by the Owner, Operasional, Investasi, Absensi and Keuangan browser suites.
+// Loopback only. Shared by the Owner, Dashboard, Operasional, Investasi, Absensi and Keuangan browser suites.
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { expenseExamples } from "./expense-examples.ts";
@@ -30,6 +30,8 @@ let businessAccess, membership;
 let sale;
 let market = [], revision = 3, changingImport = false;
 let missingSettings = false, incompleteSale = false, wrongDate = false, wrongOrder = false;
+let stock = {};
+let reads = [];
 
 const server = createServer(async (request, response) => {
   const url = new URL(request.url, "http://127.0.0.1:54321");
@@ -47,13 +49,16 @@ const server = createServer(async (request, response) => {
     attendance = attendanceFixture(business);
     businessAccess = membership = undefined;
     sale = undefined;
+    stock = {};
+    user.email = "sales@example.invalid";
+    reads = [];
     market = []; revision = 3; changingImport = false;
     missingSettings = incompleteSale = wrongDate = wrongOrder = false;
     foreignAsset = duplicate = false;
     failing = conflict = changedOwner = responseLost = malformed = oversized = false; createIds = new Map();
     return send(true);
   }
-  if (url.pathname === "/test/state") return send({ rows, commands, assets, ...attendance.state });
+  if (url.pathname === "/test/state") return send({ rows, commands, reads, assets, ...attendance.state });
   if (url.pathname === "/test/control") {
     attendance.control(input);
     businessAccess = input.businessAccess;
@@ -63,6 +68,10 @@ const server = createServer(async (request, response) => {
     foreignAsset = !!input.foreignAsset; duplicate = !!input.duplicate;
     if (input.empty) { rows = []; assets = []; }
     if (input.sale) sale = { ...financeSale, business_id: business };
+    if (input.sale === false) sale = undefined;
+    stock = input.stock ?? {};
+    // Use the original synthetic profile shown in the inventory reference.
+    if (stock.examples && !stock.examples.sales_orders) user.email = "owner@example.invalid";
     if (input.market) { market = input.market; revision++; }
     changingImport = !!input.changingImport;
     missingSettings = !!input.missingSettings; incompleteSale = !!input.incompleteSale;
@@ -118,6 +127,13 @@ const server = createServer(async (request, response) => {
   }
   if (url.pathname.startsWith("/rest/v1/rpc/")) commands.push(input);
   if (actor !== owner && !isMember) return send({ code: "42501" }, 403);
+  if (url.pathname.startsWith("/rest/v1/") && request.method === "GET")
+    reads.push({ table: url.pathname.slice(9), offset: Number(url.searchParams.get("offset")) });
+  if (stock.examples && /^\/rest\/v1\/(products|stock_movements|sales_orders)$/.test(url.pathname)) {
+    if (request.method !== "GET" || url.searchParams.get("business_id") !== `eq.${business}`) return send({ code: "42501" }, 403);
+    const data = (stock.examples[url.pathname.slice(9)] ?? []).map(row => ({ ...row, business_id: business }));
+    return send(data, 200, { "content-range": data.length ? `0-${data.length - 1}/${data.length}` : "*/0" });
+  }
   if (/^\/rest\/v1\/(sales_orders|marketplace_stores|marketplace_orders|marketplace_reports|import_settings|import_examples|import_batches|import_sessions)$/.test(url.pathname)) {
     if (url.searchParams.get("business_id") !== `eq.${business}`) return send({ code: "42501" }, 403);
     if (url.pathname.endsWith("/sales_orders") && sale) return send([incompleteSale ? { ...sale, items: [] } : sale], 200, { "content-range": "0-0/1" });
@@ -147,10 +163,23 @@ const server = createServer(async (request, response) => {
   if (url.pathname === "/rest/v1/products" || url.pathname === "/rest/v1/stock_movements") {
     if (!["GET", "HEAD"].includes(request.method) || url.searchParams.get("business_id") !== `eq.${business}`)
       return send({ code: "42501" }, 403);
-    if (url.pathname.endsWith("/stock_movements")) return send([], 200, { "content-range": "*/0" });
-    return send([{ id: "30000000-0000-4000-8000-000000000099", sku: "OWNER-001", name: "Produk bisnis uji", barcode: null,
-      size: "", color: "", variant: "", category: "Lainnya", location: "Gudang", stock_qty: 12, min_stock: 3,
-      cost_price: 25000, selling_price: 50000, is_active: true }], 200, { "content-range": "0-0/1" });
+    if (stock.unavailable) return send({ code: "42501" }, 403);
+    const product = { business_id: business, id: financeSale.items[0].productId, sku: "OWNER-001", name: "Produk bisnis uji", barcode: null,
+      size: "", color: "", variant: "", category: "Lainnya", location: "Gudang", stock_qty: stock.qty ?? 12, min_stock: 3,
+      cost_price: stock.cost ?? 25000, selling_price: 50000, is_active: true };
+    if (url.pathname.endsWith("/stock_movements")) {
+      if (!stock.movement) return send([], 200, { "content-range": "*/0" });
+      return send([{ business_id: stock.foreignMovement ? randomUUID() : business, id: randomUUID(), product_id: product.id,
+        created_at: "2026-11-19T09:00:00+07:00", movement_type: "sale", qty_delta: -1,
+        before_qty: product.stock_qty + 1, after_qty: product.stock_qty, reference: "ORD-FIXTURE", note: "Catatan internal stok" }],
+      200, { "content-range": "0-0/1" });
+    }
+    const products = new Map([[product.id, product]]);
+    for (const row of market) if (row.kind === "order") for (const line of row.items)
+      products.set(line.productId, { ...product, id: line.productId, sku: line.sku, name: line.name, variant: line.variant });
+    if (stock.foreign) product.business_id = randomUUID();
+    const list = [...products.values()];
+    return send(list, 200, { "content-range": `0-${list.length - 1}/${list.length}` });
   }
   if (/^\/rest\/v1\/(hosts|host_shifts|host_attendance|host_attendance_changes)$/.test(url.pathname)) return attendance.read(url, send);
   if (url.pathname === "/rest/v1/rpc/flocktow_save_attendance") {

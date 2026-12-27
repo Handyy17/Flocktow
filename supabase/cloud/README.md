@@ -1,4 +1,4 @@
-# Tahap 6.0–6C dan Multi-Owner · Supabase Cloud Flocktow
+# Tahap 6.0–6E dan Multi-Owner · Supabase Cloud Flocktow
 
 Development Next.js di localhost dan deployment menggunakan **proyek Cloud
 yang sama** dengan HTML inventaris. Docker, WSL, Supabase lokal dan PostgreSQL
@@ -12,7 +12,9 @@ Skrip 03 membuat bisnis uji terpisah.
 **Sesudah Multi-Owner:** ikuti [perbaikan retry Penjualan dan uji transaksi](#10-retry-penjualan-dan-uji-transaksi).
 Migrasi `sale_retry` telah terverifikasi di Cloud. Jangan mengulanginya.
 Kedua UID telah lulus pemeriksaan 04 dan pengguna mengonfirmasi stok cocok.
-Pertahankan akses keduanya. Uji 06 khusus bisnis sintetis. [Keuangan 6D](#11-pemasukan--pengeluaran--tahap-6d)
+Pertahankan akses keduanya. Uji 06 khusus bisnis sintetis.
+[Keuangan 6D](#11-pemasukan--pengeluaran--tahap-6d) dan
+[Dashboard 6E](#12-dashboard-dan-rekonsiliasi-laba--tahap-6e)
 menggunakan skema yang sudah ada.
 
 ## 1. Pemeriksaan yang sudah dilakukan
@@ -329,7 +331,7 @@ fixture sekali pakai; jangan jalankan pada proyek Cloud bersama.
 
 Laporan khusus aset tersedia dari kartu **Depresiasi / Tahun**. Bandingkan
 pembelian dan penyusutan dengan [Keuangan](#11-pemasukan--pengeluaran--tahap-6d)
-pada rentang tanggal yang sama. Dashboard menyusul pada 6E.
+dan Dashboard pada rentang tanggal yang sama.
 
 ## 8. Absensi Host · Tahap 6C
 
@@ -377,8 +379,8 @@ menggunakan akunnya sendiri dan mendapat hak yang sama pada data bisnis
 yang sudah terhubung ke Supabase: stok, pesanan, impor, riwayat dan Undo,
 biaya, aset, jadwal serta absensi. **Satu akun hanya boleh terhubung ke satu
 bisnis aktif.** Aplikasi tidak menyediakan pemilih bisnis atau menu Kelola
-Owner. Keuangan dan laba sidebar di `/keuangan` membaca bisnis aktif.
-Dashboard dan laba sidebar halaman lain masih memakai data demo sampai 6E.
+Owner. Keuangan, Dashboard dan laba sidebar tujuh menu membaca bisnis aktif.
+Marketing Campaign dan Ringkasan Marketing tetap memakai contoh lokal per akun.
 
 ### Pemasangan satu kali oleh administrator
 
@@ -564,3 +566,33 @@ skrip 06 yang sudah di-rollback.
 - [ ] Biaya Rp100.000 belum dibayar mengurangi laba; setelah dilunasi juga mengurangi kas. Pembelian aset Rp3.750 pada contoh 6B mengurangi kas sekali, hanya Rp10 per hari membebani laba selama umur aset.
 - [ ] Pada bisnis uji yang memiliki katalog dan HPP acuan, uji pencairan sebelum pesanan, pesanan sebelum pencairan, iklan, retur, koreksi unit dan Undo. Empat XLSX saja pada 1–19 Desember 2026: masuk Rp2.918.115, keluar Rp2.000, neto Rp2.916.115, laba sebelum operasional dan penyusutan Rp980.115. Impor historis, membuka laporan dan ekspor CSV tidak mengubah stok.
 - [ ] Uji penyesuaian pada bulan berikutnya, saldo antarbulan dan ekspor dengan filter. Periksa kegagalan baca menutup laporan dan menonaktifkan ekspor. Setelah koneksi atau akses dipulihkan, muat ulang dan cocokkan kembali.
+
+## 12. Dashboard dan rekonsiliasi laba · Tahap 6E
+
+Dashboard dan laba sidebar hanya membaca. **Tidak ada SQL yang perlu
+dijalankan untuk 6E.** Pertahankan kedua Owner, stok dan transaksi saat ini.
+Pada 27 Desember 2026, `pnpm check:cloud` kembali memeriksa proyek dan Auth
+dengan GET. Akses anonim ditolak pada 27/27 objek (HTTP 401). Hasil ini
+belum memverifikasi pembacaan dengan sesi Owner.
+
+**Penerimaan baca-saja yang masih terbuka:**
+
+- [ ] Masuk dengan akun Owner yang tersedia. Pilih **Rentang custom**. Buka
+  kartu **Laba Bersih** di Dashboard. Cocokkan omzet, HPP, biaya platform,
+  operasional, penyusutan dan laba dengan **Keuangan → Profitabilitas**.
+  Cocokkan saldo awal, masuk, keluar dan saldo akhir dengan **Arus Kas**.
+- [ ] Periksa laba dan tanggal sidebar ketujuh menu. Untuk bisnis tanpa
+  transaksi keuangan, hasilnya Rp0. Nilai stok tidak menjadi laba atau kas.
+  Marketing Campaign dan Ringkasan Marketing tetap menampilkan contoh lokal
+  pada periode contoh. Keduanya tidak memengaruhi perhitungan bisnis.
+- [ ] Periksa notifikasi stok, pesanan dan keterlambatan hari ini. Bila ada
+  produk terjual, cocokkan detail dan mutasinya dengan Data Stok tanpa
+  menyimpan perubahan. Ulangi setelah refresh dan login ulang.
+- [ ] Setelah kedua sesi tersedia, bandingkan angka di profil browser
+  terpisah pada rentang yang sama dan verifikasi independensi logout.
+
+**Khusus bisnis sintetis terpisah yang disetujui:** ulangi [uji transaksi
+6D](#11-pemasukan--pengeluaran--tahap-6d) sambil membuka Dashboard di tab
+lain. Periksa pembaruan setelah transaksi, koreksi retur, impor dan Undo.
+Uji penolakan data lintas bisnis serta pencabutan hanya pada akun uji.
+Jangan mengubah akses kedua Owner bisnis pemilik.

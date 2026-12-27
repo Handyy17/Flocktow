@@ -7,7 +7,8 @@ import { review } from "../../src/features/smart-import/normalize";
 import { entry, entryKey, type ImportData, type Settlement } from "../../src/features/smart-import/schema";
 import { validateFile, workbook } from "../../src/features/smart-import/workbook";
 import { buildBook } from "../../src/features/finance/book";
-import { cashTotals, profitForRange } from "../../src/features/finance/report";
+import { cashTotals, profitForRange, profitTotals } from "../../src/features/finance/report";
+import { dashboardBook, dashboardMetrics, sidebarSummary } from "../../src/features/dashboard/report";
 
 const data: ImportData = { revision: 0, rows: [], stores: [
   { id: "80000000-0000-4000-8000-000000000001", platform: "Shopee", name: "Shopee" },
@@ -63,6 +64,17 @@ describe("Smart Import", () => {
     expect(profitForRange(book, ["2026-12-01", "2026-12-19"])).toMatchObject({ count: 18, revenue: 329200000,
       hpp: 193600000, fee: 37588500, net: 98011500 });
     expect(cashTotals(book.movements, ["2026-12-01", "2026-12-19"])).toMatchObject({ income: 291811500, out: 200000, net: 291611500 });
+    const dashboard = dashboardMetrics(dashboardBook(book), ["2026-12-01", "2026-12-19"]);
+    expect(dashboard).toMatchObject({ count: 18, sent: 18, rev: 3292000, gross: 1356000, net: 980115,
+      byPlatform: [1943000, 1349000, 0, 0, 0] });
+    expect(dashboard.reconciliation.cash).toMatchObject({ income: 291811500, out: 200000, net: 291611500 });
+    expect(dashboard.reconciliation.profit).toMatchObject({ hpp: 193600000, fee: 37588500, net: 98011500 });
+    expect(profitTotals(sidebarSummary(book), dashboard.range)).toEqual(dashboard.reconciliation.profit);
+    for (const aggregation of ["harian", "mingguan", "bulanan"] as const) {
+      const points = dashboard.points(aggregation);
+      expect(points.reduce((s, p) => s + p.revenue, 0)).toBe(3292000);
+      expect(points.reduce((s, p) => s + p.profit, 0)).toBe(1356000);
+    }
     expect(plan.preview.find(x => x.order.platform === "TikTok")?.order.ref).toBe("583290010008000101");
     for (const platform of ["Shopee", "TikTok"]) {
       const part = reconcile([], plan.rows.filter(x => x.platform === platform));

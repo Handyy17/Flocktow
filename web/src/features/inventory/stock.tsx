@@ -10,6 +10,7 @@ import { BusinessAlert } from "@/features/auth/business-alert";
 import { money, number } from "@/lib/format";
 import { notify } from "@/lib/notifications";
 import { sum } from "../dashboard/model";
+import type { SidebarData } from "../dashboard/report";
 import { ProductDetails } from "./details";
 import { Scanner, StockForm, type Selection } from "./forms";
 import type { Inventory, StockProduct, Movement } from "./model";
@@ -34,7 +35,7 @@ export function StockNotice({ loading, message, reload }: {
   );
 }
 
-export function Stock({ catalog, edit }: { catalog: Inventory; edit?: string }) {
+export function Stock({ catalog, edit, sidebar }: { catalog: Inventory; edit?: string; sidebar?: SidebarData }) {
   const { data } = useWorkspace();
   const router = useRouter();
   const [loading, start] = useTransition();
@@ -59,11 +60,13 @@ export function Stock({ catalog, edit }: { catalog: Inventory; edit?: string }) 
       .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
     return <Catalog products={products} movements={movements} edit={edit} reload={reload} loading={loading} />;
   }
-  return <Catalog key={catalog.businessId} {...catalog} reload={reload} loading={loading} />;
+  return <Catalog key={catalog.businessId} {...catalog} reload={reload} loading={loading} sidebar={sidebar}
+    edit={catalog.products.find(p => p.id === edit)?.id} />;
 }
 
-function Catalog({ businessId, products, movements, reload, loading, edit }: {
+function Catalog({ businessId, products, movements, reload, loading, edit, sidebar }: {
   businessId?: string; products: StockProduct[]; movements: Movement[];
+  sidebar?: SidebarData;
   reload: () => void; loading: boolean; edit?: string;
 }) {
   const [selection, setSelection] = useState<Selection | null>(edit ? { kind: "edit", id: edit } : null);
@@ -75,7 +78,7 @@ function Catalog({ businessId, products, movements, reload, loading, edit }: {
   const categories = [...new Set(products.map(p => p.category))];
   return (
     <>
-      <Shell stock={{ add: () => open({ kind: "create" }), disabled: loading, low }}>
+      <Shell sidebar={sidebar} stock={{ add: () => open({ kind: "create" }), disabled: loading, low }}>
         <div className="grid kpis">
           <Kpi title="Jumlah SKU Aktif" value={number(active.length)} foot="Produk dan varian terdaftar" icon="package" color="lime" />
           <Kpi title="Total Unit Stok" value={number(sum(active, p => p.stock))} foot="Stok tersedia saat ini" icon="shopping-cart" color="purple" />

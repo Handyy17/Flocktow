@@ -11,6 +11,7 @@ import { expenseExamples, expenseNote, expenseScreens } from "./expense-screens"
 import { assetScreens } from "./asset-screens";
 import { attendanceNote, attendanceScreens } from "./attendance-screens";
 import { financeScreens } from "./finance-screens";
+import { dashboardScreen } from "./dashboard-screens";
 import { financeSale } from "./fixtures/finance-example";
 import { assetExamples } from "./fixtures/asset-examples";
 import { brandPreview } from "../src/features/preview/branding";
@@ -81,6 +82,19 @@ test("HTML breakpoints", async ({ page, context }) => {
 const fullRaster = test.extend({ launchOptions: { args: ["--disable-partial-raster"] } });
 for (const size of sizes) for (const theme of themes) {
   const suffix = `${size.width}-${theme}`;
+  fullRaster(`HTML dashboard bisnis ${suffix}`, { tag: "@branding" }, async ({ page }) => {
+    await page.setViewportSize(size);
+    await prepare(page, theme);
+    await legacy(page, true);
+    await page.evaluate(data => {
+      eval(`Object.assign(db,${JSON.stringify(data)});render()`);
+      document.querySelector(".side-profit .demo-label")?.remove();
+    }, {
+      assets: assetExamples, expenses: expenseExamples.map(e => ({ ...e, id: e.number })),
+      orders: [{ ...financeSale, id: financeSale.number, items: financeSale.items.map(i => ({ ...i, cost: i.expectedCost })) }],
+    });
+    await dashboardScreen(page, suffix);
+  });
   fullRaster(`HTML keuangan ${suffix}`, { tag: "@branding" }, async ({ page }) => {
     await page.setViewportSize(size);
     await prepare(page, theme);

@@ -1,15 +1,17 @@
-# Flocktow · Supabase Cloud · Tahap 6D
+# Flocktow · Supabase Cloud · Tahap 6E
 
 Next.js 16 App Router dan TypeScript strict. Development dan deployment
 menggunakan **proyek Supabase Cloud yang sudah dipakai HTML inventaris**.
 Login/Data Stok dapat memakai akun lama. Penjualan, Smart Import, CSV,
 Riwayat dan Undo memerlukan skema Tahap 3–5 yang sesuai. Operasional (6A),
 [Investasi & Aset (6B)](#investasi--aset--tahap-6b), [Absensi Admin/Owner
-(6C)](#absensi-host--tahap-6c) dan [Keuangan (6D)](#pemasukan--pengeluaran--tahap-6d)
-memakai React di mode Supabase. Skema hingga [Multi-Owner](#multi-owner) dan
-perbaikan retry Penjualan sudah terpasang dan diaudit di Cloud. Dashboard,
-Marketing Campaign dan laba sidebar di luar Keuangan masih memakai data
-demo/lokal sampai 6E. Mode Host ditunda.
+(6C)](#absensi-host--tahap-6c), [Keuangan (6D)](#pemasukan--pengeluaran--tahap-6d)
+dan [Dashboard (6E)](#dashboard-dan-rekonsiliasi-laba--tahap-6e) memakai
+React di mode Supabase. Skema hingga [Multi-Owner](#multi-owner) dan
+perbaikan retry Penjualan sudah terpasang dan diaudit di Cloud. Dashboard
+dan laba sidebar tujuh menu Owner mengikuti bisnis aktif. **Marketing
+Campaign dan Ringkasan Marketing tetap menampilkan data dummy lokal.**
+Integrasi Marketing dan Mode Host ditunda.
 
 ## Menjalankan
 
@@ -55,7 +57,7 @@ Jika `.next` sedang dipakai server interaktif, gunakan build terpisah.
 Contoh PowerShell dari `web/`:
 
 ```powershell
-$env:FLOCKTOW_BUILD_DIR = '.next-6d'
+$env:FLOCKTOW_BUILD_DIR = '.next-6e'
 pnpm.cmd build
 pnpm.cmd exec next start --hostname 127.0.0.1 --port 3003
 ```
@@ -130,10 +132,11 @@ lama `test:supabase` **menolak target Cloud**; `test:local`/`test:db` adalah
 alat regresi historis, tidak diperlukan untuk development berikutnya.
 Jangan menjalankan fixture atau seed lama di Cloud.
 
-Jalankan `pnpm test:expenses`, `pnpm test:assets`, `pnpm test:attendance`
-dan `pnpm test:finance` **bergantian**. Tetapkan `FLOCKTOW_BUILD_DIR` sebelum
-build dan pertahankan nilainya selama tes (`.next-6d` pada verifikasi 6D).
-Tanpa variabel ini keempat suite fixture memakai `.next-6a` untuk kompatibilitas.
+Jalankan `pnpm test:expenses`, `pnpm test:assets`, `pnpm test:attendance`,
+`pnpm test:finance` dan `pnpm test:dashboard` **bergantian**. Tetapkan
+`FLOCKTOW_BUILD_DIR` sebelum build dan pertahankan nilainya selama tes
+(`.next-6e` pada verifikasi 6E). Tanpa variabel ini kelima suite fixture
+memakai `.next-6a` untuk kompatibilitas.
 Setiap suite menjalankan aplikasi sementara di port **3212**
 dan fixture HTTP di **54321**, lalu menutupnya setelah tes. Kedua port harus
 kosong; server yang sudah aktif tidak digunakan ulang. Ini bukan database
@@ -143,7 +146,7 @@ mengubah hasil. `pnpm test:reference` menguji HTML asli, `pnpm exec playwright
 test --project=branding` menguji acuan baru, dan `pnpm test:e2e` menguji Next.js.
 `pnpm test:expenses` juga menjalankan [tes akses Owner](tests/owner-access.spec.ts):
 pergantian akun tanpa bisnis ke Owner dalam tiga ukuran dan dua tema,
-gangguan baca, penolakan hasil yang tidak sah di enam menu, akses tambahan,
+gangguan baca, penolakan hasil yang tidak sah di tujuh menu, akses tambahan,
 pencabutan dengan formulir terbuka dan audit dari dua akun.
 
 ### Arsip: lingkungan lokal Tahap 2–5
@@ -222,7 +225,7 @@ dan pemeriksaan sesi yang masih terbuka.
 `/operasional` memakai modul React `src/features/expenses/`. Mode Supabase
 membaca biaya bisnis aktif; mode demo tetap mengarah ke pratinjau HTML.
 Halaman gagal-baca menahan tambah/edit, tanpa mengganti hasil dengan biaya
-demo. Laba sidebar Operasional masih memakai data demo sampai 6E. Periode
+demo. Laba sidebar mengikuti periode Keuangan. Periode
 **Bulan terakhir data** pada tabel Operasional memakai tanggal biaya bisnis.
 
 - Tambah/edit/hapus biaya manual, kategori, nominal dua desimal, tanggal,
@@ -364,8 +367,8 @@ ulang tahun pada tahun biasa jatuh 1 Maret, sesuai acuan. Umur 1,5 tahun sejak
 total perolehan Rp47.400.000 dan nilai buku Rp43.263.047,91 pada awal 19
 Desember 2026. Untuk November, laporan dan fungsi Dashboard dengan masukan
 yang sama menghasilkan beban **Rp736.062,30**. Saldo awal Rp44.440.747,59,
-pembelian Rp0, saldo akhir Rp43.704.685,29. Keuangan 6D memakai fungsi
-penyusutan yang sama. Dashboard dan laba sidebar Investasi menyusul pada 6E.
+pembelian Rp0, saldo akhir Rp43.704.685,29. Keuangan, Dashboard dan laba
+sidebar Investasi memakai fungsi penyusutan yang sama.
 
 - ESLint, TypeScript strict, build `.next-branding` dan 71/71 tes unit lulus,
   termasuk uji penjumlahan beban bulanan dan saldo hingga sen pada Rp36 triliun.
@@ -581,14 +584,63 @@ menutup laporan dan menonaktifkan ekspor. Batasnya 10.000 baris per sumber
 dan Rp70 triliun untuk masing-masing total absolut kas dan komponen laba
 termasuk nilai perolehan aset. Pembacaan beberapa sumber berlangsung lewat
 permintaan terpisah. Setelah perubahan serentak, muat ulang untuk mencocokkan
-angka. Laporan disegarkan saat tab kembali aktif dan saat tab Operasional
-atau Investasi di browser yang sama mengirim pemberitahuan perubahan.
+angka. Sejak 6E, laporan disegarkan saat tab kembali aktif dan saat tab
+Penjualan, Operasional, Investasi, Data Stok atau Absensi di browser yang
+sama mengirim pemberitahuan perubahan.
 
 Empat XLSX sintetis, 1–19 Desember 2026: kas masuk **Rp2.918.115**, keluar
 **Rp2.000**, neto **Rp2.916.115**. Omzet Rp3.292.000 − HPP Rp1.936.000 −
 biaya efektif Rp375.885 = **Rp980.115** sebelum operasional dan penyusutan.
 Lihat [bukti otomatis dan 18 PNG](tests/ACUAN.md#tahap-6d--pemasukan--pengeluaran)
 serta [penerimaan Cloud](../supabase/cloud/README.md#11-pemasukan--pengeluaran--tahap-6d).
+
+## Dashboard dan rekonsiliasi laba · Tahap 6E
+
+Di `/dashboard`, pilih periode lalu buka kartu **Laba Bersih** dengan klik
+atau Enter. Drawer **Rekonsiliasi Laba dan Kas** menampilkan perhitungan
+hingga sen. KPI dan sidebar tetap dibulatkan ke rupiah seperti di HTML.
+**Lihat Keuangan** membuka Arus Kas; pilih **Profitabilitas** untuk
+membandingkan beban dan hasil dengan periode sebelumnya.
+
+- **Laba bersih sebelum pajak** = omzet − HPP historis − biaya platform
+  efektif − beban operasional − penyusutan. **Saldo akhir** = saldo awal
+  + kas masuk − kas keluar. Lihat [aturan 6D](#pemasukan--pengeluaran--tahap-6d)
+  untuk piutang, retur, pencairan, iklan dan aset.
+- Dashboard, Keuangan dan seluruh sidebar menggunakan `reportRange` dan
+  `profitTotals`. **Bulan terakhir data** mengikuti tanggal terakhir pendapatan
+  yang diakui, pengeluaran atau mutasi kas. Jika ketiganya kosong, gunakan
+  bulan berjalan di Jakarta. Tabel masing-masing modul tetap mengikuti
+  tanggal data modul tersebut. Pilih **Rentang custom** untuk membandingkan
+  tanggal yang persis sama. Pencarian, filter tabel dan pagination tidak
+  mengubah laba sidebar.
+- Grafik membandingkan omzet dan profit kotor harian, mingguan atau bulanan.
+  Pengiriman dan platform membuka Penjualan dengan filter terkait. Peringkat
+  lima produk menggunakan kuantitas atau porsi omzet setelah diskon/refund.
+  Rincian produk memakai katalog aktif bisnis dan maksimal delapan mutasi
+  terbaru. **Edit** membuka Data Stok setelah pencocokan ID produk.
+- **Marketing Campaign dan Ringkasan Marketing** tetap memakai contoh,
+  periode contoh untuk **Bulan terakhir data**, serta referensi biaya contoh.
+  Filter, editor, metrik dan ROAS tetap tersedia. Perubahan tersimpan di
+  browser per akun. Nilai *spend* dan *attributed revenue* tidak masuk ke
+  laporan bisnis. Biaya iklan dari Smart Import tetap masuk sekali melalui
+  Operasional.
+
+`ownerReport` membaca lewat sesi Owner dan memeriksa ulang akses serta
+revisi impor. Halaman dan sidebar berbagi pembacaan awal selama satu render.
+Sidebar menerima ringkasan harian, dasar penyusutan dan tanggal kas terakhir.
+Dashboard menerima rincian yang diperlukan untuk grafik dan peringkat, tanpa
+nama pelanggan, nomor pesanan atau catatan mutasi stok. Saat kembali ke tab
+atau menerima pemberitahuan perubahan dari tab lain, aplikasi membaca ulang
+dengan sesi tab tersebut.
+
+Jika sumber laporan gagal, Dashboard menyediakan **Coba Refresh Supabase**
+dan laba sidebar menampilkan `—`. Modul lain tetap dapat dipakai bila
+sumbernya sendiri tersedia. Peringatan terpisah menandai rincian pencairan
+yang masih kurang atau katalog yang tidak lengkap. Batas pembacaan 6D tetap
+berlaku. Tidak diperlukan migrasi SQL untuk 6E.
+
+[Pengujian sintetis dan acuan visual](tests/ACUAN.md#tahap-6e--dashboard-dan-rekonsiliasi-laba)
+· [Pemeriksaan sesi Owner Cloud](../supabase/cloud/README.md#12-dashboard-dan-rekonsiliasi-laba--tahap-6e)
 
 ## Cakupan dan berkas
 
@@ -635,11 +687,10 @@ serta [penerimaan Cloud](../supabase/cloud/README.md#11-pemasukan--pengeluaran--
 - `src/components/`, `src/lib/`: sidebar, topbar, tema, periode, notifikasi,
   toast, dialog, drawer dan format Indonesia. `src/styles/flocktow.css`
   berasal dari `../index.html` melalui `scripts/extract-styles.mjs`.
-- `src/features/dashboard/`: data sintetis, KPI, grafik SVG, pengiriman,
-  platform, produk dan marketing. Tabel menggunakan TanStack Table, formulir
-  campaign menggunakan React Hook Form dan Zod. Grafik mingguan dan bulanan
-  dapat menampilkan periode kosong. Detail Produk Terlaris memakai katalog
-  demo yang sama dengan peringkat. Slot ikon yang kosong pada acuan dipertahankan.
+- `src/features/dashboard/`: kueri bisnis, ringkasan sidebar, KPI, grafik SVG,
+  pengiriman, platform, produk dan rekonsiliasi. Tabel Marketing menggunakan
+  TanStack Table, formulir campaign menggunakan React Hook Form dan Zod.
+  `demo.ts` memisahkan contoh Marketing dari transaksi pratinjau demo.
 - `src/features/expenses/`, `src/features/assets/`, `src/features/attendance/`: kueri bisnis Owner,
   Server Actions, validasi, pencatatan, laporan dan CSV per modul.
 - `src/app/(dashboard)/keuangan/`, `src/features/finance/`: pembacaan bisnis
@@ -817,7 +868,7 @@ home di luar salinan uji.
   yang mencakup 19 Desember 2026. Daftar awal berisi dua pesanan, omzet
   Rp139.000, HPP Rp128.000, laba kotor Rp11.000 dan margin 7,9%. Periode
   terbaru Penjualan mengikuti pesanan bisnis. Dashboard dan laba sidebar
-  masih mengikuti periode data demo. Tanggal custom dibagi per akun.
+  memakai periode Keuangan. Tanggal custom dibagi per akun.
 - Pilihan standar **Semua status** mengikuti daftar pesanan selesai di HTML.
   Gunakan **Draft** atau **Batal** untuk membuka riwayat tersebut secara
   terpisah. Kedua status ini tidak menambah omzet atau HPP. Pembatalan

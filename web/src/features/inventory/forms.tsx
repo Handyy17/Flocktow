@@ -5,6 +5,7 @@ import { Alert } from "@/components/ui/alert";
 import { number } from "@/lib/format";
 import { notify } from "@/lib/notifications";
 import { saveInventory } from "./actions";
+import { businessChanged } from "@/components/business-refresh";
 import { commandSchema, movementKinds, type StockProduct } from "./model";
 
 export type Selection =
@@ -163,6 +164,7 @@ export function StockForm({ product, categories, adjusting, businessId, close }:
       const result = await saveInventory(businessId, parsed.data);
       if (!result.ok) return setError(result.message);
       close();
+      businessChanged("stock");
       notify.success(result.message);
     } catch {
       setError("Penyimpanan belum dapat dikonfirmasi. Refresh Supabase dan periksa riwayat sebelum mengulang.");
