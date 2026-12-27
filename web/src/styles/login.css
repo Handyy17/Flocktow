@@ -13,6 +13,7 @@
 .auth-screen button { border: 0; padding: 0; background: none; color: inherit }
 .auth-screen button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px }
 .auth-hero {
+    --extra: 0px;
     position: relative;
     isolation: isolate;
     overflow: hidden;
@@ -33,7 +34,7 @@
 }
 .auth-mark { width: 44px; height: 44px; box-shadow: 0 0 0 1px #fff1 }
 .auth-brand small { display: block; margin-top: 4px; color: #a6a6b1; font-size: 10px; text-transform: uppercase; letter-spacing: 1.1px; font-weight: 550 }
-.auth-copy { position: absolute; left: var(--pad); top: 23.5%; right: 3% }
+.auth-copy { position: absolute; left: var(--pad); top: 23.5%; right: calc(3% + var(--extra)) }
 .auth-copy h2 { font-size: clamp(31px, min(3.54vw, 5.92vh), 78px); letter-spacing: -.059em; line-height: 1.1; font-weight: 795 }
 .auth-copy em { font-style: normal; color: var(--accent) }
 .auth-copy p { font-size: clamp(14px, 1.02vw, 16px); color: #b5b6bf; line-height: 1.75; margin-top: 22px; max-width: 35em; width: 90%; text-wrap: pretty }
@@ -51,7 +52,7 @@
     position: absolute;
     bottom: 5%;
     left: var(--pad);
-    right: calc(var(--pad) + 52px);
+    right: calc(var(--pad) + 52px + var(--extra));
     max-width: 688px;
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -79,8 +80,8 @@
     color: #c6c8ce;
     min-height: 36px;
 }
-.auth-hero .auth-cycle { right: var(--pad); top: calc(6.1% + 4px); padding: 0 13px; overflow: hidden }
-.auth-hero .auth-motion { left: min(calc(100% - var(--pad) - 38px), calc(var(--pad) + 702px)); bottom: calc(5% + 6px); width: 38px; height: 38px; background: #131517cc }
+.auth-hero .auth-cycle { right: calc(var(--pad) + var(--extra)); top: calc(6.1% + 4px); padding: 0 13px; overflow: hidden }
+.auth-hero .auth-motion { left: min(calc(100% - var(--pad) - 38px - var(--extra)), calc(var(--pad) + 702px)); bottom: calc(5% + 6px); width: 38px; height: 38px; background: #131517cc }
 .auth-cycle b { position: absolute; bottom: 0; left: 0; height: 2px; width: 100%; transform-origin: left; transform: scaleX(0); background: var(--accent) }
 .auth-hero .auth-cycle[aria-pressed=true] { color: var(--accent); border-color: #c4ff3966 }
 .auth-panel { padding: 54px clamp(36px, 5vw, 100px); display: grid; place-items: center; grid-template-columns: minmax(0, 1fr) }
@@ -114,7 +115,13 @@
     .auth-screen button { transition: background-color 150ms, color 150ms, scale 150ms ease-out }
     .auth-screen button:enabled:active { scale: .96 }
 }
-@media (min-width: 841px) and (max-height: 840px) {
+/* Bars uses the second mockup's 59% panel. Extend only the visual into
+   the form's padding so the fields and controls stay put during autoplay. */
+@media (width > 960px) {
+    .auth-screen { container-type: inline-size }
+    .auth-hero:has(.auth-bars) { width: 59cqw; --extra: 3cqw }
+}
+@media (width > 960px) and (max-height: 840px) {
     .auth-copy { top: 21% }
     .auth-copy p { margin-top: 16px }
     .auth-panel { padding-block: 32px }
@@ -122,7 +129,7 @@
     .auth-card .auth-desc { margin-bottom: 25px }
     .auth-support { margin-top: 21px }
 }
-@media (max-width: 840px) {
+@media (max-width: 960px) {
     .auth-screen { display: block; --pad: max(24px, (100vw - 430px) / 2) }
     .auth-hero { min-height: 0; height: clamp(312px, 39svh, 370px); border: 0; border-bottom: 1px solid #323238 }
     .auth-brand { top: 22px; gap: 10px; font-size: 18px }

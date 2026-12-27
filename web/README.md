@@ -87,7 +87,7 @@ Server membaca satu gambar dari direktori `logo/` (PNG, JPEG atau WebP),
 memangkas margin luarnya, lalu menyimpan hasil WebP 144 × 144 di memori.
 Keempat file saat ini berisi JPEG, termasuk dua yang berekstensi `.PNG`.
 File sumber tetap utuh. Logo tampil di sidebar dan panel animasi login.
-Pada lebar ≤840 px, panel berada di atas formulir. Favicon tetap seperti sebelumnya.
+Pada lebar ≤960 px, panel berada di atas formulir. Favicon tetap seperti sebelumnya.
 
 `src/components/icon.tsx` dan pratinjau HTML menggunakan 39 [Material Symbols
 lokal](src/lib/branding/material-symbols.json) dengan warna `currentColor`.
@@ -653,7 +653,10 @@ berlaku. Tidak diperlukan migrasi SQL untuk 6E.
 
 [Halaman masuk](src/app/%28auth%29/login/page.tsx) mengikuti
 [mockup pertama](../references/Flocktow-Login-Animations1.html). Panel kiri
-56%, panel formulir 44%, lebar formulir maksimal 430 px. Halaman ini selalu
+56% untuk Wave dan Galaxy, 59% untuk Bars sesuai mockup kedua. Posisi
+formulir tetap dan lebarnya maksimal 430 px. Pada layar hingga 960 px,
+semua mode memakai lebar penuh agar formulir tetap di tempat saat mode
+berganti. Halaman ini selalu
 gelap. Setelah masuk, aplikasi menggunakan kembali tema dan periode yang
 tersimpan. Font [Inter](src/features/auth/Inter-OFL.txt) disajikan dari
 proyek. Tombol **Lihat** dan **Sembunyikan** memakai ikon Material Symbols
@@ -668,7 +671,9 @@ ganda, pengalihan menu, serta pemberitahuan antartab tetap berlaku.
   menampilkan gambar diam sampai pengguna memilih Putar atau Otomatis.
 - [Canvas](src/features/auth/scene.ts) menggambar Wave dan Galaxy dari
   mockup pertama. Bars mengadaptasi kisi 12 × 8 dan proyeksi Grafik 3D dari
-  [mockup kedua](../references/Flocktow-Login-Animations2.html). Warna dan
+  [mockup kedua](../references/Flocktow-Login-Animations2.html). Bars
+  mengikuti setiap frame browser. Gerak kursor mengikuti selang waktu
+  antarframe agar responsnya konsisten pada layar 60 Hz ke atas. Warna dan
   gradien menyimulasikan pencahayaan, sehingga hasilnya bisa berbeda dari
   WebGL. Tidak ada Three.js atau CDN di login. Jika Canvas gagal,
   formulir tetap berfungsi dengan latar statis.

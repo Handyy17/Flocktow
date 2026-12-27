@@ -183,7 +183,7 @@ Gunakan HTML stok dari ZIP sebagai acuan kerangka aplikasi dan Data Stok. Sejak 
 | Navigasi | Urutan tetap Dashboard, Penjualan, Operasional, Investasi & Aset, Data Stok, Pemasukan & Pengeluaran, Absensi Host. Gunakan slug `dashboard`, `penjualan`, `operasional`, `investasi`, `stok`, `keuangan`, `absensi`. Tangani tautan lama seperti `#penjualan` di browser. |
 | Layout | Sidebar desktop 250 px, menjadi 226 px pada lebar ≤1330 px. Topbar melekat saat menggulir di desktop. KPI utama dari empat kolom menjadi dua pada ≤1080 px. Pada ≤760 px, sidebar dibuka dari tombol menu dan topbar mengikuti halaman. |
 | Detail dan dialog | Drawer kanan maksimal 550 px. Modal biasa maksimal 680 px, modal lebar 1000 px. Pertahankan gulir tabel horizontal, fokus keyboard, Escape, tombol Batal, konfirmasi, dan notifikasi hasil. |
-| Responsif | Periksa login pada ≤840 px (HTML lama ≤850 px), Absensi Host pada ≤850 px, Smart Import pada ≤620 px, Riwayat pada ≤540 px, serta formulir pada ≤420 px. Simpan tema dan periode lama melalui `flocktow_theme` dan `flocktow_period` bila tersedia. |
+| Responsif | Periksa login pada ≤960 px setelah revisi Bars (HTML lama ≤850 px), Absensi Host pada ≤850 px, Smart Import pada ≤620 px, Riwayat pada ≤540 px, serta formulir pada ≤420 px. Simpan tema dan periode lama melalui `flocktow_theme` dan `flocktow_period` bila tersedia. |
 | Branding 6A.1 | `FLOCKTOW_LOGO_FILE` memilih nama file di `web/logo/`, default `IMG_1067.PNG`. Login seluler menampilkan logo di atas formulir. Ikon mengikuti Material Symbols pada `references/Flocktow-Icons.html`. Pertahankan [acuan branding](web/tests/ACUAN.md#tahap-6a1--logo-dan-material-symbols) dan gambar HTML lama secara terpisah. |
 
 **Metode verifikasi setiap tahap**

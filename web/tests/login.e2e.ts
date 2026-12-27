@@ -20,7 +20,8 @@ for (const size of sizes) {
       if (theme === "dark") {
         for (const name of ["Bars", "Galaxy"]) {
           await page.getByRole("button", { name, exact: true }).click();
-          await expect(page.locator(".auth-art")).toHaveScreenshot(["ui-6f", `login-${name}-${size.width}.png`]);
+          const scene = name === "Bars" ? "Bars-3d" : name;
+          await expect(page.locator(".auth-art")).toHaveScreenshot(["ui-6f", `login-${scene}-${size.width}.png`]);
         }
       }
       if (suffix === "390-dark") {
@@ -34,7 +35,7 @@ for (const size of sizes) {
   }
 }
 
-test("Validasi wajib, ikon kata sandi panjang dan batas 840 px", async ({ page }) => {
+test("Validasi wajib, ikon kata sandi panjang dan batas 960 px", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.locator(".app")).toHaveCount(0);
@@ -50,6 +51,58 @@ test("Validasi wajib, ikon kata sandi panjang dan batas 840 px", async ({ page }
   await expect(page.locator("#flocktowPassword")).toHaveAttribute("type", "text");
   await page.getByRole("button", { name: "Sembunyikan kata sandi" }).click();
   await expect(page.locator("#flocktowPassword")).toHaveAttribute("type", "password");
+});
+
+test("Lebar Bars mengikuti Grafik 3D tanpa menggeser formulir", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/login");
+  const art = page.locator("canvas");
+  for (const width of [1920, 1440, 1024, 961, 960, 900, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.getByRole("button", { name: "Wave" }).click();
+    const form = await page.locator(".auth-card").boundingBox();
+    await page.getByRole("button", { name: "Bars" }).click();
+    const expected = width > 960 ? width * .59 - 1 : width;
+    expect(Math.abs((await art.boundingBox())!.width - expected)).toBeLessThan(.02);
+    await expect(art).toHaveAttribute("width", String(Math.round(expected)));
+    expect(await page.locator(".auth-card").boundingBox()).toEqual(form);
+  }
+});
+
+test("Bars menggambar setiap frame pada simulasi 60, 90, 120 dan 144 Hz", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Bars" }).click();
+  await expect(page.locator(".auth-bars")).toHaveAttribute("width", /\d+/);
+  const counts = await page.evaluate(async () => {
+    const canvas = document.querySelector("canvas")!;
+    const context = canvas.getContext("2d")!;
+    const paint = context.fillRect.bind(context);
+    let frames = 0;
+    context.fillRect = (...args) => { frames++; paint(...args); };
+    const next = window.requestAnimationFrame.bind(window);
+    let queue: FrameRequestCallback[] = [];
+    window.requestAnimationFrame = callback => queue.push(callback);
+    document.querySelector<HTMLButtonElement>(".auth-motion")!.click();
+    await new Promise(next);
+    await new Promise(next);
+    let time = 0;
+    function tick() {
+      const callbacks = queue;
+      queue = [];
+      for (const callback of callbacks) callback(time);
+    }
+    tick();
+    return [60, 90, 120, 144].map(hz => {
+      frames = 0;
+      for (let i = 0; i < 12; i++) {
+        time += 1000 / hz;
+        tick();
+      }
+      return frames;
+    });
+  });
+  expect(counts).toEqual([12, 12, 12, 12]);
 });
 
 test("Keyboard, jeda, gerak terbatas dan pergantian setiap delapan detik", async ({ page }) => {

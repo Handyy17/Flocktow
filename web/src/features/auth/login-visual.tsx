@@ -14,6 +14,7 @@ export function LoginVisual() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const meter = useRef<HTMLElement>(null);
   const [mode, setMode] = useState(0);
+  const bars = modes[mode][0] === "Bars";
   const [auto, setAuto] = useState(false);
   const [paused, setPaused] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -57,7 +58,7 @@ export function LoginVisual() {
   useEffect(() => {
     const view = scene.current;
     if (!view || failed) return;
-    let frame = 0, last = 0;
+    let frame = 0, last: number | undefined;
     function draw(delta: number) {
       try {
         view!.draw(modes[mode][0], delta);
@@ -66,9 +67,10 @@ export function LoginVisual() {
       }
     }
     function tick(now: number) {
-      if (!last) last = now;
-      const delta = now - last;
-      if (delta >= 1000 / 36) {
+      const delta = now - (last ?? now);
+      last ??= now;
+      // Bars follow the display clock. Keep the heavier particle scenes capped.
+      if (delta > 0 && (bars || delta >= 1000 / 36)) {
         last = now;
         if (auto) {
           elapsed.current += delta;
@@ -78,13 +80,13 @@ export function LoginVisual() {
           }
           if (meter.current) meter.current.style.transform = `scaleX(${elapsed.current / 8000})`;
         }
-        draw(Math.min(delta, 60) / 1000);
+        draw(Math.min(delta, bars ? 50 : 60) / 1000);
       }
       frame = requestAnimationFrame(tick);
     }
     function resume() {
       cancelAnimationFrame(frame);
-      last = 0;
+      last = undefined;
       if (!document.hidden && !paused) frame = requestAnimationFrame(tick);
     }
     const observer = new ResizeObserver(() => draw(0));
@@ -96,7 +98,7 @@ export function LoginVisual() {
       document.removeEventListener("visibilitychange", resume);
       cancelAnimationFrame(frame);
     };
-  }, [auto, failed, mode, paused]);
+  }, [auto, bars, failed, mode, paused]);
 
   function cycle(enabled: boolean) {
     elapsed.current = 0;
@@ -111,7 +113,7 @@ export function LoginVisual() {
   const motion = paused ? "Putar animasi" : "Jeda animasi";
   if (failed) return <div className="auth-art auth-static" aria-hidden="true" />;
   return <>
-    <canvas ref={canvas} className="auth-art" aria-hidden="true" />
+    <canvas ref={canvas} className={bars ? "auth-art auth-bars" : "auth-art"} aria-hidden="true" />
     <button type="button" className="auth-cycle" aria-pressed={auto} title="Ganti animasi setiap 8 detik"
       aria-label="Otomatis ganti animasi setiap 8 detik" onClick={() => cycle(!auto)}>
       <Icon name={auto ? "check" : "refresh-cw"} size={16} /><span>Otomatis</span><b ref={meter} />

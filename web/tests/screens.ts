@@ -138,11 +138,11 @@ export async function checkBreakpoints(page: Page) {
 
 export async function checkLoginBreakpoints(page: Page) {
   const original = ["reference", "branding"].includes(test.info().project.name);
-  for (const width of original ? [851, 850, 849] : [841, 840, 839, 390, 320]) {
+  for (const width of original ? [851, 850, 849] : [961, 960, 959, 841, 840, 839, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(page.locator(".auth-hero")).toBeVisible({ visible: !original || width > 850 });
     if (!original) {
-      await expect(page.locator(".auth-screen")).toHaveCSS("display", width > 840 ? "grid" : "block");
+      await expect(page.locator(".auth-screen")).toHaveCSS("display", width > 960 ? "grid" : "block");
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }
   }

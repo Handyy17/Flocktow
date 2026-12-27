@@ -15,10 +15,11 @@ export function createScene(canvas: HTMLCanvasElement) {
   const grid = Array.from({ length: 59 }, () => new Float32Array(310));
   const blocks = Array.from({ length: 96 }, (_, i) => {
     const x = Math.floor(i / 8), z = i % 8;
-    return { x, z, highlight: (x >= 8 && z < 3) || (x + z) % 7 === 0,
+    return { x, u: (x - 6) * .92, v: (z - 4) * .92, highlight: (x >= 8 && z < 3) || (x + z) % 7 === 0,
       base: .4 + x / 12 * 1.9 + random() * .6, phase: x * .45 + z * .55 };
   });
   let w = 0, h = 0, time = 0, mx = 0, my = 0, targetX = 0, targetY = 0;
+  let referenceHeight = 0;
 
   function glow(x: number, y: number, radius: number, color: string) {
     const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
@@ -123,28 +124,31 @@ export function createScene(canvas: HTMLCanvasElement) {
   }
 
   function bars() {
-    // The second reference places the camera above the group (3.4 / 11.5).
-    const yaw = -.55 + mx * .16, pitch = .24 + Math.atan(3.4 / 11.5) + my * .08;
-    const scale = Math.min(w / 11.4, h / 5.9);
-    const depth = (x: number, z: number) => z * cos(yaw) - x * sin(yaw);
+    // Match the 48° camera and group translation in Animations2. The camera
+    // faces straight down -Z; its height is a translation, not a rotation.
+    const yaw = -.55 + mx * .16, pitch = .24 - my * .08;
+    const cy = cos(yaw), sy = sin(yaw), cx = cos(pitch), sx = sin(pitch);
+    const focal = referenceHeight / (2 * Math.tan(24 * PI / 180));
+    // Crop vertically to the artwork slot, keeping the full panel's horizontal scale.
+    const horizon = Math.max(h - referenceHeight * .54, -referenceHeight * .11);
     function project(x: number, y: number, z: number): Point {
-      const d = depth(x, z);
-      const s = scale * 18 / (18 - d * cos(pitch) - y * sin(pitch));
-      return [w / 2 + (x * cos(yaw) + z * sin(yaw)) * s, h * .52 - (y * cos(pitch) - d * sin(pitch)) * s];
+      const d = z * cy - x * sy;
+      const s = focal / (12 - d * cx - y * sx);
+      return [w / 2 + (.6 + x * cy + z * sy) * s, horizon + (5.55 - y * cx + d * sx) * s];
     }
-    // Paint far to near. The limited rotation always exposes the same two sides.
-    blocks.sort((a, b) => depth(a.x, a.z) - depth(b.x, b.z));
-    for (const { x, z, base, phase, highlight } of blocks) {
+    // With this range of angles, increasing either grid index moves toward
+    // the camera. The original column-major order paints occluders last.
+    for (const { x, u, v, base, phase, highlight } of blocks) {
       const height = Math.max(.28, base + .55 * sin(time * 1.6 + phase) + .25 * cos(time * .9 - x * .3));
-      const u = (x - 5.5) * .92, v = (z - 3.5) * .92;
       const plane = (y: number, r: number) => [project(u-r,y,v-r), project(u+r,y,v-r), project(u+r,y,v+r), project(u-r,y,v+r)];
-      const bottom = plane(-1.25, .31), top = plane(height - 1.25, .31);
+      const cap = plane(height + .0555, .315);
+      if (cap[0][1] >= h) continue;
+      const bottom = plane(0, .31), top = plane(height, .31);
       const gradient = ctx.createLinearGradient(0, top[2][1], 0, bottom[2][1]);
       gradient.addColorStop(0, highlight ? "#668717" : "#252a34");
       gradient.addColorStop(1, highlight ? "#262f18" : "#111319");
       face(gradient, [bottom[2], bottom[3], top[3], top[2]]);
       face(highlight ? "#3c5012" : "#151820", [bottom[1], bottom[2], top[2], top[1]]);
-      const cap = plane(height - 1.195, .315);
       face(highlight ? "#a1ce29" : "#252932", [top[1], top[2], top[3], cap[3], cap[2], cap[1]]);
       face(highlight ? "#caff33" : "#2d323e", cap);
     }
@@ -155,12 +159,16 @@ export function createScene(canvas: HTMLCanvasElement) {
     draw(mode: "Wave" | "Bars" | "Galaxy", delta: number) {
       if (!delta) {
         w = canvas.clientWidth; h = canvas.clientHeight;
+        // Animations2 uses a 440px minimum panel including a 1px divider.
+        referenceHeight = Math.max(439, canvas.parentElement!.clientHeight);
         const ratio = Math.min(2, devicePixelRatio);
         canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       } else {
         time += delta;
-        mx += (targetX - mx) * .072; my += (targetY - my) * .072;
+        // Animations2 lerps 5.5% at 60 Hz. Use the same response time at 90–144 Hz.
+        const blend = mode === "Bars" ? 1 - .945 ** (delta * 60) : .072;
+        mx += (targetX - mx) * blend; my += (targetY - my) * blend;
       }
       if (!w || !h) return;
       ctx.fillStyle = "#0d0f10";

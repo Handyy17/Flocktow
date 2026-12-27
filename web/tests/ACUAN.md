@@ -695,3 +695,19 @@ belum diuji di Cloud. `test:supabase` dan pgTAP tidak dijalankan.
 
 **Verdik `/better-interface`: Approve** untuk lingkup di atas. Kelima
 temuan sudah diperbaiki. Penerimaan Cloud dan persetujuan rilis terpisah.
+
+### Revisi Bars · Tahap 6F
+
+Bars mengikuti setiap `requestAnimationFrame`. Satu pengukuran di Chromium
+pada 1440 × 900 mencatat 120 gambar untuk 120 frame selama sekitar dua
+detik pada 60 Hz. [Tes login](login.e2e.ts) memasok waktu frame 60, 90,
+120 dan 144 Hz untuk memeriksa penjadwalan. Angka di atas 60 Hz merupakan
+simulasi, bukan pengukuran kinerja GPU pada monitor berkecepatan tinggi.
+
+Lebar panel mengikuti [Grafik 3D](../../references/Flocktow-Login-Animations2.html):
+59% termasuk garis pembatas 1 px, lalu 100% hingga 960 px. Pengukuran
+lebar tangkapan Canvas di Chromium cocok pada 1920, 1440, 1024, 900,
+390 dan 320 px. Tinggi tetap mengikuti area animasi login 6F.
+`login-Bars-3d-*.png` menjadi tiga pembanding baru; gambar awal tetap
+tersimpan. Tes juga memeriksa posisi formulir sebelum dan sesudah beralih
+ke Bars pada delapan lebar layar, termasuk 960 dan 961 px.
