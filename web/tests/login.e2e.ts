@@ -16,7 +16,9 @@ for (const size of sizes) {
       await expect(page.getByRole("group", { name: "Pilih animasi" }).getByRole("button")).toHaveText(["Wave", "Bars", "Galaxy"]);
       await expect(page.getByRole("button", { name: "Putar animasi" })).toBeVisible();
       await expect(page.getByRole("status")).toHaveText("Mode demo · Gunakan akun contoh.");
-      await snapshot(page, `login-${suffix}`);
+      await expect(page.getByRole("button", { name: /Auto:/ })).toHaveText("Auto");
+      await expect(page.getByRole("switch", { name: "Animasi" })).toBeChecked();
+      await snapshot(page, `login-switch-${suffix}`);
       if (theme === "dark") {
         for (const name of ["Bars", "Galaxy"]) {
           await page.getByRole("button", { name, exact: true }).click();
@@ -29,7 +31,7 @@ for (const size of sizes) {
         await page.locator("#flocktowPassword").fill("salah");
         await page.locator("#authSubmit").click();
         await expect(page.locator("form").getByRole("alert")).toHaveText("Email atau kata sandi salah. Periksa kembali dan coba lagi.");
-        await snapshot(page, "login-gagal");
+        await snapshot(page, "login-switch-gagal");
       }
     });
   }
@@ -105,17 +107,56 @@ test("Bars menggambar setiap frame pada simulasi 60, 90, 120 dan 144 Hz", async 
   expect(counts).toEqual([12, 12, 12, 12]);
 });
 
+test("Sakelar menyembunyikan animasi dan kontrol tanpa menghapus isian login", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/login");
+  const toggle = page.getByRole("switch", { name: "Animasi" });
+  const auto = page.getByRole("button", { name: /Auto:/ });
+  const email = page.locator("#flocktowEmail");
+  for (const width of [320, 360, 380, 381, 390, 960, 961, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    const brand = (await page.locator(".auth-brand").boundingBox())!;
+    expect(brand.x + brand.width).toBeLessThan((await auto.boundingBox())!.x);
+  }
+  await expect(toggle.locator("path")).toHaveAttribute("d", symbols["toggle-on"]);
+  await email.fill(account.email);
+  await page.getByRole("button", { name: "Bars" }).click();
+  await auto.click();
+  await toggle.press("Space");
+  await expect(toggle).not.toBeChecked();
+  await expect(toggle).toBeFocused();
+  await expect(toggle.locator("path")).toHaveAttribute("d", symbols["toggle-off"]);
+  await expect(page.locator(".auth-hero button")).toHaveCount(1);
+  await expect(page.locator("canvas, .auth-choices")).toHaveCount(0);
+  await page.keyboard.press("Tab");
+  await expect(email).toBeFocused();
+  await expect(email).toHaveValue(account.email);
+  await toggle.press("Enter");
+  await expect(toggle).toBeChecked();
+  await expect(page.locator("canvas.auth-bars")).toHaveAttribute("width", "849");
+  await expect(auto).toHaveAttribute("aria-pressed", "false");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await toggle.click();
+  await expect(page.locator(".auth-hero button")).toHaveCount(1);
+  await expect(page.locator("canvas")).toHaveCount(0);
+  await page.locator("#flocktowPassword").fill(account.password);
+  await page.locator("#authSubmit").click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+});
+
 test("Keyboard, jeda, gerak terbatas dan pergantian setiap delapan detik", async ({ page }) => {
   await page.clock.install();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/login");
   const mode = page.locator('.auth-choices [aria-pressed="true"]');
-  const auto = page.getByRole("button", { name: /Otomatis/ });
+  const auto = page.getByRole("button", { name: /Auto:/ });
   const pixels = () => page.locator("canvas").evaluate(c => (c as HTMLCanvasElement).toDataURL());
   await expect(mode).toHaveText("Wave");
   await expect(auto).toHaveAttribute("aria-pressed", "false");
   await page.keyboard.press("Tab");
   await expect(auto).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("switch", { name: "Animasi" })).toBeFocused();
   await page.keyboard.press("Tab");
   await page.keyboard.press("ArrowLeft");
   await expect(mode).toHaveText("Galaxy");

@@ -13,6 +13,7 @@ const modes = [
 export function LoginVisual() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const meter = useRef<HTMLElement>(null);
+  const [enabled, setEnabled] = useState(true);
   const [mode, setMode] = useState(0);
   const bars = modes[mode][0] === "Bars";
   const [auto, setAuto] = useState(false);
@@ -22,13 +23,20 @@ export function LoginVisual() {
   const elapsed = useRef(0);
 
   useEffect(() => {
-    const surface = canvas.current!;
-    const hero = surface.parentElement!;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     function preference() {
       setPaused(reduced.matches);
       if (reduced.matches) setAuto(false);
     }
+    preference();
+    reduced.addEventListener("change", preference);
+    return () => reduced.removeEventListener("change", preference);
+  }, []);
+
+  useEffect(() => {
+    if (!enabled || failed) return;
+    const surface = canvas.current!;
+    const hero = surface.parentElement!;
     function move(event: PointerEvent) {
       const box = hero.getBoundingClientRect();
       scene.current?.point(2 * (event.clientX - box.x) / box.width - 1, 2 * (event.clientY - box.y) / box.height - 1);
@@ -41,23 +49,20 @@ export function LoginVisual() {
       queueMicrotask(() => setFailed(true));
       return;
     }
-    preference();
     surface.addEventListener("contextlost", lost);
-    reduced.addEventListener("change", preference);
     hero.addEventListener("pointermove", move);
     hero.addEventListener("pointerleave", leave);
     return () => {
       surface.removeEventListener("contextlost", lost);
-      reduced.removeEventListener("change", preference);
       hero.removeEventListener("pointermove", move);
       hero.removeEventListener("pointerleave", leave);
       scene.current = null;
     };
-  }, []);
+  }, [enabled, failed]);
 
   useEffect(() => {
     const view = scene.current;
-    if (!view || failed) return;
+    if (!enabled || !view || failed) return;
     let frame = 0, last: number | undefined;
     function draw(delta: number) {
       try {
@@ -98,7 +103,7 @@ export function LoginVisual() {
       document.removeEventListener("visibilitychange", resume);
       cancelAnimationFrame(frame);
     };
-  }, [auto, bars, failed, mode, paused]);
+  }, [auto, bars, enabled, failed, mode, paused]);
 
   function cycle(enabled: boolean) {
     elapsed.current = 0;
@@ -113,12 +118,19 @@ export function LoginVisual() {
   const motion = paused ? "Putar animasi" : "Jeda animasi";
   if (failed) return <div className="auth-art auth-static" aria-hidden="true" />;
   return <>
-    <canvas ref={canvas} className={bars ? "auth-art auth-bars" : "auth-art"} aria-hidden="true" />
-    <button type="button" className="auth-cycle" aria-pressed={auto} title="Ganti animasi setiap 8 detik"
-      aria-label="Otomatis ganti animasi setiap 8 detik" onClick={() => cycle(!auto)}>
-      <Icon name={auto ? "check" : "refresh-cw"} size={16} /><span>Otomatis</span><b ref={meter} />
+    {enabled && <canvas ref={canvas} className={bars ? "auth-art auth-bars" : "auth-art"} aria-hidden="true" />}
+    {enabled && <button type="button" className="auth-cycle" aria-pressed={auto} title="Ganti animasi setiap 8 detik"
+      aria-label="Auto: ganti animasi setiap 8 detik" onClick={() => cycle(!auto)}>
+      <Icon name={auto ? "check" : "refresh-cw"} size={16} />Auto<b ref={meter} />
+    </button>}
+    <button type="button" className="auth-switch" role="switch" aria-label="Animasi" aria-checked={enabled}
+      title={enabled ? "Matikan animasi" : "Nyalakan animasi"} onClick={() => {
+        if (enabled) cycle(false);
+        setEnabled(!enabled);
+      }}>
+      <Icon name={enabled ? "toggle-on" : "toggle-off"} size={36} />
     </button>
-    <div className="auth-choices" role="group" aria-label="Pilih animasi" onKeyDown={event => {
+    {enabled && <div className="auth-choices" role="group" aria-label="Pilih animasi" onKeyDown={event => {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       const index = event.key === "ArrowRight" ? (mode + 1) % modes.length
         : event.key === "ArrowLeft" ? (mode + modes.length - 1) % modes.length
@@ -133,11 +145,11 @@ export function LoginVisual() {
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
           strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>{name}
       </button>)}
-    </div>
-    <button type="button" className="auth-motion" aria-label={motion} title={motion} onClick={() => setPaused(!paused)}>
+    </div>}
+    {enabled && <button type="button" className="auth-motion" aria-label={motion} title={motion} onClick={() => setPaused(!paused)}>
       <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
         <path d={paused ? "M4 2l10 6-10 6z" : "M4 2h3v12H4zM9 2h3v12H9z"} />
       </svg>
-    </button>
+    </button>}
   </>;
 }

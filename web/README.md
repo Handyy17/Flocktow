@@ -89,7 +89,7 @@ Keempat file saat ini berisi JPEG, termasuk dua yang berekstensi `.PNG`.
 File sumber tetap utuh. Logo tampil di sidebar dan panel animasi login.
 Pada lebar ≤960 px, panel berada di atas formulir. Favicon tetap seperti sebelumnya.
 
-`src/components/icon.tsx` dan pratinjau HTML menggunakan 39 [Material Symbols
+`src/components/icon.tsx` dan pratinjau HTML menggunakan 41 [Material Symbols
 lokal](src/lib/branding/material-symbols.json) dengan warna `currentColor`.
 Tujuh menu mengikuti kolom **Material Symbols · Rounded / Outline** pada
 `references/Flocktow-Icons.html`. SVG berasal dari Google melalui Iconify
@@ -665,10 +665,14 @@ ganda, pengalihan menu, serta pemberitahuan antartab tetap berlaku.
 
 - [Pemilih animasi](src/features/auth/login-visual.tsx) mulai di **Wave**.
   Saat fokus di pilihan animasi, gunakan panah kiri/kanan atau angka 1–3.
-  **Otomatis** berganti setiap delapan detik dan berhenti jika pengguna
+  **Auto** berganti setiap delapan detik dan berhenti jika pengguna
   memilih sendiri. **Jeda** menghentikan gerak dan hitung waktu. Tab
   tersembunyi juga menjeda keduanya. Preferensi pengurangan gerak
-  menampilkan gambar diam sampai pengguna memilih Putar atau Otomatis.
+  menampilkan gambar diam sampai pengguna memilih Putar atau Auto.
+- Sakelar **Animasi** di kanan atas panel menghentikan dan menyembunyikan
+  animasi, Auto, pilihan mode dan Jeda/Putar. Saat dinyalakan kembali,
+  mode terakhir muncul dengan Auto nonaktif. Isian formulir tetap ada.
+  Saat halaman dimuat ulang, sakelar kembali menyala.
 - [Canvas](src/features/auth/scene.ts) menggambar Wave dan Galaxy dari
   mockup pertama. Bars mengadaptasi kisi 12 × 8 dan proyeksi Grafik 3D dari
   [mockup kedua](../references/Flocktow-Login-Animations2.html). Bars

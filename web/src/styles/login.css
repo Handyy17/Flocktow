@@ -80,7 +80,19 @@
     color: #c6c8ce;
     min-height: 36px;
 }
-.auth-hero .auth-cycle { right: calc(var(--pad) + var(--extra)); top: calc(6.1% + 4px); padding: 0 13px; overflow: hidden }
+.auth-hero .auth-switch {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    right: calc(var(--pad) + var(--extra));
+    top: calc(6.1% + 2px);
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    color: #afb1bc;
+}
+.auth-hero .auth-switch[aria-checked=true] { color: var(--accent) }
+.auth-hero .auth-cycle { right: calc(var(--pad) + var(--extra) + 48px); top: calc(6.1% + 4px); padding: 0 13px; overflow: hidden }
 .auth-hero .auth-motion { left: min(calc(100% - var(--pad) - 38px - var(--extra)), calc(var(--pad) + 702px)); bottom: calc(5% + 6px); width: 38px; height: 38px; background: #131517cc }
 .auth-cycle b { position: absolute; bottom: 0; left: 0; height: 2px; width: 100%; transform-origin: left; transform: scaleX(0); background: var(--accent) }
 .auth-hero .auth-cycle[aria-pressed=true] { color: var(--accent); border-color: #c4ff3966 }
@@ -120,6 +132,7 @@
 @media (width > 960px) {
     .auth-screen { container-type: inline-size }
     .auth-hero:has(.auth-bars) { width: 59cqw; --extra: 3cqw }
+    .auth-hero:has(.auth-switch[aria-checked=false]) .auth-copy { top: 50%; transform: translateY(-50%) }
 }
 @media (width > 960px) and (max-height: 840px) {
     .auth-copy { top: 21% }
@@ -141,8 +154,10 @@
     .auth-art { height: calc(100% - 174px); bottom: 48px }
     .auth-choices { bottom: 11px; inset-inline: max(10px, (100vw - 450px) / 2); padding: 3px }
     .auth-choices button { gap: 4px; font-size: 11px }
-    .auth-hero .auth-motion { inset: 22px var(--pad) auto auto; width: 36px; height: 36px }
-    .auth-hero .auth-cycle { right: calc(var(--pad) + 43px); top: 22px; font-size: 11px; padding: 0 10px; gap: 5px }
+    .auth-hero:has(.auth-switch[aria-checked=false]) { height: 164px }
+    .auth-hero .auth-switch { top: 20px }
+    .auth-hero .auth-motion { inset: 22px calc(var(--pad) + 47px) auto auto; width: 36px; height: 36px }
+    .auth-hero .auth-cycle { right: calc(var(--pad) + 90px); top: 22px; font-size: 11px; padding: 0 10px; gap: 5px }
     .auth-panel { padding: 32px 24px }
     .auth-card h1 { margin: 13px 0 10px }
     .auth-card .auth-desc { margin-bottom: 24px }
@@ -152,8 +167,11 @@
     .auth-card .auth-note { margin-top: 16px }
     .auth-support { margin-top: 19px; padding-top: 15px }
 }
+@media (max-width: 380px) {
+    .auth-hero { --pad: 16px }
+    .auth-brand small { display: none }
+    .auth-hero .auth-cycle { padding: 0 7px }
+}
 @media (max-width: 370px) {
-    .auth-cycle span { display: none }
-    .auth-hero .auth-cycle { padding: 0 9px }
     .auth-panel { padding-inline: 16px }
 }

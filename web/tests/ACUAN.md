@@ -647,7 +647,7 @@ dan [handoff bagian 6](../../FLOCKTOW_HANDOFF.md#6-uiux-yang-harus-dipertahankan
 | Tinggi | Bahasa | `features/auth/actions.ts:10`, `features/sales/messages.ts:24` | Pesan autentikasi dan layanan bisa muncul mentah | Tindakan pemulihan dan konflik bisnis yang dikenali | Pengguna tahu apa yang harus diperiksa sebelum mencoba lagi |
 | Sedang | Tata letak | `features/dashboard/marketing.tsx:185` | Teks terjepit di sisi tombol pada 390 px | Tombol pindah ke baris berikutnya, keterangan selebar panel | Keterangan data contoh terbaca sebelum mengubah campaign |
 
-Periksa dengan Tab → panah kiri → 2 → Otomatis → Jeda → Putar. Saat tab
+Periksa dengan Tab hingga Wave → panah kiri → 2 → Auto → Jeda → Putar. Saat tab
 disembunyikan lewat simulasi `visibilitychange`, waktu pergantian berhenti.
 Lakukan juga pengiriman ganda, kesalahan akun, pembatalan keluar dan
 pengalihan kembali ke menu. Tes skala 2 menyimulasikan dimensi CSS dan
@@ -711,3 +711,18 @@ lebar tangkapan Canvas di Chromium cocok pada 1920, 1440, 1024, 900,
 `login-Bars-3d-*.png` menjadi tiga pembanding baru; gambar awal tetap
 tersimpan. Tes juga memeriksa posisi formulir sebelum dan sesudah beralih
 ke Bars pada delapan lebar layar, termasuk 960 dan 961 px.
+
+### Sakelar animasi login
+
+`login-switch-*.png` mencakup tampilan awal dan pesan gagal masuk dengan
+label **Auto** dan sakelar **Animasi**. Tes keyboard memakai Spasi dan Enter
+untuk mematikan dan menyalakan animasi. Saat mati, sakelar menjadi satu-satunya
+kontrol di panel animasi dan Tab langsung menuju alamat email. Tes juga memeriksa
+bahwa mode terakhir bisa ditampilkan kembali, Auto kembali nonaktif, isian
+tetap ada, dan pengguna bisa masuk dengan animasi dimatikan.
+
+Build produksi `.next-6f`, ESLint, TypeScript, **102/102 Vitest** dan
+**34/34 Playwright Next.js demo** lulus. Pada pemeriksaan terpisah di
+Chromium, Bars menggambar delapan kali dalam delapan frame saat aktif
+dan nol kali setelah dimatikan. Hasilnya sama pada lebar 320, 360, 380,
+381, 390, 900, 960, 961, 1024 dan 1440 px.
