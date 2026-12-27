@@ -502,3 +502,43 @@ test("Pagination, pengurutan dan ekspor seluruh hasil filter pada katalog aktif"
   await page.getByRole("searchbox").fill("Halaman 8");
   await expect(page.locator(".pager")).toContainText("1–1 dari 1 data");
 });
+
+test("Retry serentak berulang berbagi satu efek per UUID dan terikat pada Owner pembuat", async () => {
+  const owners = await Promise.all([api(), api("sales-member")]);
+  const actors = await Promise.all(owners.map(async client => (await client.auth.getUser()).data.user!.id));
+  expect(actors[0]).not.toBe(actors[1]);
+  const rounds = 32;
+  const { data: productId, error } = await owners[0].rpc("flocktow_create_product", {
+    p_business_id: business, p_sku: `RETRY-${crypto.randomUUID()}`, p_name: "Retry dua Owner",
+    p_initial_stock: rounds + 1, p_cost_price: 24000,
+  });
+  if (error) throw error;
+  const order = { date: "2026-12-20", customer: "Uji retry", platform: "Offline", state: "Selesai", method: "Tunai",
+    discount: 0, fee: 0, notes: "", shipStatus: "Dikirim", payStatus: "Lunas",
+    items: [{ productId, expectedCost: 24000, price: 44000, qty: 1 }] };
+  const expected = new Map<string, string>();
+  for (let i = 0; i <= rounds; i++) {
+    const request = { p_business_id: business, p_request_id: crypto.randomUUID(), p_order: order };
+    // The last pair deliberately uses the same UUID from two different accounts.
+    const pair = i === rounds ? owners : [owners[i % 2], owners[i % 2]];
+    const results = await Promise.all(pair.map(client => client.rpc("flocktow_create_sale", request)));
+    const winner = results.findIndex(r => r.data !== null);
+    if (i === rounds) {
+      expect(results.filter(r => r.data)).toHaveLength(1);
+      expect(results[1 - winner].error).toMatchObject({ code: "P0001", message: "Permintaan ini sudah dipakai untuk pesanan berbeda." });
+    } else {
+      expect(results.map(r => r.error)).toEqual([null, null]);
+      expect(results[0].data).toBe(results[1].data);
+    }
+    expected.set(results[winner].data!, actors[i === rounds ? winner : i % 2]);
+  }
+  expect(expected.size).toBe(rounds + 1);
+  for (const client of owners) {
+    const orders = await client.from("sales_orders").select("id,created_by").in("id", [...expected.keys()]);
+    expect(new Map(orders.data?.map(row => [row.id, row.created_by]))).toEqual(expected);
+    expect((await client.from("products").select("stock_qty").eq("id", productId).single()).data?.stock_qty).toBe(0);
+  }
+  const moves = await owners[0].from("stock_movements").select("actor_id,qty_delta").eq("product_id", productId).eq("movement_type", "sale");
+  expect(moves.data?.map(m => m.qty_delta)).toEqual(Array(rounds + 1).fill(-1));
+  expect(moves.data?.map(m => m.actor_id).sort()).toEqual([...expected.values()].sort());
+});

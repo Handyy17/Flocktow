@@ -390,3 +390,90 @@ mengembalikan ID pesanan yang sama. Skenario ini memanggil RPC langsung;
 [definisi SQL Penjualan](../../supabase/migrations/20261222010000_sales.sql#L167-L182)
 belum diubah di 6C.1. Skenario lulus pada putaran akhir dan pada lima
 pengulangan terarah berikutnya.
+
+## Retry Penjualan serentak
+
+27 Desember 2026, PostgreSQL 16.10 dan PostgREST 16.8 pada klaster sekali
+pakai. Setiap putaran mengirim dua RPC bersamaan dari akun yang sama, dengan
+satu UUID baru, isi identik dan satu unit produk. Sebelum migrasi, **63/300**
+pasangan gagal dengan `23505` pada `sales_orders_business_id_order_number_key`.
+Terdapat 300 mutasi. Sesudah [migrasi tambahan](../../supabase/migrations/20261227010000_sale_retry.sql),
+**1.000/1.000** pasangan mengembalikan ID sama, dengan 1.000 mutasi −1 dan
+saldo akhir nol dari stok awal 1.000. Pengukuran ini menggunakan klien HTTP
+sementara di luar repositori.
+
+Regresi permanen [Playwright](sales.supabase.ts) mengulang 32 pasangan
+bergantian antara dua Owner. Pasangan terakhir memakai UUID sama dari dua
+akun: hanya pembuat yang berhasil. Kedua akun memeriksa pesanan dan saldo;
+tes juga mencocokkan pelaku mutasi. [pgTAP](../../supabase/tests/sales.sql)
+memastikan UUID berbeda dengan awalan 16 digit heksadesimal sama tetap
+ditolak tanpa pesanan atau mutasi tambahan. Semua fixture ini khusus klaster
+sekali pakai. [Penerimaan Cloud](../../supabase/cloud/README.md#10-retry-penjualan-dan-uji-transaksi)
+dicatat terpisah.
+
+Putaran akhir memakai build `.next-ui` dari 6C.1: 609 pgTAP, 54 Playwright
+Inventaris/Penjualan/Impor dan 61 Playwright dengan fixture HTTP (32
+Operasional/Owner, 14 Investasi, 15 Absensi) lulus tanpa pembaruan acuan.
+ESLint dan TypeScript lulus. Skrip Cloud 03–06 diuji terpisah pada klaster
+sekali pakai: 06 lulus dua kali untuk akun tambahan sementara dan dua kali
+untuk Owner yang sudah aktif. Pemeriksaan setelah rollback memastikan
+status akses semula dan tidak ada produk uji tersisa di bisnis sintetis.
+Pada simulasi upgrade setelah pemuatan data uji, audit 01 hanya berubah
+pada `definition_lf` milik `write_sale` dan 15/15 nilai audit 02 identik.
+Migrasi menolak pemasangan ulang. Skrip 06 menolak bisnis selain bisnis uji
+03 dan akun tambahan yang aktif di bisnis lain.
+
+## Tahap 6D · Pemasukan & Pengeluaran
+
+Verifikasi 27 Desember 2026, Chromium Windows, `id-ID`, `Asia/Jakarta`.
+Jam browser ditetapkan pada 19 Desember 2026 pukul 12.00 WIB.
+[Tes HTML](reference.spec.ts) memeriksa sidik
+`references/index.smart-import.html` dan merender salinan terisolasi dengan
+branding Flocktow. Masukan laporan November: [satu penjualan](fixtures/finance-example.ts)
+Rp50.000 dengan HPP Rp25.000, [30 biaya](fixtures/expense-examples.ts)
+September–November dan [tujuh aset](fixtures/asset-examples.ts). Saldo dasar
+Rp0, tanpa mutasi tambahan. Dua keterangan KPI kas di salinan HTML disesuaikan
+dengan sumber pembayaran dan pengeluaran yang tersedia. Berkas asli tetap utuh.
+
+| [Acuan](baselines/win32/branding/finance/) | Area perbandingan | PNG |
+|---|---|---:|
+| `kas-{lebar}-{tema}` | Tab, empat KPI kas, kedua grafik dan komposisi kas keluar | 6 |
+| `mutasi-*` | Tabel dan pagination sepuluh mutasi | 6 |
+| `laba-*` | Seluruh isi Profitabilitas, termasuk rincian dan insight | 6 |
+
+**18/18 PNG** cocok dengan React pada 1440×900, 1024×768 dan 390×844,
+tema gelap dan terang, `threshold: 0`, `maxDiffPixels: 0`.
+[Prosedur yang sama](finance-screens.ts) pada kedua sumber memakai
+`--disable-partial-raster` dan membuat topbar statis saat mengambil cuplikan
+agar tidak menutupi isi. Topbar dan sidebar di luar area gambar. Pada panel
+mutasi, judul, toolbar filter dan catatan disembunyikan selama perbandingan
+tabel. Tes interaksi memeriksa filter, ekspor, laba sidebar dan
+perubahan tata letak di sekitar 1330, 1080 dan 760 px serta pada 420 dan 390 px.
+
+- **November:** saldo awal −Rp60.875.000 + kas masuk Rp50.000 − kas keluar
+  Rp7.700.000 = saldo akhir −Rp68.525.000. Biaya periode Rp8.575.000 termasuk
+  tagihan belum lunas. Penyusutan Rp736.062,30, laba bersih −Rp9.286.062,30
+  (tampilan −Rp9.286.062). Pembelian aset hanya memengaruhi kas saat dibeli.
+- **1–19 Desember:** [uji empat XLSX](unit/import.test.ts) menghasilkan 24
+  pesanan, 18 diakui dan 19 rincian. Omzet Rp3.292.000, HPP Rp1.936.000,
+  biaya efektif Rp375.885, laba Rp980.115 sebelum operasional dan penyusutan.
+  [Tes browser](finance.spec.ts) memakai salinan hasil normalisasi sintetis
+  yang sama: 18 mutasi nonnol, masuk Rp2.918.115, keluar Rp2.000, neto
+  Rp2.916.115. Respons setelah Undo disimulasikan di fixture HTTP.
+- [Tes unit Keuangan](unit/finance.test.ts) juga memeriksa saldo antarbulan,
+  piutang, retur, dua toko, beberapa pencairan, penyesuaian, iklan, alokasi
+  per produk, presisi satu sen pada Rp36 triliun dan penolakan total berlebih.
+  Fixture browser memeriksa dua sesi Owner, pencabutan, impor berubah,
+  hasil parsial, bisnis tanpa pengaturan impor, kegagalan baca, penyegaran
+  saat fokus kembali dan ketiadaan RPC dari Keuangan.
+
+Build produksi `.next-6d`, ESLint, `pnpm typecheck` dan **96/96 Vitest**
+lulus. **217/217 Playwright** lulus: 144 HTML/demo (49 acuan, 67 branding,
+28 Next.js) serta 73 dengan fixture HTTP (12 Keuangan, 32 Operasional/Owner,
+14 Investasi, 15 Absensi). Regresi tidak mengubah gambar acuan.
+
+Dari `web/`, gunakan [direktori build terpisah](../README.md#tes-tanpa-database-lokal).
+Jalankan `pnpm exec playwright test --project=branding --grep "HTML keuangan"`
+untuk acuan dan `pnpm test:finance` untuk React. Pengujian HTTP memakai data
+sintetis. [Penerimaan sesi dan transaksi di Cloud](../../supabase/cloud/README.md#11-pemasukan--pengeluaran--tahap-6d)
+dicatat terpisah.

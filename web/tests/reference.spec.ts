@@ -10,6 +10,9 @@ import { emptyHistoryScreens, fixedHistoryClock, historyScreens } from "./histor
 import { expenseExamples, expenseNote, expenseScreens } from "./expense-screens";
 import { assetScreens } from "./asset-screens";
 import { attendanceNote, attendanceScreens } from "./attendance-screens";
+import { financeScreens } from "./finance-screens";
+import { financeSale } from "./fixtures/finance-example";
+import { assetExamples } from "./fixtures/asset-examples";
 import { brandPreview } from "../src/features/preview/branding";
 import { logoBackground } from "../src/lib/branding/logo";
 import symbols from "../src/lib/branding/material-symbols.json";
@@ -78,6 +81,24 @@ test("HTML breakpoints", async ({ page, context }) => {
 const fullRaster = test.extend({ launchOptions: { args: ["--disable-partial-raster"] } });
 for (const size of sizes) for (const theme of themes) {
   const suffix = `${size.width}-${theme}`;
+  fullRaster(`HTML keuangan ${suffix}`, { tag: "@branding" }, async ({ page }) => {
+    await page.setViewportSize(size);
+    await prepare(page, theme);
+    await legacy(page, true, false, true);
+    // Use the HTML calculation, charts and insights on the same synthetic
+    // transactions as the HTTP fixture. There is no imported starting balance.
+    await page.evaluate(data => {
+      eval(`Object.assign(db,${JSON.stringify(data)});appState.page='keuangan';appState.finTab='kas';render()`);
+      const notes = document.querySelectorAll(".kpi-foot");
+      notes[1].textContent = "Pembayaran dan pencairan";
+      notes[2].textContent = "Biaya, operasional dan investasi";
+    }, {
+      openingCash: 0, cashExtras: [], assets: assetExamples,
+      expenses: expenseExamples.map(e => ({ ...e, id: e.number })),
+      orders: [{ ...financeSale, id: financeSale.number, items: financeSale.items.map(i => ({ ...i, cost: i.expectedCost })) }],
+    });
+    await financeScreens(page, suffix);
+  });
   fullRaster(`HTML absensi ${suffix}`, { tag: "@branding" }, async ({ page }) => {
     await page.setViewportSize(size);
     await prepare(page, theme);

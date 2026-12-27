@@ -1,13 +1,15 @@
-# Flocktow · Supabase Cloud · Tahap 6C dan Multi-Owner
+# Flocktow · Supabase Cloud · Tahap 6D
 
 Next.js 16 App Router dan TypeScript strict. Development dan deployment
 menggunakan **proyek Supabase Cloud yang sudah dipakai HTML inventaris**.
 Login/Data Stok dapat memakai akun lama. Penjualan, Smart Import, CSV,
 Riwayat dan Undo memerlukan skema Tahap 3–5 yang sesuai. Operasional (6A),
-[Investasi & Aset (6B)](#investasi--aset--tahap-6b) dan [Absensi Admin/Owner
-(6C)](#absensi-host--tahap-6c) memakai React di mode Supabase. Skema hingga
-[Multi-Owner](#multi-owner) sudah terpasang dan diverifikasi di Cloud.
-Dashboard, laba sidebar dan Keuangan masih demo. Mode Host ditunda.
+[Investasi & Aset (6B)](#investasi--aset--tahap-6b), [Absensi Admin/Owner
+(6C)](#absensi-host--tahap-6c) dan [Keuangan (6D)](#pemasukan--pengeluaran--tahap-6d)
+memakai React di mode Supabase. Skema hingga [Multi-Owner](#multi-owner) dan
+perbaikan retry Penjualan sudah terpasang dan diaudit di Cloud. Dashboard,
+Marketing Campaign dan laba sidebar di luar Keuangan masih memakai data
+demo/lokal sampai 6E. Mode Host ditunda.
 
 ## Menjalankan
 
@@ -53,7 +55,7 @@ Jika `.next` sedang dipakai server interaktif, gunakan build terpisah.
 Contoh PowerShell dari `web/`:
 
 ```powershell
-$env:FLOCKTOW_BUILD_DIR = '.next-branding'
+$env:FLOCKTOW_BUILD_DIR = '.next-6d'
 pnpm.cmd build
 pnpm.cmd exec next start --hostname 127.0.0.1 --port 3003
 ```
@@ -106,7 +108,11 @@ Login saat ini memakai email/password; tidak ada alur OAuth/reset password
 yang ditambahkan pada tahap ini. Selaraskan Site URL/redirect Supabase bila
 alur email tersebut kelak diaktifkan. Kode modul pratinjau masih membutuhkan
 HTML acuan di checkout lokal dan belum disiapkan untuk deployment seluruh
-modul. Deployment mengikuti Tahap 7 setelah migrasi modul dan rekonsiliasi.
+modul. [Tahap 7 · Persiapan Produksi dan Deployment](../FLOCKTOW_HANDOFF.md#tahap-7--persiapan-produksi-dan-deployment)
+mencakup audit, pemisahan demo, build produksi, deployment manual di Vercel
+dan pemeriksaan sesudah rilis. Data `localStorage` HTML lama adalah dummy.
+Biarkan tetap di browser. Pertahankan akun, akses Owner, bisnis, transaksi,
+produk, stok, riwayat mutasi, RLS dan RPC di proyek Cloud yang sama.
 
 ### Tes tanpa database lokal
 
@@ -124,9 +130,10 @@ lama `test:supabase` **menolak target Cloud**; `test:local`/`test:db` adalah
 alat regresi historis, tidak diperlukan untuk development berikutnya.
 Jangan menjalankan fixture atau seed lama di Cloud.
 
-Jalankan `pnpm test:expenses`, `pnpm test:assets` dan `pnpm test:attendance`
-**bergantian** dengan `FLOCKTOW_BUILD_DIR` yang sama saat build (`.next-branding` untuk
-6A.1–6C; tanpa variabel ini ketiga suite memakai `.next-6a` untuk kompatibilitas).
+Jalankan `pnpm test:expenses`, `pnpm test:assets`, `pnpm test:attendance`
+dan `pnpm test:finance` **bergantian**. Tetapkan `FLOCKTOW_BUILD_DIR` sebelum
+build dan pertahankan nilainya selama tes (`.next-6d` pada verifikasi 6D).
+Tanpa variabel ini keempat suite fixture memakai `.next-6a` untuk kompatibilitas.
 Setiap suite menjalankan aplikasi sementara di port **3212**
 dan fixture HTTP di **54321**, lalu menutupnya setelah tes. Kedua port harus
 kosong; server yang sudah aktif tidak digunakan ulang. Ini bukan database
@@ -136,7 +143,7 @@ mengubah hasil. `pnpm test:reference` menguji HTML asli, `pnpm exec playwright
 test --project=branding` menguji acuan baru, dan `pnpm test:e2e` menguji Next.js.
 `pnpm test:expenses` juga menjalankan [tes akses Owner](tests/owner-access.spec.ts):
 pergantian akun tanpa bisnis ke Owner dalam tiga ukuran dan dua tema,
-gangguan baca, penolakan hasil yang tidak sah di lima menu, akses tambahan,
+gangguan baca, penolakan hasil yang tidak sah di enam menu, akses tambahan,
 pencabutan dengan formulir terbuka dan audit dari dua akun.
 
 ### Arsip: lingkungan lokal Tahap 2–5
@@ -196,8 +203,8 @@ Audit skema dan ringkasan stok, prosedur upgrade kondisional, serta skrip
 penyiapan bisnis sintetis ada di [supabase/cloud](../supabase/cloud/README.md).
 [Audit setelah pemasangan 6B](#verifikasi-tahap-6b) mengonfirmasi saldo
 inventaris dan 13 RPC. Pemilik sudah mengonfirmasi login dan tampilan stok
-lama di Cloud. Penyegaran sesi, logout dan isolasi lintas Owner masih perlu
-diverifikasi.
+lama di Cloud. Lihat [status kedua Owner](#multi-owner) untuk hasil terbaru
+dan pemeriksaan sesi yang masih terbuka.
 
 | Pemeriksaan implementasi | Hasil 23 Desember 2026 |
 |---|---|
@@ -215,9 +222,8 @@ diverifikasi.
 `/operasional` memakai modul React `src/features/expenses/`. Mode Supabase
 membaca biaya bisnis aktif; mode demo tetap mengarah ke pratinjau HTML.
 Halaman gagal-baca menahan tambah/edit, tanpa mengganti hasil dengan biaya
-demo. Saldo/laba sidebar dan periode global masih berasal dari workspace
-demo sampai tahap laporan; periode **bulan terakhir data** pada tabel
-Operasional sendiri memakai tanggal biaya bisnis.
+demo. Laba sidebar Operasional masih memakai data demo sampai 6E. Periode
+**Bulan terakhir data** pada tabel Operasional memakai tanggal biaya bisnis.
 
 - Tambah/edit/hapus biaya manual, kategori, nominal dua desimal, tanggal,
   metode dan status pembayaran. Penghapusan memerlukan konfirmasi.
@@ -358,8 +364,8 @@ ulang tahun pada tahun biasa jatuh 1 Maret, sesuai acuan. Umur 1,5 tahun sejak
 total perolehan Rp47.400.000 dan nilai buku Rp43.263.047,91 pada awal 19
 Desember 2026. Untuk November, laporan dan fungsi Dashboard dengan masukan
 yang sama menghasilkan beban **Rp736.062,30**. Saldo awal Rp44.440.747,59,
-pembelian Rp0, saldo akhir Rp43.704.685,29. Dashboard dan laba sidebar masih
-memakai data demo hingga rekonsiliasi lintas modul di 6D/6E.
+pembelian Rp0, saldo akhir Rp43.704.685,29. Keuangan 6D memakai fungsi
+penyusutan yang sama. Dashboard dan laba sidebar Investasi menyusul pada 6E.
 
 - ESLint, TypeScript strict, build `.next-branding` dan 71/71 tes unit lulus,
   termasuk uji penjumlahan beban bulanan dan saldo hingga sen pada Rp36 triliun.
@@ -473,8 +479,12 @@ tidak menyediakan menu administrasi akun.
 - Sesudah migrasi, `pnpm check:cloud` lulus: 27/27 objek menolak anon,
   termasuk `business_members`. [Audit SQL Editor](../supabase/cloud/README.md#1-pemeriksaan-yang-sudah-dilakukan)
   mengonfirmasi 23 policy, 14 RPC dan 4 fungsi privat sesuai. Inventaris
-  tetap sama. Akses per UID, transaksi serentak dan isolasi beberapa akun
-  masih perlu diuji di Cloud.
+  tetap sama. Pengguna mengonfirmasi kedua UID lulus pemeriksaan 04.
+  Stok kedua Owner cocok. Pengguna juga memeriksa seluruh menu, refresh
+  dan login ulang Owner tambahan sebelum implementasi 6D. Pertahankan kedua
+  akses dan lewati skrip 05 untuk pasangan ini. Verifikasi logout independen
+  menunggu akses ke kedua sesi. Pengujian transaksi, pencabutan dan isolasi
+  lintas bisnis menunggu bisnis sintetis terpisah yang disetujui.
 
 ## Tahap 6C.1 · Komponen UI/UX
 
@@ -503,6 +513,82 @@ tidak menyediakan menu administrasi akun.
   [`components.json`](components.json).
 
 [Acuan Playwright tahap 6C.1](tests/ACUAN.md#tahap-6c1--komponen-uiux).
+
+## Skill proyek dan retry Penjualan
+
+- OpenCode mendeteksi `web-design-guidelines`, `vercel-react-best-practices`
+  dari `vercel-labs/agent-skills` dan `shadcn` dari `shadcn-ui/ui` di
+  [`.agents/skills`](../.agents/skills/). [`skills-lock.json`](../skills-lock.json)
+  mencatat sumber dan versi upstream. Tidak ada dependensi aplikasi tambahan.
+- Penyesuaian lokal [`shadcn/SKILL.md`](../.agents/skills/shadcn/SKILL.md):
+  perintah otomatis `npx shadcn@latest info --json` dan izin Bash umum dihapus
+  setelah [peringatan Socket](https://skills.sh/shadcn-ui/ui/shadcn/security/socket).
+  Baca `components.json` lebih dulu. Tinjau perintah CLI, sumber registry dan
+  perubahan berkas; contoh CLI menggunakan versi tetap `4.24.1` di proyek ini.
+  Saat memperbarui skill, periksa kembali penyesuaian tersebut karena instalasi
+  ulang dapat menimpa salinan lokal.
+- [Migrasi retry](../supabase/migrations/20261227010000_sale_retry.sql)
+  menangani dua batas unik saat membuat pesanan manual. Hanya UUID permintaan
+  lengkap, bisnis, pelaku, sumber manual dan isi awal yang sama dapat memakai
+  hasil lama. Lihat [bukti uji](tests/ACUAN.md#retry-penjualan-serentak) dan
+  [prosedur Cloud](../supabase/cloud/README.md#10-retry-penjualan-dan-uji-transaksi).
+
+## Pemasukan & Pengeluaran · Tahap 6D
+
+Masuk sebagai Owner lalu buka `/keuangan`. **Arus Kas** menampilkan saldo
+awal dan akhir, kas masuk/keluar, grafik harian, komposisi pengeluaran dan
+mutasi. **Profitabilitas** membandingkan pendapatan dan beban dengan periode
+sebelumnya yang sama panjang. Rincian laba dan sidebar memakai periode yang
+sama. **Bulan terakhir data** mengikuti tanggal terakhir penjualan yang diakui,
+biaya atau mutasi kas. Untuk membandingkan modul, pilih **Rentang custom**
+yang sama di setiap halaman. Tanggal awal dan akhir termasuk dalam laporan.
+
+| Sumber | Arus Kas | Profitabilitas |
+|---|---|---|
+| Penjualan manual / CSV Flocktow | Selesai dan lunas: penerimaan setelah diskon dan biaya platform sebagai dua mutasi terpisah bila nilainya ada. | Seluruh pesanan selesai, termasuk piutang, memakai tanggal pesanan, diskon, HPP historis dan biaya platform. |
+| Shopee / TikTok Shop | Setiap pencairan neto atau penyesuaian nonnol memakai tanggal laporan dan harus cocok dengan pesanan bisnis, toko dan platform yang sama. | Aturan Smart Import: pesanan selesai serta retur dengan penghasilan. Penjualan bersih, refund, biaya efektif, potongan iklan dan HPP setelah konfirmasi unit layak jual mengikuti Penjualan. |
+| Operasional | Hanya yang lunas. Iklan berasal dari `operating_expense_entries` satu kali. | Semua beban periode, termasuk tagihan belum dibayar. |
+| Investasi & Aset | Harga perolehan keluar sekali pada tanggal beli. Metode **Tidak tercatat** karena skema aset tidak menyimpannya. | Hanya penyusutan periode, termasuk aset Nonaktif yang belum dihapus, sesuai laporan Investasi. |
+
+- Saldo awal adalah total bersih mutasi sebelum periode, mulai dari Rp0.
+  Saldo dapat negatif. `openingCash`, `cashExtras` dan nilai persediaan
+  tidak masuk laporan. Penjualan manual/CSV dan biaya lunas mengikuti tanggal
+  transaksi karena skema belum menyimpan tanggal pelunasan tersendiri.
+- Laba sebelum pajak = omzet − HPP − biaya platform − operasional − penyusutan.
+  Perhitungan memakai sen; tampilan dibulatkan ke rupiah. Kontribusi laba
+  kotor per produk membagi omzet bersih menurut subtotal item, dengan
+  pembulatan kumulatif agar totalnya cocok sampai sen terakhir.
+- Cari referensi, deskripsi, kategori atau metode, lalu filter jenis dan
+  kategori. Tabel mengurutkan halaman aktif (10 baris). **Ekspor Mutasi**
+  mengunduh `flocktow_mutasi_kas.csv` dari seluruh hasil filter secara
+  kronologis. KPI dan grafik tetap menghitung seluruh periode. Di tab
+  Profitabilitas tombol ini mengekspor seluruh mutasi kas periode tersebut.
+  Saat membuka CSV di spreadsheet, pilih tipe teks untuk kolom Referensi
+  agar nomor panjang dan nol di depan tetap utuh.
+
+### Pembacaan dan verifikasi 6D
+
+[Kueri server](src/features/finance/queries.ts) memeriksa sesi, bisnis Owner
+dan revisi impor. Penjualan, biaya, aset serta data marketplace dibaca
+paralel, lalu akses dan revisi diperiksa kembali. Bisnis tanpa `import_settings`
+tetap dapat membaca transaksi manual. Laporan tidak membaca contoh impor,
+staging, katalog demo atau data HTML. Tidak ada migrasi SQL baru untuk 6D.
+
+Rincian marketplace yang menunggu pesanan atau belum lengkap memunculkan
+peringatan lintas periode. Kegagalan baca, hasil parsial/rangkap, sumber
+beda bisnis, iklan yang tidak cocok atau perubahan revisi saat membaca
+menutup laporan dan menonaktifkan ekspor. Batasnya 10.000 baris per sumber
+dan Rp70 triliun untuk masing-masing total absolut kas dan komponen laba
+termasuk nilai perolehan aset. Pembacaan beberapa sumber berlangsung lewat
+permintaan terpisah. Setelah perubahan serentak, muat ulang untuk mencocokkan
+angka. Laporan disegarkan saat tab kembali aktif dan saat tab Operasional
+atau Investasi di browser yang sama mengirim pemberitahuan perubahan.
+
+Empat XLSX sintetis, 1–19 Desember 2026: kas masuk **Rp2.918.115**, keluar
+**Rp2.000**, neto **Rp2.916.115**. Omzet Rp3.292.000 − HPP Rp1.936.000 −
+biaya efektif Rp375.885 = **Rp980.115** sebelum operasional dan penyusutan.
+Lihat [bukti otomatis dan 18 PNG](tests/ACUAN.md#tahap-6d--pemasukan--pengeluaran)
+serta [penerimaan Cloud](../supabase/cloud/README.md#11-pemasukan--pengeluaran--tahap-6d).
 
 ## Cakupan dan berkas
 
@@ -556,9 +642,11 @@ tidak menyediakan menu administrasi akun.
   demo yang sama dengan peringkat. Slot ikon yang kosong pada acuan dipertahankan.
 - `src/features/expenses/`, `src/features/assets/`, `src/features/attendance/`: kueri bisnis Owner,
   Server Actions, validasi, pencatatan, laporan dan CSV per modul.
-- `src/app/[menu]/route.ts`, `src/features/preview/legacy.ts`: Keuangan
-  memakai `../references/index.smart-import.html`. Operasional, Investasi
-  dan Absensi hanya memakai HTML dalam mode demo.
+- `src/app/(dashboard)/keuangan/`, `src/features/finance/`: pembacaan bisnis
+  aktif, penyusunan mutasi dan laba, dua tab laporan, filter dan ekspor.
+  `src/components/line-chart.tsx` dipakai bersama Dashboard.
+- `src/app/[menu]/route.ts`, `src/features/preview/legacy.ts`: Operasional,
+  Investasi, Keuangan dan Absensi hanya memakai HTML dalam mode demo.
   **Riwayat Import**, **CSV Flocktow** dan **Smart Import** untuk bisnis
   tanpa `import_settings` membuka `/pratinjau-impor` dengan `?buka=riwayat`,
   `?buka=csv` atau `?buka=impor`. Impor dan Undo di pratinjau HTML hanya

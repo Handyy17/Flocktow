@@ -1,6 +1,8 @@
 import { costs, entryKey, orderKey, type Entry, type MarketOrder, type ReturnRow, type Settlement } from "./schema";
 
-export const cents = (n: number) => Math.round(n * 100);
+// At Rp36 trillion, multiplying a decimal amount by 100 can round the
+// product to a half-cent. Scale the integer and fractional parts separately.
+export const cents = (n: number) => Math.trunc(n) * 100 + Math.round((n % 1) * 100);
 export function sum<T>(rows: T[], value: (row: T) => number | null) {
   const result = rows.reduce((n, row) => n + cents(value(row) ?? 0), 0);
   if (!Number.isSafeInteger(result)) throw Error("Total nominal melampaui batas.");

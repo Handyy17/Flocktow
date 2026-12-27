@@ -10,11 +10,14 @@ import { ThemeToggle } from "./theme-toggle";
 import { useWorkspace } from "./workspace";
 import { Icon } from "./icon";
 
-function Sidebar({ open, close, active }: {
+type FinanceControls = { exportCash?: () => void; exportHint?: string; profit?: { net: number; range: Range }; warning?: string };
+
+function Sidebar({ open, close, active, finance }: {
   open: boolean; close: () => void; active: keyof typeof subtitles;
+  finance?: FinanceControls;
 }) {
   const { email, stats } = useWorkspace();
-  const [start, end] = stats.range;
+  const [start, end] = finance?.profit?.range ?? stats.range;
   const logout = useLogout();
 
   return (
@@ -42,9 +45,9 @@ function Sidebar({ open, close, active }: {
       </nav>
       <div className="side-bottom">
         <div className="side-profit">
-          <div className="between"><span className="small muted">Laba Bersih</span><span className="demo-label">Mode Demo</span></div>
-          <strong className="num">{money(stats.net)}</strong>
-          <span className="tiny muted">{`${dateFmt(start)} – ${dateFmt(end)} · sebelum pajak`}</span>
+          <div className="between"><span className="small muted">Laba Bersih</span>{!finance && <span className="demo-label">Mode Demo</span>}</div>
+          <strong className="num">{finance && !finance.profit ? "—" : money(finance?.profit?.net ?? stats.net)}</strong>
+          <span className="tiny muted">{finance && !finance.profit ? "Laporan belum tersedia" : `${dateFmt(start)} – ${dateFmt(end)} · sebelum pajak`}</span>
         </div>
         <div className="profile">
           <span className="avatar">{email.slice(0, 2).toUpperCase()}</span>
@@ -99,24 +102,26 @@ const subtitles = {
   stok: "Kelola SKU, persediaan, dan mutasi barang",
   operasional: "Catat pengeluaran operasional secara terstruktur",
   investasi: "Monitor nilai aset dan depresiasi",
+  keuangan: "Analisis arus kas dan profitabilitas",
   absensi: "Pantau kehadiran dan jadwal kerja host",
 } as const;
 
-export function Shell({ children, stock, sales, expenses, assets, attendance }: {
+export function Shell({ children, stock, sales, expenses, assets, attendance, finance }: {
   children: ReactNode;
   stock?: { add?: () => void; disabled: boolean; low: number };
   sales?: { add?: () => void; disabled: boolean; low: number; unsent: number };
   expenses?: { add?: () => void; disabled: boolean };
   assets?: { add?: () => void; disabled: boolean };
+  finance?: FinanceControls;
   attendance?: { add?: () => void; disabled: boolean; late: number };
 }) {
-  const active = stock ? "stok" : sales ? "penjualan" : expenses ? "operasional" : assets ? "investasi" : attendance ? "absensi" : "dashboard";
+  const active = stock ? "stok" : sales ? "penjualan" : expenses ? "operasional" : assets ? "investasi" : attendance ? "absensi" : finance ? "keuangan" : "dashboard";
   const title = menus.find(([slug]) => slug === active)?.[1];
   const label = primaryActionLabels[active];
   const primary = stock ?? sales ?? expenses ?? assets ?? attendance;
   const { demo, reset, data, currentDay } = useWorkspace();
   const confirm = useConfirmation();
-  const { low: demoLow, unsent: demoUnsent, late: demoLate } = notifications(data, currentDay);
+  const { low: demoLow, unsent: demoUnsent, late: demoLate } = finance ? { low: 0, unsent: 0, late: 0 } : notifications(data, currentDay);
   const late = attendance?.late ?? demoLate;
   const low = stock?.low ?? sales?.low ?? demoLow;
   const unsent = sales?.unsent ?? demoUnsent;
@@ -151,7 +156,7 @@ export function Shell({ children, stock, sales, expenses, assets, attendance }: 
 
   return (
     <div className="app">
-      <Sidebar active={active} open={mobile} close={close} />
+      <Sidebar active={active} open={mobile} close={close} finance={finance} />
       <main className="main">
         <header className="topbar">
           <div className="flex">
@@ -169,9 +174,17 @@ export function Shell({ children, stock, sales, expenses, assets, attendance }: 
             <div className="dropwrap">
               <button className="iconbtn" aria-label="Notifikasi" aria-expanded={drop === "notifications"} ref={notificationsButton}
                 onClick={() => toggle("notifications")}>
-                <Icon name="bell" size={18} />{low + unsent + late > 0 && <span className="dot" />}
+                <Icon name="bell" size={18} />{(finance?.warning || low + unsent + late > 0) && <span className="dot" />}
               </button>
-              {drop === "notifications" && (
+              {drop === "notifications" && (finance ? (
+                <div className="dropdown">
+                  <h3>Notifikasi Keuangan</h3>
+                  <div className="drop-row">
+                    {finance.profit ? finance.warning || "Tidak ada peringatan laporan keuangan." : "Laporan belum tersedia."}
+                    {finance.warning && <button className="btn ghost" onClick={() => navigate("penjualan")}>Lihat Penjualan</button>}
+                  </div>
+                </div>
+              ) : (
                 <div className="dropdown">
                   <h3>Notifikasi Bisnis</h3>
                   <div className="drop-row">
@@ -184,7 +197,7 @@ export function Shell({ children, stock, sales, expenses, assets, attendance }: 
                   </div>
                   <div className="drop-row"><span className="badge neutral">Host</span>{` ${late} catatan terlambat hari ini`}</div>
                 </div>
-              )}
+              ))}
             </div>
             <ThemeToggle />
             {demo && <div className="dropwrap">
@@ -203,7 +216,11 @@ export function Shell({ children, stock, sales, expenses, assets, attendance }: 
                 </div>
               </div>}
             </div>}
-            {primary ? (
+            {finance ? (
+              <button className="btn primary" data-action="exportCash" onClick={finance.exportCash} title={finance.exportHint} disabled={!finance.exportCash}>
+                <Icon name="download" size={15} /> {label}
+              </button>
+            ) : primary ? (
               <button className="btn primary" onClick={primary.add} disabled={primary.disabled}>
                 <Icon name="plus" size={15} /> {label}
               </button>

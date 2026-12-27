@@ -43,6 +43,9 @@ test("Batal konfirmasi mempertahankan formulir Penjualan dan tidak mengirim RPC"
   await page.goto("/keuangan");
   await expect(page.getByRole("button", { name: "Pengaturan demo" })).toHaveCount(0);
   await expect(page.locator('[data-action="exportCash"]')).toHaveCount(1);
+  await expect(page.locator(".metric").nth(1)).toHaveText("Rp0");
+  await expect(page.locator(".side-profit strong")).toHaveText("Rp-9.311.062");
+  await expect(page.locator("tbody")).not.toContainText("ORD-FIXTURE");
 });
 
 for (const size of sizes) for (const theme of themes) {
@@ -109,7 +112,7 @@ test("Izin ditolak, pemilik berbeda atau hasil rangkap menutup akses semua menu 
   await expect(page.locator(".metric")).toHaveCount(4);
   for (const [businessAccess, message] of [["denied", "menolak akses"], ["multiple", "lebih dari satu bisnis"], ["foreign", "tidak cocok"]]) {
     await request.post(`${api}control`, { data: { businessAccess } });
-    for (const menu of ["stok", "penjualan", "operasional", "investasi", "absensi"]) {
+    for (const menu of ["stok", "penjualan", "operasional", "investasi", "keuangan", "absensi"]) {
       await page.goto(`/${menu}`);
       if (menu === "stok") await waitForStock(page, true);
       await expect(page.getByRole("main").getByRole("alert")).toContainText(message);

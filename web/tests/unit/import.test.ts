@@ -6,6 +6,8 @@ import { reconcile } from "../../src/features/smart-import/finance";
 import { review } from "../../src/features/smart-import/normalize";
 import { entry, entryKey, type ImportData, type Settlement } from "../../src/features/smart-import/schema";
 import { validateFile, workbook } from "../../src/features/smart-import/workbook";
+import { buildBook } from "../../src/features/finance/book";
+import { cashTotals, profitForRange } from "../../src/features/finance/report";
 
 const data: ImportData = { revision: 0, rows: [], stores: [
   { id: "80000000-0000-4000-8000-000000000001", platform: "Shopee", name: "Shopee" },
@@ -57,6 +59,10 @@ describe("Smart Import", () => {
     expect(plan.ledger).toHaveLength(19);
     expect(plan.ledger.filter(l => l.kind === "adjust").map(l => l.adj)).toEqual([-2000]);
     expect(plan.summary).toEqual(expected);
+    const book = buildBook({ sales: [], expenses: [], assets: [], stores: data.stores, rows: plan.rows });
+    expect(profitForRange(book, ["2026-12-01", "2026-12-19"])).toMatchObject({ count: 18, revenue: 329200000,
+      hpp: 193600000, fee: 37588500, net: 98011500 });
+    expect(cashTotals(book.movements, ["2026-12-01", "2026-12-19"])).toMatchObject({ income: 291811500, out: 200000, net: 291611500 });
     expect(plan.preview.find(x => x.order.platform === "TikTok")?.order.ref).toBe("583290010008000101");
     for (const platform of ["Shopee", "TikTok"]) {
       const part = reconcile([], plan.rows.filter(x => x.platform === platform));

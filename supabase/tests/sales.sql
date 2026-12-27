@@ -6,7 +6,7 @@ do $$ begin
     create extension if not exists pgtap with schema extensions;
   end if;
 end $$;
-select plan(54);
+select plan(56);
 
 insert into auth.users(id) values
  ('40000000-0000-4000-8000-000000000001'), ('40000000-0000-4000-8000-000000000002');
@@ -66,10 +66,13 @@ select is_empty('select * from sales_orders','Tidak ada pesanan parsial');
 select is_empty('select * from sales_order_items','Tidak ada baris parsial');
 select is_empty('select * from stock_movements','Tidak ada mutasi parsial');
 
-select set_config('test.request',gen_random_uuid()::text,true);
+select set_config('test.request','71000000-0000-4000-8000-000000000001',true);
 select set_config('test.saved',flocktow_create_sale(pg_temp.biz(),current_setting('test.request')::uuid,pg_temp.original())::text,true);
 select set_config('test.line',(select id::text from sales_order_items where position=1),true);
 select is(flocktow_create_sale(pg_temp.biz(),current_setting('test.request')::uuid,pg_temp.original()),pg_temp.saved(),'Retry menghasilkan ID sama');
+select throws_ok($$select flocktow_create_sale(pg_temp.biz(),'71000000-0000-4000-8000-000000000002',pg_temp.original())$$,
+ '23505','Identitas pesanan sudah digunakan oleh permintaan lain.','Awalan nomor sama dengan UUID berbeda bukan retry');
+select is((select count(*) from sales_orders),1::bigint,'Benturan nomor tidak menambah pesanan');
 select throws_ok($$select flocktow_create_sale(pg_temp.biz(),current_setting('test.request')::uuid,pg_temp.original()||'{"fee":1}')$$,
  'P0001',null,'Request lama dengan isi lain ditolak');
 select is((select count(*) from stock_movements where movement_type='sale' and actor_id=auth.uid()),2::bigint,'Satu mutasi per SKU');

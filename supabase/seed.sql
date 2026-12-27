@@ -14,7 +14,8 @@ from (values
   ('10000000-0000-4000-8000-000000000003', 'empty@example.invalid'),
   ('10000000-0000-4000-8000-000000000004', 'sales@example.invalid'),
   ('10000000-0000-4000-8000-000000000005', 'import@example.invalid'),
-  ('10000000-0000-4000-8000-000000000006', 'sales-import@example.invalid')
+  ('10000000-0000-4000-8000-000000000006', 'sales-import@example.invalid'),
+  ('10000000-0000-4000-8000-000000000007', 'sales-member@example.invalid')
 ) as fixtures(uid, email);
 
 insert into auth.identities (user_id, provider_id, identity_data, provider, created_at, updated_at)
@@ -23,7 +24,8 @@ select id, id::text, jsonb_build_object('sub',id::text,'email',email,'email_veri
 from auth.users where id in (
   '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002',
   '10000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000004',
-  '10000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000006'
+  '10000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000006',
+  '10000000-0000-4000-8000-000000000007'
 );
 insert into public.businesses (id, name, owner_id) values
   ('20000000-0000-4000-8000-000000000001', 'Flocktow Uji A', '10000000-0000-4000-8000-000000000001'),
@@ -31,6 +33,9 @@ insert into public.businesses (id, name, owner_id) values
   ('20000000-0000-4000-8000-000000000004', 'Flocktow Uji Penjualan', '10000000-0000-4000-8000-000000000004'),
   ('20000000-0000-4000-8000-000000000005', 'Flocktow Uji Impor', '10000000-0000-4000-8000-000000000005'),
   ('20000000-0000-4000-8000-000000000006', 'Flocktow Uji November', '10000000-0000-4000-8000-000000000006');
+
+select flocktow_private.set_owner_access('10000000-0000-4000-8000-000000000004',
+  '10000000-0000-4000-8000-000000000007', 'tambah');
 
 insert into public.import_settings(business_id) values ('20000000-0000-4000-8000-000000000005');
 insert into public.marketplace_stores(id,business_id,platform,name) values

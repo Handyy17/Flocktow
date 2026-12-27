@@ -2,7 +2,7 @@ import { z } from "zod";
 import { csv } from "../../lib/csv";
 import { platforms, sum, type Range } from "../dashboard/model";
 import type { StockProduct } from "../inventory/model";
-import type { Finance } from "../smart-import/finance";
+import { cents, type Finance } from "../smart-import/finance";
 import type { ImportData, MarketOrder } from "../smart-import/schema";
 
 export const shipping = ["Belum Dikirim", "Dikirim"] as const;
@@ -22,7 +22,6 @@ const fields = {
 };
 
 // Calculate in hundredths of a rupiah, rounding only at the display boundary.
-const cents = (n: number) => Math.round(n * 100);
 type Basket = { items: (Pick<Line, "qty" | "price" | "expectedCost"> & { total?: number })[];
   discount: number; fee: number; finance?: Finance };
 const lineCents = (item: Pick<Line, "qty" | "price">) => item.qty * cents(item.price);

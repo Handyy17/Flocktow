@@ -1,9 +1,10 @@
 // HTTP contract fixture, never a database or a replacement for RLS/SQL tests.
-// Loopback only. Shared by the Owner, Operasional, Investasi and Absensi browser suites.
+// Loopback only. Shared by the Owner, Operasional, Investasi, Absensi and Keuangan browser suites.
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { expenseExamples } from "./expense-examples.ts";
 import { assetExamples } from "./asset-examples.ts";
+import { financeSale } from "./finance-example.ts";
 import { attendanceFixture } from "./attendance-api.mjs";
 
 const business = "20000000-0000-4000-8000-000000000099";
@@ -27,6 +28,8 @@ const assetRequests = new Map();
 let attendance = attendanceFixture(business);
 let businessAccess, membership;
 let sale;
+let market = [], revision = 3, changingImport = false;
+let missingSettings = false, incompleteSale = false, wrongDate = false, wrongOrder = false;
 
 const server = createServer(async (request, response) => {
   const url = new URL(request.url, "http://127.0.0.1:54321");
@@ -44,6 +47,8 @@ const server = createServer(async (request, response) => {
     attendance = attendanceFixture(business);
     businessAccess = membership = undefined;
     sale = undefined;
+    market = []; revision = 3; changingImport = false;
+    missingSettings = incompleteSale = wrongDate = wrongOrder = false;
     foreignAsset = duplicate = false;
     failing = conflict = changedOwner = responseLost = malformed = oversized = false; createIds = new Map();
     return send(true);
@@ -57,17 +62,11 @@ const server = createServer(async (request, response) => {
     responseLost = !!input.responseLost; malformed = !!input.malformed; oversized = !!input.oversized;
     foreignAsset = !!input.foreignAsset; duplicate = !!input.duplicate;
     if (input.empty) { rows = []; assets = []; }
-    if (input.sale) {
-      sale = {
-        id: "40000000-0000-4000-8000-000000000099", number: "ORD-FIXTURE", source: "manual", version: 1,
-        date: "2026-11-19", customer: "Pelanggan uji", platform: "Offline", state: "Selesai", shipStatus: "Belum Dikirim",
-        payStatus: "Lunas", method: "Transfer Bank", discount: 0, fee: 0, notes: "", item_count: 1,
-        items: [{
-          lineId: "50000000-0000-4000-8000-000000000099", productId: "30000000-0000-4000-8000-000000000099", position: 1,
-          sku: "OWNER-001", name: "Produk bisnis uji", variant: "", qty: 1, price: 50000, expectedCost: 25000,
-        }],
-      };
-    }
+    if (input.sale) sale = { ...financeSale, business_id: business };
+    if (input.market) { market = input.market; revision++; }
+    changingImport = !!input.changingImport;
+    missingSettings = !!input.missingSettings; incompleteSale = !!input.incompleteSale;
+    wrongDate = !!input.wrongDate; wrongOrder = !!input.wrongOrder;
     if (input.more) for (let i = 0; i < 10; i++) {
       assets.push({ ...assetExamples[6], name: `Perangkat uji ${i + 1}`, id: randomUUID(), number: ++lastNumber });
     }
@@ -121,8 +120,19 @@ const server = createServer(async (request, response) => {
   if (actor !== owner && !isMember) return send({ code: "42501" }, 403);
   if (/^\/rest\/v1\/(sales_orders|marketplace_stores|marketplace_orders|marketplace_reports|import_settings|import_examples|import_batches|import_sessions)$/.test(url.pathname)) {
     if (url.searchParams.get("business_id") !== `eq.${business}`) return send({ code: "42501" }, 403);
-    if (url.pathname.endsWith("/sales_orders") && sale) return send([sale], 200, { "content-range": "0-0/1" });
-    if (url.pathname.endsWith("/import_settings")) return send([{ revision: 3 }]);
+    if (url.pathname.endsWith("/sales_orders") && sale) return send([incompleteSale ? { ...sale, items: [] } : sale], 200, { "content-range": "0-0/1" });
+    if (url.pathname.endsWith("/import_settings")) return send(missingSettings ? [] : [{ business_id: business, revision: changingImport ? ++revision : revision }]);
+    if (url.pathname.includes("/marketplace_") && market.length) {
+      if (missingSettings) return send({ code: "42501" }, 403);
+      const stores = new Map(market.map(r => [r.store, { id: r.store, name: `Toko ${r.platform}`, platform: r.platform, business_id: business }]));
+      const list = url.pathname.endsWith("/marketplace_stores") ? [...stores.values()] : market
+        .filter(r => (r.kind === "order") === url.pathname.endsWith("/marketplace_orders"))
+        .map((payload, i) => ({ id: payload.kind === "ad" ? "60000000-0000-4000-8000-000000000099" : `market-${i}`,
+          version: 1, business_id: business, payload, store_id: payload.store, platform: payload.platform,
+          external_id: wrongOrder && payload.kind === "order" ? "REF-LAIN" : payload.ref,
+          kind: payload.kind, event_date: wrongDate ? "1999-12-31" : payload.date ?? null }));
+      return send(list, 200, { "content-range": list.length ? `0-${list.length - 1}/${list.length}` : "*/0" });
+    }
     if (url.pathname.endsWith("/import_sessions") && url.searchParams.get("actor") !== `eq.${actor}`) return send({ code: "42501" }, 403);
     return send([], 200, { "content-range": "*/0" });
   }
@@ -184,7 +194,7 @@ const server = createServer(async (request, response) => {
     if (url.searchParams.get("business_id") !== `eq.${business}`) return send([], 200, { "content-range": "*/0" });
     const start = Number(url.searchParams.get("offset") ?? 0);
     const limit = Number(url.searchParams.get("limit") ?? 1000);
-    const all = [...rows].sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
+    const all = rows.map(r => ({ ...r, business_id: business })).sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
     if (malformed && all[0]) all[0] = { ...all[0], amount: null };
     return send(all.slice(start, start + limit), 200, { "content-range": `${start}-${Math.min(all.length, start + limit) - 1}/${oversized ? 10001 : all.length}` });
   }

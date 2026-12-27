@@ -5,7 +5,7 @@ import { requireSession } from "@/features/auth/session";
 import { ownerAccess } from "@/features/auth/owner-access";
 import { toMovement, toProduct, type Inventory } from "./model";
 
-type Client = SupabaseClient<Database>;
+export type Client = SupabaseClient<Database>;
 const unavailable = "Tidak dapat mengambil data Supabase.";
 const rowLimit = 10_000;
 
