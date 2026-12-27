@@ -48,7 +48,7 @@ export function ExpenseForm({ expense, busy, close, save }: {
       {field("Nominal (Rp)", "amount", expense?.amount ?? 0, "number")}
       {select("Status Pembayaran", "status", expense?.status ?? statuses[0], statuses)}
       {select("Metode Pembayaran", "method", expense?.method ?? methods[0], methods)}
-      <div className="form-group full"><label htmlFor="proofInput">Bukti Pembayaran (preview lokal)</label>
+      <div className="form-group full"><label htmlFor="proofInput">Bukti Pembayaran (pratinjau saja)</label>
         <input className="field" id="proofInput" type="file" accept="image/*,.pdf" disabled={busy}
           onChange={e => {
             const file = e.target.files?.[0];
@@ -56,12 +56,12 @@ export function ExpenseForm({ expense, busy, close, save }: {
             setPreview(file?.type.startsWith("image/") ? { file, url: URL.createObjectURL(file) } : undefined);
           }} />
         <div id="proofPreview" className="note">{file ? <>
-          <span>Preview lokal: {file.name} ({number(Math.ceil(file.size / 1024))} KB)</span>
+          <span>Pratinjau: {file.name} ({number(Math.ceil(file.size / 1024))} KB)</span>
           {/* A local object URL is never sent to an upload endpoint. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {preview?.file === file && <img src={preview.url} alt="Preview bukti pembayaran"
+          {preview?.file === file && <img src={preview.url} alt="Pratinjau bukti pembayaran"
             style={{ display: "block", maxWidth: 250, maxHeight: 180, marginTop: 8, borderRadius: 8 }} />}
-        </> : "Lampiran hanya ditampilkan di perangkat; tidak diunggah ke server."}</div>
+        </> : "Lampiran hanya terlihat di perangkat ini dan tidak ikut tersimpan."}</div>
       </div>
     </div></form>
   </Dialog>;

@@ -41,7 +41,7 @@ test("Sesi Auth bertahan saat reload, cookie demo ditolak, logout menghapus sesi
   await page.locator("#flocktowEmail").fill("owner@example.invalid");
   await page.locator("#flocktowPassword").fill("demo-flocktow");
   await page.locator("#authSubmit").click();
-  await expect(page.locator("form").getByRole("alert")).toContainText("Login gagal");
+  await expect(page.locator("form").getByRole("alert")).toContainText("Email atau kata sandi salah");
   await page.locator("#flocktowPassword").fill(password);
   await page.locator("#authSubmit").click();
   await waitForStock(page);
@@ -52,9 +52,9 @@ test("Sesi Auth bertahan saat reload, cookie demo ditolak, logout menghapus sesi
   await waitForStock(page);
   await expect(page.getByText("FLK-0001", { exact: true })).toBeVisible();
   await expect(page.locator(".auth-signed-user")).toHaveText("owner@example.invalid");
-  await page.getByRole("button", { name: "Logout" }).click();
+  await page.getByRole("button", { name: "Keluar" }).click();
   await confirmation(page).getByRole("button", { name: "Keluar", exact: true }).click();
-  await expect(page.getByRole("status")).toHaveText("Anda berhasil logout.");
+  await expect(page.getByRole("status")).toHaveText("Anda telah keluar dari akun.");
   expect((await page.context().cookies()).some(c => c.name.startsWith("flocktow_stage2_"))).toBe(false);
   await page.goto("/stok");
   await expect(page).toHaveURL(/\/login\?next=stok$/);
@@ -77,8 +77,8 @@ test("Bisnis tidak ditemukan: katalog demo dan semua jalur tulis tertutup", asyn
   await expect(page.locator(".content").getByRole("alert")).toContainText("belum terhubung ke bisnis");
   await expect(page.getByRole("button", { name: "Tambah Produk" })).toBeDisabled();
   await expect(page.locator(".tbl, .metric, #productForm, #adjustForm")).toHaveCount(0);
-  await page.getByRole("button", { name: "Coba Refresh Supabase" }).click();
-  await expect(toastMessage(page, "error")).toContainText("Gagal sinkronisasi");
+  await page.getByRole("button", { name: "Coba lagi" }).click();
+  await expect(toastMessage(page, "error")).toContainText("Stok belum diperbarui");
   await expect(page.locator(".content")).not.toContainText("FLK-");
 });
 
@@ -168,7 +168,7 @@ test("Gangguan baca produk menutup form lama dan menahan RPC sampai katalog puli
   } finally {
     await unlink(marker!);
   }
-  await page.getByText("Coba Refresh Supabase").click();
+  await page.getByText("Coba lagi").click();
   await expect(page.locator(".metric").nth(1)).toHaveText("15");
   await expect(page.getByText("3 mutasi", { exact: true })).toBeVisible();
 });
@@ -289,9 +289,9 @@ test("Logout dari Penjualan menutup tab stok A sebelum masuk sebagai B", async (
   const second = await page.context().newPage();
   await second.goto("/penjualan");
   await expect(second.locator(".auth-signed-user")).toHaveText("owner@example.invalid");
-  await second.getByRole("button", { name: "Logout" }).click();
+  await second.getByRole("button", { name: "Keluar" }).click();
   await confirmation(second).getByRole("button", { name: "Keluar", exact: true }).click();
-  await expect(second.getByRole("status")).toHaveText("Anda berhasil logout.");
+  await expect(second.getByRole("status")).toHaveText("Anda telah keluar dari akun.");
   await expect(page).toHaveURL(/\/login\?next=stok$/);
   await expect(page.locator("#productForm")).toHaveCount(0);
   await login(page, "other");

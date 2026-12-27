@@ -25,7 +25,7 @@ export const primaryActionLabels = {
 export const appearance = {
   light: { label: "Aktifkan tema terang", icon: "sun" },
   dark: { label: "Aktifkan tema gelap", icon: "moon" },
-  demo: { label: "Pengaturan demo", reset: "Reset Data Demo" },
+  demo: { label: "Pengaturan data contoh", reset: "Pulihkan Data Contoh" },
 } as const;
 
 export function menuFrom(value: string | undefined) {

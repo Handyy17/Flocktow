@@ -139,7 +139,7 @@ export function ImportHistory({ business, stores, close, smart, done }: {
           <b>Belum ada riwayat import</b><p>Impor yang berhasil disimpan akan muncul di sini.</p>
         </div>}
         {list.total > pageSize && <Pager total={list.total} page={page} onPage={back} />}
-        <p>Data dummy Flocktow yang cocok persis dicatat terpisah dari transaksi lain. Daftar file sumber mencakup semua kelompok dalam satu sesi impor.</p>
+        <p>Undo Import membatalkan kelompok yang Anda pilih. Data yang sama persis dengan contoh Flocktow dicatat terpisah dari transaksi lain. Daftar file mencakup semua kelompok yang diimpor bersamaan.</p>
       </>}
     </div>
   </Dialog>;

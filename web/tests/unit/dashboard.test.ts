@@ -11,7 +11,7 @@ const november: [string, string] = ["2026-11-01", "2026-11-30"];
 const summary = metrics(demo, november);
 
 describe("Acuan demo HTML inventaris", () => {
-  it("mempertahankan aturan CSS asli selain renderer toast React", () => {
+  it("mempertahankan CSS asli selain toast React dan layar masuk 6F", () => {
     const html = readFileSync("../index.html", "utf8");
     const css = readFileSync("src/styles/flocktow.css", "utf8");
     // The committed stylesheet is indented. Keep descendant combinators and
@@ -19,7 +19,9 @@ describe("Acuan demo HTML inventaris", () => {
     const normalize = (source: string) => source.trim().replaceAll("\r\n", "\n")
       .replace(/\s*([,;{}])\s*/g, "$1").replace(/:\s+/g, ":").replace(/\s+!important/g, "!important");
     const original = html.split("<style>")[1].split("</style>")[0]
-      .replace(/\.toast(?:box|\.err)?\s*\{[^}]*\}/g, "");
+      .replace(/\.toast(?:box|\.err)?\s*\{[^}]*\}/g, "")
+      .replace(/\.auth-screen\s*\{[^]*?(?=\.auth-signed-user)/, "")
+      .replace(/@media\s*\(max-width:\s*850px\)\s*\{\s*\.auth-screen[^]*$/, "");
     expect(normalize(css)).toEqual(normalize(original));
   });
   it("memuat katalog, biaya, dan data demo yang valid", () => {

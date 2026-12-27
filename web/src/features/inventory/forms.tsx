@@ -20,13 +20,13 @@ export function Scanner({ products, open, close }: {
   const product = code ? products.find(p => p.barcode === code) : undefined;
   function simulate() {
     const first = products.find(p => p.barcode);
-    if (!first) return notify.warning("Belum ada produk Supabase yang memiliki barcode.");
+    if (!first) return notify.warning("Belum ada produk yang memiliki barcode.");
     setValue(first.barcode);
     setCode(first.barcode);
   }
   return (
     <Dialog title="Scan Barcode — Simulasi" close={close}>
-      <div className="note-box">Demo mendukung scanner barcode USB yang mengetik kode lalu Enter. Kamera tidak terhubung.</div>
+      <div className="note-box">Gunakan pemindai barcode atau ketik kode lalu tekan Enter. Kamera tidak digunakan.</div>
       <form onSubmit={e => { e.preventDefault(); setCode(value.trim()); }}>
         <div className="form-group" style={{ margin: "14px 0" }}>
           <label htmlFor="barcodeInput">Kode Barcode</label>
@@ -101,7 +101,7 @@ function MasterFields({ product: p, categories }: { product?: StockProduct; cate
         <Field label="Harga Jual (Rp)" name="price" value={p?.price ?? 0} />
         <Field label="Status Produk" name="active" value={p && !p.active ? "Nonaktif" : "Aktif"} options={["Aktif", "Nonaktif"]} />
       </div>
-      <p className="note" style={{ marginTop: 13 }}>Data master disimpan di Supabase. Ubah stok hanya melalui Mutasi Stok agar histori tercatat.</p>
+      <p className="note" style={{ marginTop: 13 }}>Gunakan Mutasi Stok untuk mengubah jumlah stok agar setiap perubahan tercatat.</p>
     </>
   );
 }
@@ -148,7 +148,7 @@ export function StockForm({ product, categories, adjusting, businessId, close }:
     event.preventDefault();
     if (locked.current) return;
     setError("");
-    if (!businessId) return setError("Data Stok hanya dapat ditinjau dalam demo lokal.");
+    if (!businessId) return setError("Stok contoh hanya dapat dilihat.");
     const data = new FormData(event.currentTarget);
     if (!adjusting && !product && data.get("active") !== "Aktif") {
       return setError("Buat produk sebagai Aktif terlebih dahulu; status dapat diubah setelahnya.");
@@ -167,7 +167,7 @@ export function StockForm({ product, categories, adjusting, businessId, close }:
       businessChanged("stock");
       notify.success(result.message);
     } catch {
-      setError("Penyimpanan belum dapat dikonfirmasi. Refresh Supabase dan periksa riwayat sebelum mengulang.");
+      setError("Penyimpanan belum dapat dikonfirmasi. Muat ulang Data Stok dan periksa riwayat sebelum mencoba lagi.");
     } finally {
       locked.current = false;
       setBusy(false);
@@ -178,7 +178,7 @@ export function StockForm({ product, categories, adjusting, businessId, close }:
       <>
         <button className="btn" type="button" onClick={cancel} disabled={busy}>Batal</button>
         <button className="btn primary" type="submit" form={form} disabled={busy}>
-          {busy ? "Menyimpan ke Supabase..." : <><Icon name="check" size={15} /> Simpan</>}
+          {busy ? "Menyimpan…" : <><Icon name="check" size={15} /> Simpan</>}
         </button>
       </>
     }>

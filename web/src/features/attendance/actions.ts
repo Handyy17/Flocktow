@@ -10,8 +10,8 @@ import { attendanceOwner } from "./queries";
 const changed = "Akun atau bisnis berubah. Muat ulang Absensi Host.";
 const unconfirmed = "Penyimpanan belum dapat dikonfirmasi. Periksa daftar atau coba lagi dengan formulir yang sama.";
 const messages: Record<string, string> = {
-  "40001": "Data berubah di sesi lain. Tutup formulir dan periksa data terbaru.",
-  "23505": "Nama host, tanggal absensi atau permintaan sudah digunakan. Periksa daftar sebelum mencoba lagi.",
+  "40001": "Data sudah diubah. Tutup formulir dan periksa data terbaru.",
+  "23505": "Nama host atau catatan kehadiran ini mungkin sudah tersimpan. Periksa daftar sebelum mencoba lagi.",
   "23P01": "Waktu kerja bertumpang tindih. Periksa catatan yang belum selesai.",
   "54000": "Jumlah data melebihi batas penyimpanan absensi.",
   "22023": "Periksa jadwal, status, tanggal dan jam kehadiran dalam WIB.",

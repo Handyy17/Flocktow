@@ -30,12 +30,12 @@ export function CampaignForm({ campaign, metricsOnly, close }: {
   const title = metricsOnly ? "Input Metrik Marketing" : campaign ? "Edit Campaign" : "Tambah Campaign";
   const submit = handleSubmit(values => {
     const result = campaignSchema.safeParse({ ...values, id: campaign?.id ?? `CMP-${crypto.randomUUID()}` });
-    if (!result.success) return setError("Periksa nama, tanggal campaign dan metrik non-negatif.");
+    if (!result.success) return setError("Periksa nama, tanggal campaign, dan nilai metrik. Gunakan angka nol atau lebih.");
     if (saveCampaigns(current => campaign
       ? current.map(c => c.id === campaign.id ? result.data : c)
       : [...current, result.data])) {
       close();
-      notify.success("Campaign dan metrik berhasil diperbarui.");
+      notify.success("Campaign contoh tersimpan di browser ini.");
     }
   });
   return (
@@ -87,7 +87,7 @@ export function CampaignForm({ campaign, metricsOnly, close }: {
             </select>
           </div>
         </div>
-        <p className="note" style={{ marginTop: 12 }}>Metrik campaign untuk laporan ROAS, tidak otomatis menambah revenue atau biaya bisnis. Catat biaya melalui Operasional dan tautkan referensinya agar tidak dihitung ganda.</p>
+        <p className="note" style={{ marginTop: 12 }}>Ini data contoh. Perubahan hanya tersimpan di browser ini. Untuk mencatat biaya iklan bisnis, buka Operasional dan periksa dahulu apakah biayanya sudah tercatat.</p>
       </form>
     </Dialog>
   );

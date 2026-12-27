@@ -1,0 +1,1511 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flocktow. — Masuk ke Business Dashboard</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Three.js r128 CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    /* =========================================
+       VARIABEL WARNA & RESET DASAR
+       ========================================= */
+    :root {
+      --bg-left: #0a0b0d;
+      --bg-right: #121316;
+      --border-divider: rgba(255, 255, 255, 0.07);
+      --border-horizontal: #22252d;
+      --accent-lime: #caff33;
+      --accent-lime-alt: #c7ff39;
+      --accent-lime-glow: rgba(202, 255, 51, 0.25);
+      --text-primary: #f5f7f8;
+      --text-secondary: #8e95a2;
+      --text-muted: #6e7582;
+      --input-bg: #1b1d22;
+      --input-border: #2c303a;
+      --status-bg: #17191e;
+      --status-border: #2a2d35;
+      --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+      --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background-color: var(--bg-left);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+
+    /* =========================================
+       LAYOUT SPLIT-SCREEN UTAMA
+       ========================================= */
+    .split-layout {
+      display: flex;
+      min-height: 100vh;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    /* --- Panel Kiri (Visual & Three.js) --- */
+    .left-panel {
+      position: relative;
+      width: 59%;
+      min-height: 100vh;
+      background-color: var(--bg-left);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 40px 52px;
+      overflow: hidden;
+      border-right: 1px solid var(--border-divider);
+    }
+
+    /* Canvas Three.js & Fallback 2D */
+    #three-canvas-container {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: auto;
+    }
+
+    #three-canvas-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* Vignette gradient halus agar teks selalu tajam terbaca */
+    .canvas-vignette {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 22% 44%, rgba(10, 11, 13, 0.72) 0%, rgba(10, 11, 13, 0.28) 55%, rgba(10, 11, 13, 0.55) 100%),
+        linear-gradient(180deg, rgba(10, 11, 13, 0.72) 0%, rgba(10, 11, 13, 0.08) 38%, rgba(10, 11, 13, 0.05) 70%, rgba(10, 11, 13, 0.85) 100%);
+    }
+
+    /* Layer konten UI di atas canvas */
+    .left-content {
+      position: relative;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .left-content button,
+    .left-content a {
+      pointer-events: auto;
+    }
+
+    /* --- Header Panel Kiri (Logo & Switcher Mode) --- */
+    .left-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-logo-svg {
+      width: 42px;
+      height: 42px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.45));
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .brand-group:hover .brand-logo-svg {
+      transform: rotate(-8deg) scale(1.04);
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .brand-title {
+      font-family: var(--font-display);
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .brand-subtitle {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+
+    /* Switcher Mode Three.js Glassmorphism Minimalis */
+    .visual-controls {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: rgba(18, 19, 22, 0.58);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .mode-pill {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-body);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      white-space: nowrap;
+    }
+
+    .mode-pill:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .mode-pill.active {
+      background: rgba(202, 255, 51, 0.16);
+      color: var(--accent-lime);
+      box-shadow: inset 0 0 0 1px rgba(202, 255, 51, 0.35);
+    }
+
+    .control-divider {
+      width: 1px;
+      height: 16px;
+      background: rgba(255, 255, 255, 0.12);
+      margin: 0 2px;
+    }
+
+    .play-pause-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+
+    .play-pause-btn:hover {
+      color: var(--accent-lime);
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    /* --- Bagian Tengah Panel Kiri (Hero Copy) --- */
+    .hero-section {
+      max-width: 560px;
+      margin-top: auto;
+      margin-bottom: auto;
+      padding: 40px 0 120px;
+    }
+
+    .hero-headline {
+      font-family: var(--font-display);
+      font-size: clamp(32px, 3.8vw, 52px);
+      font-weight: 800;
+      line-height: 1.09;
+      letter-spacing: -0.03em;
+      margin-bottom: 20px;
+    }
+
+    .hero-headline .line-white {
+      display: block;
+      color: var(--text-primary);
+    }
+
+    .hero-headline .line-lime {
+      display: block;
+      color: var(--accent-lime);
+      text-shadow: 0 0 36px rgba(202, 255, 51, 0.16);
+    }
+
+    .hero-description {
+      font-size: 15px;
+      line-height: 1.62;
+      color: #a6adb8;
+      max-width: 420px;
+      margin-bottom: 28px;
+    }
+
+    /* Garis indikator baseline tipis di bawah deskripsi */
+    .baseline-indicator {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      max-width: 340px;
+      opacity: 0.72;
+    }
+
+    .baseline-line {
+      height: 1px;
+      flex: 1;
+      background: linear-gradient(90deg, var(--accent-lime) 0%, rgba(202, 255, 51, 0.25) 65%, transparent 100%);
+    }
+
+    .baseline-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent-lime);
+      white-space: nowrap;
+    }
+
+    /* --- Footer Panel Kiri --- */
+    .left-footer {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .pulse-dot {
+      position: relative;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--accent-lime);
+      flex-shrink: 0;
+    }
+
+    .pulse-dot::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent-lime);
+      animation: pulseRing 2.2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+
+    @keyframes pulseRing {
+      0% { transform: scale(0.55); opacity: 0.9; }
+      75%, 100% { transform: scale(1.75); opacity: 0; }
+    }
+
+    /* =========================================
+       PANEL KANAN (FORM LOGIN)
+       ========================================= */
+    .right-panel {
+      width: 41%;
+      min-height: 100vh;
+      background-color: var(--bg-right);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 48px 40px;
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 390px;
+    }
+
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent-lime);
+      margin-bottom: 12px;
+    }
+
+    .login-heading {
+      font-family: var(--font-display);
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+      margin-bottom: 10px;
+    }
+
+    .login-subtext {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--text-secondary);
+      margin-bottom: 30px;
+    }
+
+    /* Form Group */
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #d6dae0;
+      margin-bottom: 8px;
+    }
+
+    .input-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .form-input {
+      width: 100%;
+      background-color: var(--input-bg);
+      border: 1px solid var(--input-border);
+      border-radius: 10px;
+      padding: 13px 15px;
+      font-family: var(--font-body);
+      font-size: 14px;
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+
+    .form-input::placeholder {
+      color: #5e6573;
+    }
+
+    .form-input:hover {
+      border-color: #3a3f4c;
+    }
+
+    .form-input:focus {
+      border-color: var(--accent-lime);
+      box-shadow: 0 0 0 3px rgba(202, 255, 51, 0.14);
+      background-color: #1e2128;
+    }
+
+    .form-input.with-toggle {
+      padding-right: 92px;
+    }
+
+    .toggle-password-btn {
+      position: absolute;
+      right: 10px;
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-family: var(--font-body);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .toggle-password-btn:hover {
+      color: var(--text-primary);
+      background-color: rgba(255, 255, 255, 0.06);
+    }
+
+    /* Tombol Submit Utama dengan Efek Sheen Light Sweep */
+    .submit-btn {
+      position: relative;
+      width: 100%;
+      height: 46px;
+      margin-top: 8px;
+      background-color: var(--accent-lime);
+      color: #090a0c;
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 700;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      transition: transform 0.16s ease, box-shadow 0.25s ease, background-color 0.25s ease;
+    }
+
+    .submit-btn::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 60%;
+      height: 100%;
+      background: linear-gradient(120deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+      transform: skewX(-20deg);
+      transition: none;
+    }
+
+    .submit-btn:hover:not(:disabled) {
+      background-color: var(--accent-lime-alt);
+      box-shadow: 0 8px 26px rgba(202, 255, 51, 0.28);
+    }
+
+    .submit-btn:hover:not(:disabled)::before {
+      animation: sheenSweep 0.75s ease forwards;
+    }
+
+    .submit-btn:active:not(:disabled) {
+      transform: scale(0.985);
+    }
+
+    .submit-btn:disabled {
+      opacity: 0.78;
+      cursor: not-allowed;
+    }
+
+    @keyframes sheenSweep {
+      0% { left: -80%; }
+      100% { left: 140%; }
+    }
+
+    /* Spinner Loading */
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2.2px solid rgba(9, 10, 12, 0.25);
+      border-top-color: #090a0c;
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Kotak Status Notifikasi */
+    .status-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--status-border);
+      background-color: var(--status-bg);
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #c5cbd4;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      transition: border-color 0.25s ease, background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .status-box.is-error {
+      border-color: rgba(248, 113, 113, 0.4);
+      background-color: rgba(248, 113, 113, 0.08);
+      color: #fca5a5;
+    }
+
+    .status-box.is-success {
+      border-color: rgba(202, 255, 51, 0.4);
+      background-color: rgba(202, 255, 51, 0.08);
+      color: var(--accent-lime);
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background-color: #8e95a2;
+      flex-shrink: 0;
+    }
+
+    .status-box.is-error .status-dot {
+      background-color: #f87171;
+    }
+
+    .status-box.is-success .status-dot {
+      background-color: var(--accent-lime);
+    }
+
+    /* Catatan Kecil */
+    .disclaimer-text {
+      margin-top: 18px;
+      font-size: 11.5px;
+      line-height: 1.6;
+      color: var(--text-muted);
+    }
+
+    .disclaimer-text strong {
+      color: #b4bbc6;
+      font-weight: 600;
+    }
+
+    .form-divider {
+      border: none;
+      border-top: 1px solid var(--border-horizontal);
+      margin: 22px 0 18px;
+    }
+
+    /* Footer Form */
+    .login-footer {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 11.5px;
+      color: #7c8391;
+    }
+
+    .lock-icon {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      color: #8e95a2;
+    }
+
+    /* =========================================
+       ANIMASI STAGGERED FADE-UP SAAT LOAD
+       ========================================= */
+    .reveal {
+      opacity: 0;
+      transform: translateY(16px);
+      animation: fadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .delay-1 { animation-delay: 0.05s; }
+    .delay-2 { animation-delay: 0.14s; }
+    .delay-3 { animation-delay: 0.22s; }
+    .delay-4 { animation-delay: 0.30s; }
+    .delay-5 { animation-delay: 0.38s; }
+
+    @keyframes fadeUp {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .reveal {
+        animation: none;
+        opacity: 1;
+        transform: none;
+      }
+      .pulse-dot::after {
+        animation: none;
+      }
+    }
+
+    /* =========================================
+       RESPONSIVE MOBILE & TABLET
+       ========================================= */
+    @media (max-width: 960px) {
+      .split-layout {
+        flex-direction: column;
+        overflow-y: auto;
+      }
+
+      .left-panel {
+        width: 100%;
+        min-height: 440px;
+        padding: 28px 24px 32px;
+        border-right: none;
+        border-bottom: 1px solid var(--border-divider);
+      }
+
+      .hero-section {
+        padding: 48px 0 42px;
+      }
+
+      .right-panel {
+        width: 100%;
+        min-height: auto;
+        padding: 40px 24px 56px;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .visual-controls {
+        width: 100%;
+        justify-content: space-between;
+      }
+      .mode-pill {
+        flex: 1;
+        text-align: center;
+        padding: 6px 8px;
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <main class="split-layout">
+    <!-- =====================================
+         KOLOM KIRI: BRANDING & THREE.JS 3D
+         ===================================== -->
+    <section class="left-panel" id="left-panel" aria-label="Panel Visual Flocktow">
+      <!-- Container Canvas Three.js Interaktif -->
+      <div id="three-canvas-container" aria-hidden="true"></div>
+      <div class="canvas-vignette" aria-hidden="true"></div>
+
+      <!-- Header Kiri: Logo & Switcher Preset Animasi -->
+      <header class="left-content left-header reveal delay-1">
+        <div class="brand-group">
+          <!-- Emblem SVG Retro Sirkular Flocktow -->
+          <svg class="brand-logo-svg" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Logo Flocktow">
+            <circle cx="50" cy="50" r="47" fill="#14151a" stroke="#f5f7f8" stroke-width="2.5" />
+            <circle cx="50" cy="50" r="39" fill="#1d1e24" stroke="#f7b7d2" stroke-width="1.2" stroke-dasharray="3 2.5" />
+            <path d="M22 50C22 34.536 34.536 22 50 22C65.464 22 78 34.536 78 50" stroke="#f7b7d2" stroke-width="0.9" opacity="0.7" />
+            <path d="M78 50C78 65.464 65.464 78 50 78C34.536 78 22 65.464 22 50" stroke="#f7b7d2" stroke-width="0.9" opacity="0.7" />
+            <text x="50" y="45" text-anchor="middle" fill="#f7d6e6" font-family="Plus Jakarta Sans, sans-serif" font-weight="800" font-size="13.5" letter-spacing="0.06em">FLOCK</text>
+            <text x="50" y="61" text-anchor="middle" fill="#ffffff" font-family="Plus Jakarta Sans, sans-serif" font-weight="800" font-size="13.5" letter-spacing="0.08em">TOW.</text>
+            <circle cx="50" cy="27" r="2.2" fill="#caff33" />
+            <circle cx="50" cy="73" r="2.2" fill="#f7b7d2" />
+          </svg>
+
+          <div class="brand-text">
+            <span class="brand-title">Flocktow.</span>
+            <span class="brand-subtitle">Business Dashboard</span>
+          </div>
+        </div>
+
+        <!-- Kontrol Preset Visual Three.js -->
+        <div class="visual-controls" role="group" aria-label="Pilih mode animasi latar">
+          <button type="button" class="mode-pill active" data-mode="wave" title="Medan gelombang data 3D dan tren naik">Gelombang</button>
+          <button type="button" class="mode-pill" data-mode="network" title="Konstelasi jaringan node dinamis">Jaringan</button>
+          <button type="button" class="mode-pill" data-mode="bars" title="Grafik balok isometrik 3D real-time">Grafik 3D</button>
+          <div class="control-divider" aria-hidden="true"></div>
+          <button type="button" class="play-pause-btn" id="toggle-animation-btn" title="Jeda atau lanjutkan animasi" aria-label="Jeda animasi" aria-pressed="false">
+            <svg id="icon-pause" width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="6" y="4" width="4" height="16" rx="1" />
+              <rect x="14" y="4" width="4" height="16" rx="1" />
+            </svg>
+            <svg id="icon-play" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="display:none;">
+              <path d="M8 5.14v14l11-7-11-7z" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Hero Copy Tengah Kiri -->
+      <div class="left-content hero-section">
+        <h1 class="hero-headline reveal delay-2">
+          <span class="line-white">Bisnis lebih terarah.</span>
+          <span class="line-lime">Keputusan lebih cerdas.</span>
+        </h1>
+        <p class="hero-description reveal delay-3">
+          Kelola penjualan, persediaan, operasional, keuangan, hingga aktivitas host dalam satu dashboard bisnis.
+        </p>
+        <div class="baseline-indicator reveal delay-4" aria-hidden="true">
+          <span class="baseline-line"></span>
+          <span class="baseline-label" id="active-mode-caption">Visual 3D · Gelombang</span>
+        </div>
+      </div>
+
+      <!-- Footer Kiri -->
+      <footer class="left-content left-footer reveal delay-5">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <span>Workspace privat · Login menggunakan Supabase Auth</span>
+      </footer>
+    </section>
+
+    <!-- =====================================
+         KOLOM KANAN: FORM LOGIN
+         ===================================== -->
+    <section class="right-panel" aria-label="Formulir Masuk">
+      <div class="login-card">
+        <p class="eyebrow reveal delay-1">SELAMAT DATANG KEMBALI</p>
+        <h2 class="login-heading reveal delay-2">Masuk ke Flocktow</h2>
+        <p class="login-subtext reveal delay-2">
+          Gunakan email dan password akun yang telah dibuat oleh administrator di Supabase.
+        </p>
+
+        <form id="login-form" class="reveal delay-3" novalidate>
+          <!-- Input Email -->
+          <div class="form-group">
+            <label for="email-input" class="form-label">Alamat Email</label>
+            <div class="input-wrapper">
+              <input
+                type="email"
+                id="email-input"
+                name="email"
+                class="form-input"
+                placeholder="nama@perusahaan.com"
+                autocomplete="email"
+                required
+              />
+            </div>
+          </div>
+
+          <!-- Input Password dengan Toggle Lihat/Sembunyikan -->
+          <div class="form-group">
+            <label for="password-input" class="form-label">Password</label>
+            <div class="input-wrapper">
+              <input
+                type="password"
+                id="password-input"
+                name="password"
+                class="form-input with-toggle"
+                placeholder="Masukkan password"
+                autocomplete="current-password"
+                required
+              />
+              <button type="button" class="toggle-password-btn" id="toggle-password-btn" aria-label="Tampilkan password">
+                Lihat
+              </button>
+            </div>
+          </div>
+
+          <!-- Tombol Submit -->
+          <button type="submit" class="submit-btn" id="submit-btn">
+            <span id="submit-btn-text">Masuk ke Dashboard</span>
+          </button>
+        </form>
+
+        <!-- Kotak Status Notifikasi Dinamis -->
+        <div class="status-box reveal delay-4" id="status-box" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="status-text">Anda berhasil logout.</span>
+        </div>
+
+        <!-- Catatan & Disclaimer -->
+        <p class="disclaimer-text reveal delay-4">
+          Tidak ada pendaftaran publik. Hubungi administrator jika belum memiliki akun. Dashboard dan transaksi memakai Supabase Cloud. Campaign dan Ringkasan Marketing masih memakai <strong>data demo lokal</strong>.
+        </p>
+
+        <hr class="form-divider reveal delay-5" />
+
+        <!-- Footer Keamanan -->
+        <div class="login-footer reveal delay-5">
+          <svg class="lock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          <span>Akses akun diverifikasi oleh Supabase Authentication.</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /* =====================================================================
+       1. INTERAKSI FORM LOGIN, TOGGLE PASSWORD & SIMULASI SUBMIT
+       ===================================================================== */
+    (function initLoginForm() {
+      const form = document.getElementById('login-form');
+      const emailInput = document.getElementById('email-input');
+      const passwordInput = document.getElementById('password-input');
+      const togglePasswordBtn = document.getElementById('toggle-password-btn');
+      const submitBtn = document.getElementById('submit-btn');
+      const submitBtnText = document.getElementById('submit-btn-text');
+      const statusBox = document.getElementById('status-box');
+      const statusText = document.getElementById('status-text');
+
+      let isSubmitting = false;
+
+      // Toggle Lihat / Sembunyikan Password
+      togglePasswordBtn.addEventListener('click', () => {
+        const isPassword = passwordInput.type === 'password';
+        passwordInput.type = isPassword ? 'text' : 'password';
+        togglePasswordBtn.textContent = isPassword ? 'Sembunyikan' : 'Lihat';
+        togglePasswordBtn.setAttribute(
+          'aria-label',
+          isPassword ? 'Sembunyikan password' : 'Tampilkan password'
+        );
+      });
+
+      // Fungsi helper untuk memperbarui kotak status notifikasi
+      function setStatus(message, type = 'neutral') {
+        statusBox.classList.remove('is-error', 'is-success');
+        if (type === 'error') statusBox.classList.add('is-error');
+        if (type === 'success') statusBox.classList.add('is-success');
+        statusText.textContent = message;
+      }
+
+      // Simulasi Submit Form Login dengan Validasi Sederhana
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        if (isSubmitting) return;
+
+        const email = emailInput.value.trim();
+        const password = passwordInput.value;
+
+        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!email || !emailPattern.test(email)) {
+          setStatus('Format email tidak valid. Contoh: nama@perusahaan.com', 'error');
+          emailInput.focus();
+          return;
+        }
+
+        if (!password || password.length < 6) {
+          setStatus('Password harus diisi minimal 6 karakter.', 'error');
+          passwordInput.focus();
+          return;
+        }
+
+        // Masuk ke state loading simulasi
+        isSubmitting = true;
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Memverifikasi...</span>';
+        setStatus('Menghubungi simulasi Supabase Authentication...', 'neutral');
+
+        setTimeout(() => {
+          isSubmitting = false;
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = '<span id="submit-btn-text">Masuk ke Dashboard</span>';
+          setStatus(
+            `Simulasi berhasil: kredensial untuk ${email} terverifikasi (mode mockup UI).`,
+            'success'
+          );
+        }, 1250);
+      });
+    })();
+
+    /* =====================================================================
+       2. ENGINE VISUAL 3D THREE.JS (GELOMBANG, JARINGAN, GRAFIK 3D)
+          + DISPOSE MEMORY AMAN + PARALLAX + FALLBACK CANVAS 2D
+       ===================================================================== */
+    window.addEventListener('load', () => {
+      const container = document.getElementById('three-canvas-container');
+      const leftPanel = document.getElementById('left-panel');
+      const modeButtons = document.querySelectorAll('.mode-pill');
+      const toggleAnimBtn = document.getElementById('toggle-animation-btn');
+      const iconPause = document.getElementById('icon-pause');
+      const iconPlay = document.getElementById('icon-play');
+      const modeCaption = document.getElementById('active-mode-caption');
+
+      // Respek preferensi aksesibilitas prefers-reduced-motion
+      const prefersReducedMotion =
+        window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      let isPlaying = !prefersReducedMotion;
+      let currentMode = 'wave';
+      let animationFrameId = null;
+
+      // Update tampilan tombol Play/Pause
+      function updatePlayPauseUI() {
+        iconPause.style.display = isPlaying ? 'block' : 'none';
+        iconPlay.style.display = isPlaying ? 'none' : 'block';
+        toggleAnimBtn.setAttribute('aria-pressed', String(!isPlaying));
+        toggleAnimBtn.setAttribute('aria-label', isPlaying ? 'Jeda animasi' : 'Lanjutkan animasi');
+        toggleAnimBtn.title = isPlaying ? 'Jeda animasi' : 'Lanjutkan animasi';
+      }
+      updatePlayPauseUI();
+
+      // Cek ketersediaan WebGL
+      function isWebGLAvailable() {
+        try {
+          const canvas = document.createElement('canvas');
+          return !!(
+            window.WebGLRenderingContext &&
+            (canvas.getContext('webgl') || canvas.getContext('experimental-webgl')) &&
+            typeof THREE !== 'undefined'
+          );
+        } catch (e) {
+          return false;
+        }
+      }
+
+      // Fallback Canvas 2D ringan jika WebGL tidak tersedia
+      if (!isWebGLAvailable()) {
+        initCanvas2DFallback(container);
+        return;
+      }
+
+      // --- Inisialisasi Scene, Camera, dan Renderer Three.js ---
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x0a0b0d, 0.042);
+
+      const camera = new THREE.PerspectiveCamera(
+        48,
+        Math.max(container.clientWidth, 1) / Math.max(container.clientHeight, 1),
+        0.1,
+        100
+      );
+      camera.position.set(0, 3.4, 11.5);
+
+      const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance'
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setClearColor(0x0a0b0d, 1);
+      container.appendChild(renderer.domElement);
+
+      // Pencahayaan dasar untuk mode Grafik 3D
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.45);
+      scene.add(ambientLight);
+
+      const limePointLight = new THREE.PointLight(0xcaff33, 2.2, 24);
+      limePointLight.position.set(4, 6, 4);
+      scene.add(limePointLight);
+
+      const coolRimLight = new THREE.DirectionalLight(0x8e95a2, 0.85);
+      coolRimLight.position.set(-6, 8, -4);
+      scene.add(coolRimLight);
+
+      // State parallax mouse halus dengan lerp
+      const mouseTarget = { x: 0, y: 0 };
+      const mouseCurrent = { x: 0, y: 0 };
+
+      leftPanel.addEventListener('pointermove', (e) => {
+        const rect = leftPanel.getBoundingClientRect();
+        mouseTarget.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        mouseTarget.y = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
+      });
+
+      leftPanel.addEventListener('pointerleave', () => {
+        mouseTarget.x = 0;
+        mouseTarget.y = 0;
+      });
+
+      // Grup aktif & fungsi update per mode
+      let activeGroup = new THREE.Group();
+      scene.add(activeGroup);
+      let updateActiveMode = () => {};
+
+      // Utilitas pembersih memori Three.js (mencegah memory leak saat pindah mode)
+      function disposeGroup(group) {
+        group.traverse((child) => {
+          if (child.geometry) {
+            child.geometry.dispose();
+          }
+          if (child.material) {
+            if (Array.isArray(child.material)) {
+              child.material.forEach((mat) => mat.dispose());
+            } else {
+              child.material.dispose();
+            }
+          }
+        });
+        while (group.children.length > 0) {
+          group.remove(group.children[0]);
+        }
+      }
+
+      /* ---------------------------------------------------------
+         MODE 1: GELOMBANG (Default)
+         Medan gelombang data 3D wireframe + partikel grid
+         + jalur grafik tren naik 3D bercahaya & pulsa cahaya
+         --------------------------------------------------------- */
+      function buildWaveMode() {
+        const group = new THREE.Group();
+        group.position.set(0, -1.65, 0);
+        group.rotation.x = -0.18;
+
+        // Plane Wireframe Gelombang
+        const segX = 48;
+        const segZ = 28;
+        const planeGeo = new THREE.PlaneGeometry(24, 14, segX, segZ);
+        planeGeo.rotateX(-Math.PI / 2);
+
+        const vertexCount = planeGeo.attributes.position.count;
+        const colors = new Float32Array(vertexCount * 3);
+        const colorLow = new THREE.Color(0x161920);
+        const colorHigh = new THREE.Color(0xcaff33);
+
+        planeGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+        const wireMat = new THREE.MeshBasicMaterial({
+          vertexColors: true,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.34
+        });
+        const waveMesh = new THREE.Mesh(planeGeo, wireMat);
+        group.add(waveMesh);
+
+        // Partikel Grid di atas simpul gelombang
+        const pointsMat = new THREE.PointsMaterial({
+          size: 0.085,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.85,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const wavePoints = new THREE.Points(planeGeo, pointsMat);
+        group.add(wavePoints);
+
+        // Jalur Grafik Tren Naik 3D (Rising Trajectory Line)
+        const curvePoints = [
+          new THREE.Vector3(-8.2, 0.2, 1.5),
+          new THREE.Vector3(-5.8, 0.75, 1.2),
+          new THREE.Vector3(-3.6, 0.55, 0.8),
+          new THREE.Vector3(-1.4, 1.45, 0.4),
+          new THREE.Vector3(0.8, 1.25, 0.0),
+          new THREE.Vector3(3.1, 2.35, -0.3),
+          new THREE.Vector3(5.6, 2.8, -0.6),
+          new THREE.Vector3(8.0, 3.65, -0.9)
+        ];
+        const curve = new THREE.CatmullRomCurve3(curvePoints);
+
+        const tubeGeo = new THREE.TubeGeometry(curve, 96, 0.048, 8, false);
+        const tubeMat = new THREE.MeshBasicMaterial({
+          color: 0xcaff33,
+          transparent: true,
+          opacity: 0.92
+        });
+        const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
+        group.add(tubeMesh);
+
+        // Titik Node Bersinar di sepanjang jalur grafik naik
+        const nodeGeo = new THREE.SphereGeometry(0.11, 16, 16);
+        const nodeMat = new THREE.MeshBasicMaterial({ color: 0xe6ff99 });
+        const glowRingGeo = new THREE.RingGeometry(0.16, 0.24, 24);
+        const glowRingMat = new THREE.MeshBasicMaterial({
+          color: 0xcaff33,
+          transparent: true,
+          opacity: 0.45,
+          side: THREE.DoubleSide
+        });
+
+        const nodeMeshes = [];
+        curvePoints.forEach((pt) => {
+          const dot = new THREE.Mesh(nodeGeo, nodeMat);
+          dot.position.copy(pt);
+          group.add(dot);
+
+          const ring = new THREE.Mesh(glowRingGeo, glowRingMat);
+          ring.position.copy(pt);
+          group.add(ring);
+          nodeMeshes.push(ring);
+        });
+
+        // Pulsa cahaya bergerak dari kiri ke kanan di sepanjang kurva
+        const pulseGeo = new THREE.SphereGeometry(0.17, 16, 16);
+        const pulseMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const pulseMesh = new THREE.Mesh(pulseGeo, pulseMat);
+        group.add(pulseMesh);
+
+        const basePositions = new Float32Array(planeGeo.attributes.position.array);
+        const tempColor = new THREE.Color();
+
+        const update = (time) => {
+          const posAttr = planeGeo.attributes.position;
+          const colAttr = planeGeo.attributes.color;
+
+          for (let i = 0; i < vertexCount; i++) {
+            const x = basePositions[i * 3];
+            const z = basePositions[i * 3 + 2];
+
+            const wave1 = Math.sin(x * 0.45 + time * 1.15) * 0.48;
+            const wave2 = Math.cos(z * 0.55 + time * 0.85) * 0.36;
+            const wave3 = Math.sin((x + z) * 0.32 - time * 0.65) * 0.22;
+            const y = wave1 + wave2 + wave3;
+
+            posAttr.setY(i, y);
+
+            // Gradasi warna gelap ke electric lime berdasarkan ketinggian
+            const t = Math.min(Math.max((y + 0.95) / 1.9, 0), 1);
+            tempColor.copy(colorLow).lerp(colorHigh, Math.pow(t, 1.55));
+            colAttr.setXYZ(i, tempColor.r, tempColor.g, tempColor.b);
+          }
+
+          posAttr.needsUpdate = true;
+          colAttr.needsUpdate = true;
+
+          // Pulsa cahaya berjalan sepanjang grafik tren (dijaga selalu dalam rentang 0..1)
+          const rawProgress = ((time * 0.22) % 1 + 1) % 1;
+          const progress = Number.isFinite(rawProgress)
+            ? Math.min(Math.max(rawProgress, 0), 1)
+            : 0;
+          const pulsePos = curve.getPointAt(progress);
+          pulseMesh.position.copy(pulsePos);
+
+          // Animasi skala ring node halus
+          nodeMeshes.forEach((ring, idx) => {
+            const s = 1 + Math.sin(time * 2.5 + idx * 0.9) * 0.22;
+            ring.scale.set(s, s, 1);
+          });
+
+          // Parallax halus grup
+          group.rotation.y = mouseCurrent.x * 0.12;
+          group.rotation.x = -0.18 + mouseCurrent.y * 0.06;
+        };
+
+        return { group, update };
+      }
+
+      /* ---------------------------------------------------------
+         MODE 2: JARINGAN (Network Mesh Constellation)
+         Konstelasi node 3D & garis koneksi dinamis
+         --------------------------------------------------------- */
+      function buildNetworkMode() {
+        const group = new THREE.Group();
+        group.position.set(0, -0.35, 0);
+
+        const nodeCount = 58;
+        const nodesData = [];
+        const nodePositions = new Float32Array(nodeCount * 3);
+        const nodeColors = new Float32Array(nodeCount * 3);
+
+        const limeColor = new THREE.Color(0xcaff33);
+        const coolColor = new THREE.Color(0x6e7582);
+
+        for (let i = 0; i < nodeCount; i++) {
+          const x = (Math.random() - 0.5) * 14.5;
+          const y = (Math.random() - 0.5) * 7.8;
+          const z = (Math.random() - 0.5) * 6.5;
+          const isAccent = i < 16;
+
+          nodesData.push({
+            x, y, z,
+            vx: (Math.random() - 0.5) * 0.012,
+            vy: (Math.random() - 0.5) * 0.012,
+            vz: (Math.random() - 0.5) * 0.008,
+            isAccent
+          });
+
+          nodePositions[i * 3] = x;
+          nodePositions[i * 3 + 1] = y;
+          nodePositions[i * 3 + 2] = z;
+
+          const c = isAccent ? limeColor : coolColor;
+          nodeColors[i * 3] = c.r;
+          nodeColors[i * 3 + 1] = c.g;
+          nodeColors[i * 3 + 2] = c.b;
+        }
+
+        const pointsGeo = new THREE.BufferGeometry();
+        pointsGeo.setAttribute('position', new THREE.BufferAttribute(nodePositions, 3));
+        pointsGeo.setAttribute('color', new THREE.BufferAttribute(nodeColors, 3));
+
+        const pointsMat = new THREE.PointsMaterial({
+          size: 0.19,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.92,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const points = new THREE.Points(pointsGeo, pointsMat);
+        group.add(points);
+
+        // Buffer garis dinamis antar node berdekatan
+        const maxConnections = nodeCount * 8;
+        const linePositions = new Float32Array(maxConnections * 2 * 3);
+        const lineColors = new Float32Array(maxConnections * 2 * 3);
+
+        const lineGeo = new THREE.BufferGeometry();
+        lineGeo.setAttribute('position', new THREE.BufferAttribute(linePositions, 3));
+        lineGeo.setAttribute('color', new THREE.BufferAttribute(lineColors, 3));
+
+        const lineMat = new THREE.LineBasicMaterial({
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.48,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const lines = new THREE.LineSegments(lineGeo, lineMat);
+        group.add(lines);
+
+        const update = (time) => {
+          const maxDist = 3.2;
+          let lineIdx = 0;
+
+          const pAttr = pointsGeo.attributes.position;
+          const lpAttr = lineGeo.attributes.position;
+          const lcAttr = lineGeo.attributes.color;
+
+          for (let i = 0; i < nodeCount; i++) {
+            const n = nodesData[i];
+            n.x += n.vx;
+            n.y += n.vy;
+            n.z += n.vz;
+
+            if (Math.abs(n.x) > 7.4) n.vx *= -1;
+            if (Math.abs(n.y) > 4.1) n.vy *= -1;
+            if (Math.abs(n.z) > 3.5) n.vz *= -1;
+
+            pAttr.setXYZ(i, n.x, n.y, n.z);
+
+            for (let j = i + 1; j < nodeCount; j++) {
+              if (lineIdx >= maxConnections) break;
+              const m = nodesData[j];
+              const dx = n.x - m.x;
+              const dy = n.y - m.y;
+              const dz = n.z - m.z;
+              const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+              if (dist < maxDist) {
+                const alpha = 1 - dist / maxDist;
+                const useLime = n.isAccent || m.isAccent;
+                const r = useLime ? limeColor.r * alpha : 0.35 * alpha;
+                const g = useLime ? limeColor.g * alpha : 0.38 * alpha;
+                const b = useLime ? limeColor.b * alpha : 0.45 * alpha;
+
+                const offset = lineIdx * 6;
+                lpAttr.array[offset] = n.x;
+                lpAttr.array[offset + 1] = n.y;
+                lpAttr.array[offset + 2] = n.z;
+                lpAttr.array[offset + 3] = m.x;
+                lpAttr.array[offset + 4] = m.y;
+                lpAttr.array[offset + 5] = m.z;
+
+                lcAttr.array[offset] = r;
+                lcAttr.array[offset + 1] = g;
+                lcAttr.array[offset + 2] = b;
+                lcAttr.array[offset + 3] = r;
+                lcAttr.array[offset + 4] = g;
+                lcAttr.array[offset + 5] = b;
+
+                lineIdx++;
+              }
+            }
+          }
+
+          lineGeo.setDrawRange(0, lineIdx * 2);
+          pAttr.needsUpdate = true;
+          lpAttr.needsUpdate = true;
+          lcAttr.needsUpdate = true;
+
+          // Rotasi halus + parallax mouse
+          group.rotation.y = time * 0.06 + mouseCurrent.x * 0.25;
+          group.rotation.x = mouseCurrent.y * 0.14;
+        };
+
+        return { group, update };
+      }
+
+      /* ---------------------------------------------------------
+         MODE 3: GRAFIK 3D (Isometric Minimalist Obsidian Bars)
+         Hamparan bar chart isometrik 3D seperti equalizer bisnis
+         --------------------------------------------------------- */
+      function buildBarsMode() {
+        const group = new THREE.Group();
+        group.position.set(0.6, -2.15, -0.5);
+        group.rotation.set(0.24, -0.55, 0);
+
+        const cols = 12;
+        const rows = 8;
+        const spacing = 0.92;
+        const bars = [];
+
+        const boxGeo = new THREE.BoxGeometry(0.62, 1, 0.62);
+        boxGeo.translate(0, 0.5, 0);
+
+        const capGeo = new THREE.BoxGeometry(0.63, 0.055, 0.63);
+
+        const darkBarMat = new THREE.MeshStandardMaterial({
+          color: 0x1a1d24,
+          metalness: 0.35,
+          roughness: 0.45
+        });
+
+        const highlightBarMat = new THREE.MeshStandardMaterial({
+          color: 0x262f18,
+          emissive: 0x6f9600,
+          emissiveIntensity: 0.45,
+          metalness: 0.25,
+          roughness: 0.35
+        });
+
+        const capLimeMat = new THREE.MeshBasicMaterial({ color: 0xcaff33 });
+        const capMutedMat = new THREE.MeshBasicMaterial({ color: 0x2d323e });
+
+        for (let x = 0; x < cols; x++) {
+          for (let z = 0; z < rows; z++) {
+            const isHighlight = (x >= cols - 4 && z < 3) || (x + z) % 7 === 0;
+            const barMesh = new THREE.Mesh(boxGeo, isHighlight ? highlightBarMat : darkBarMat);
+
+            const posX = (x - cols / 2) * spacing;
+            const posZ = (z - rows / 2) * spacing;
+            barMesh.position.set(posX, 0, posZ);
+
+            const capMesh = new THREE.Mesh(capGeo, isHighlight ? capLimeMat : capMutedMat);
+            capMesh.position.set(posX, 1, posZ);
+
+            group.add(barMesh);
+            group.add(capMesh);
+
+            bars.push({
+              barMesh,
+              capMesh,
+              x,
+              z,
+              baseHeight: 0.4 + (x / cols) * 1.9 + Math.random() * 0.6,
+              phase: x * 0.45 + z * 0.55
+            });
+          }
+        }
+
+        const update = (time) => {
+          bars.forEach((b) => {
+            const wave = Math.sin(time * 1.6 + b.phase) * 0.55 + Math.cos(time * 0.9 - b.x * 0.3) * 0.25;
+            const height = Math.max(0.28, b.baseHeight + wave);
+            b.barMesh.scale.y = height;
+            b.capMesh.position.y = height + 0.028;
+          });
+
+          group.rotation.y = -0.55 + mouseCurrent.x * 0.16;
+          group.rotation.x = 0.24 + mouseCurrent.y * 0.08;
+        };
+
+        return { group, update };
+      }
+
+      // Fungsi berpindah mode dengan pembersihan memori
+      function switchMode(mode) {
+        currentMode = mode;
+        disposeGroup(activeGroup);
+
+        let built;
+        if (mode === 'network') {
+          built = buildNetworkMode();
+          modeCaption.textContent = 'Visual 3D · Jaringan';
+        } else if (mode === 'bars') {
+          built = buildBarsMode();
+          modeCaption.textContent = 'Visual 3D · Grafik 3D';
+        } else {
+          built = buildWaveMode();
+          modeCaption.textContent = 'Visual 3D · Gelombang';
+        }
+
+        activeGroup = built.group;
+        scene.add(activeGroup);
+        updateActiveMode = built.update;
+
+        // Render satu frame segera agar terlihat walau sedang pause
+        updateActiveMode(clockTime);
+        renderer.render(scene, camera);
+      }
+
+      // Event listener switcher mode
+      modeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetMode = btn.dataset.mode;
+          if (targetMode === currentMode) return;
+          modeButtons.forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          switchMode(targetMode);
+        });
+      });
+
+      // Event listener Play / Pause animasi
+      toggleAnimBtn.addEventListener('click', () => {
+        isPlaying = !isPlaying;
+        updatePlayPauseUI();
+      });
+
+      // Penanganan Resize akurat menggunakan ResizeObserver
+      function handleResize() {
+        const width = Math.max(container.clientWidth, 1);
+        const height = Math.max(container.clientHeight, 1);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(width, height);
+        renderer.render(scene, camera);
+      }
+
+      if (typeof ResizeObserver !== 'undefined') {
+        const resizeObserver = new ResizeObserver(handleResize);
+        resizeObserver.observe(container);
+      } else {
+        window.addEventListener('resize', handleResize);
+      }
+
+      // Inisialisasi mode awal & loop animasi
+      let clockTime = 0;
+      let lastTimestamp = null;
+      switchMode('wave');
+
+      function animate(now) {
+        animationFrameId = requestAnimationFrame(animate);
+        if (lastTimestamp === null) {
+          lastTimestamp = now;
+        }
+        // Pastikan delta selalu non-negatif agar clockTime tidak pernah mundur
+        const delta = Math.max(0, Math.min((now - lastTimestamp) / 1000, 0.05));
+        lastTimestamp = now;
+
+        // Lerp parallax kamera yang halus
+        mouseCurrent.x += (mouseTarget.x - mouseCurrent.x) * 0.055;
+        mouseCurrent.y += (mouseTarget.y - mouseCurrent.y) * 0.055;
+
+        if (isPlaying) {
+          clockTime += delta;
+          updateActiveMode(clockTime);
+          renderer.render(scene, camera);
+        }
+      }
+
+      animationFrameId = requestAnimationFrame(animate);
+
+      // Pembersihan saat halaman ditutup
+      window.addEventListener('beforeunload', () => {
+        cancelAnimationFrame(animationFrameId);
+        disposeGroup(activeGroup);
+        renderer.dispose();
+      });
+
+      /* ---------------------------------------------------------
+         FALLBACK CANVAS 2D (Jika WebGL Tidak Tersedia)
+         --------------------------------------------------------- */
+      function initCanvas2DFallback(targetContainer) {
+        const canvas = document.createElement('canvas');
+        canvas.style.width = '100%';
+        canvas.style.height = '100%';
+        targetContainer.appendChild(canvas);
+        const ctx = canvas.getContext('2d');
+
+        function resize2D() {
+          canvas.width = targetContainer.clientWidth;
+          canvas.height = targetContainer.clientHeight;
+        }
+        resize2D();
+        window.addEventListener('resize', resize2D);
+
+        let t = 0;
+        function draw2D() {
+          requestAnimationFrame(draw2D);
+          if (!isPlaying) return;
+          t += 0.02;
+          const w = canvas.width;
+          const h = canvas.height;
+          ctx.fillStyle = '#0a0b0d';
+          ctx.fillRect(0, 0, w, h);
+
+          ctx.beginPath();
+          for (let x = 0; x <= w; x += 8) {
+            const y = h * 0.72 - (x / w) * 90 + Math.sin(x * 0.015 + t) * 18;
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = 'rgba(202, 255, 51, 0.75)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+        draw2D();
+      }
+    });
+  </script>
+</body>
+</html>

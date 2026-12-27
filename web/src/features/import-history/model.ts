@@ -27,7 +27,7 @@ export type Outcome = z.infer<typeof outcome>;
 export const source = (b: Pick<Batch, "platforms">) =>
   b.platforms.map(p => p === "TikTok" ? "TikTok Shop" : p).join(" + ");
 export const title = (b: Pick<Batch, "platforms" | "sample"> & { csv?: boolean }) =>
-  b.sample ? "Data dummy Desember 2026" : b.csv ? "CSV Flocktow" : source(b);
+  b.sample ? "Data contoh Desember 2026" : b.csv ? "CSV Flocktow" : source(b);
 export const when = (time: string) => new Date(time).toLocaleString("id-ID", {
   timeZone: "Asia/Jakarta", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
 });

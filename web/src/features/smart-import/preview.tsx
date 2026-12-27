@@ -129,7 +129,7 @@ export function ImportResult({ plan, count, simulation }: { plan: Plan; count: n
       <span>{title}</span><strong>{value}</strong><small>{sub}</small>
     </div>)}</div>
     <Messages list={plan.errors} /><Messages list={plan.warnings} advice />
-    {plan.samples > 0 && <p>{plan.samples} catatan cocok persis dengan data dummy Desember 2026.
+    {plan.samples > 0 && <p>{plan.samples} catatan cocok persis dengan data contoh Desember 2026.
       {" "}{plan.changes.length - plan.samples} catatan lain disimpan terpisah.</p>}
     {simulation && <p>Simulasi menggunakan data contoh. Pilih file sendiri untuk mulai mengimpor.</p>}
     {shown.length > 0 && <>

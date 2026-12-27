@@ -22,12 +22,12 @@ export function StockNotice({ loading, message, reload }: {
   return (
     <Shell stock={{ disabled: true, low: 0 }}>
       <section className="card panel">
-        <Heading title="Data Stok Supabase" subtitle="Produk, persediaan, dan riwayat mutasi tersimpan di database." />
-        {loading ? <div className="note-box" role="status">Sedang mengambil data dari Supabase...</div>
+        <Heading title="Data Stok" subtitle="Produk, persediaan, dan riwayat mutasi bisnis Anda." />
+        {loading ? <div className="note-box" role="status">Memuat data stok…</div>
           : <BusinessAlert message={message ?? "Data stok tidak tersedia."} next="stok" />}
         <div style={{ marginTop: 15 }}>
           <button className="btn primary" onClick={reload} disabled={loading}>
-            <Icon name="refresh-cw" size={15} /> Coba Refresh Supabase
+            <Icon name="refresh-cw" size={15} /> Coba lagi
           </button>
         </div>
       </section>
@@ -47,8 +47,8 @@ export function Stock({ catalog, edit, sidebar }: { catalog: Inventory; edit?: s
   useEffect(() => {
     if (loading || !requested.current) return;
     requested.current = false;
-    if (catalog.mode === "error") notify.error(`Gagal sinkronisasi stok: ${catalog.message}`);
-    else if (catalog.mode === "supabase") notify.success("Data Stok berhasil disinkronkan dari Supabase.");
+    if (catalog.mode === "error") notify.error(`Stok belum diperbarui: ${catalog.message}`);
+    else if (catalog.mode === "supabase") notify.success("Data stok sudah diperbarui.");
   }, [catalog, loading]);
 
   if (catalog.mode === "error") {

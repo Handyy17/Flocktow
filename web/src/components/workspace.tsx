@@ -92,7 +92,7 @@ export function WorkspaceProvider({ account, initial, day, children }: {
     const frame = requestAnimationFrame(() => {
       if (new URLSearchParams(location.search).get("welcome") === "1") {
         history.replaceState(history.state, "", location.pathname);
-        notify.success("Login berhasil. Selamat datang di Flocktow.");
+        notify.success("Selamat datang di Flocktow.");
       }
     });
     window.addEventListener("hashchange", handleHash);
@@ -115,7 +115,7 @@ export function WorkspaceProvider({ account, initial, day, children }: {
       window.dispatchEvent(new Event("flocktow-change"));
       return true;
     } catch {
-      notify.error("Penyimpanan lokal penuh atau dinonaktifkan.");
+      notify.error("Perubahan belum tersimpan. Periksa ruang penyimpanan dan izin browser Anda.");
       return false;
     }
   }
@@ -124,7 +124,7 @@ export function WorkspaceProvider({ account, initial, day, children }: {
     if (!demo) return;
     if (write(keys.demo, null) && write(keys.campaigns, null) && write(keys.dates, null) && write(keys.period, "latest")) {
       setResetVersion(version => version + 1);
-      notify.success("Seluruh data demo dipulihkan.");
+      notify.success("Data contoh sudah dipulihkan.");
     }
   }
 

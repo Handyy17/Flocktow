@@ -19,7 +19,7 @@ test("Batal konfirmasi mempertahankan formulir Penjualan dan tidak mengirim RPC"
   await page.goto("/penjualan");
   await signIn(page);
   await expect(page.getByRole("button", { name: "Tambah Penjualan", exact: true })).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Pengaturan demo" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Pengaturan data contoh" })).toHaveCount(0);
   const dashboard = await page.context().newPage();
   await dashboard.goto("/dashboard");
   await expect(dashboard.locator(".metric").last()).toHaveText("Rp-9.286.062");
@@ -50,7 +50,7 @@ test("Batal konfirmasi mempertahankan formulir Penjualan dan tidak mengirim RPC"
     p_business_id: business, p_order_id: "40000000-0000-4000-8000-000000000099", p_version: 1,
   }]);
   await page.goto("/keuangan");
-  await expect(page.getByRole("button", { name: "Pengaturan demo" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Pengaturan data contoh" })).toHaveCount(0);
   await expect(page.locator('[data-action="exportCash"]')).toHaveCount(1);
   await expect(page.locator(".metric").nth(1)).toHaveText("Rp0");
   await expect(page.locator(".side-profit strong")).toHaveText("Rp-9.311.062");
@@ -93,12 +93,12 @@ test("Gangguan pembacaan bisnis dapat dicoba lagi tanpa mengganti akun", async (
   await page.goto("/stok");
   await signIn(page);
   await waitForStock(page, true);
-  await expect(page.getByRole("main").getByRole("alert")).toContainText("Tidak dapat mengambil data Supabase");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Data bisnis tidak dapat dimuat. Periksa koneksi internet dan coba lagi");
   await expect(page.getByRole("button", { name: "Masuk ulang sebagai Owner" })).toHaveCount(0);
   const addProduct = page.locator("header").getByRole("button", { name: "Tambah Produk" });
   await expect(addProduct).toBeDisabled();
   await request.post(`${api}control`, { data: {} });
-  await page.getByRole("button", { name: "Coba Refresh Supabase" }).click();
+  await page.getByRole("button", { name: "Coba lagi" }).click();
   await waitForStock(page);
   await expect(page.locator(".tbl").first()).toContainText("OWNER-001");
   await expect(addProduct).toBeEnabled();
@@ -119,7 +119,7 @@ test("Izin ditolak, pemilik berbeda atau hasil rangkap menutup akses semua menu 
   await page.goto("/stok");
   await signIn(page);
   await expect(page.locator(".metric")).toHaveCount(4);
-  for (const [businessAccess, message] of [["denied", "menolak akses"], ["multiple", "lebih dari satu bisnis"], ["foreign", "tidak cocok"]]) {
+  for (const [businessAccess, message] of [["denied", "tidak memiliki akses"], ["multiple", "lebih dari satu bisnis"], ["foreign", "tidak cocok"]]) {
     await request.post(`${api}control`, { data: { businessAccess } });
     for (const menu of ["dashboard", "stok", "penjualan", "operasional", "investasi", "keuangan", "absensi"]) {
       await page.goto(`/${menu}`);
@@ -156,6 +156,27 @@ for (const size of sizes) for (const theme of themes) {
     expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await dialog.getByRole("button", { name: "Smart Import" }).click();
     await expect(dialog.getByText("Pilih file atau letakkan di sini")).toBeVisible();
+    await expect(dialog).toContainText("laporan marketplace tersimpan dalam data bisnis Anda. Stok fisik tetap.");
+    if (size.width === 390 && theme === "dark") {
+      await dialog.locator("#siFiles").setInputFiles({
+        name: "contoh.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("invalid"),
+      });
+      await expect(dialog.getByRole("alert")).toContainText("Ekspor ulang sebagai XLSX tanpa sandi.");
+      await expect(dialog.locator("#siConfirm")).toBeDisabled();
+    }
+    await dialog.getByRole("button", { name: "CSV Flocktow" }).click();
+    await expect(dialog).toContainText("stok berkurang sesuai jumlah yang terjual");
+    await expect(dialog).not.toContainText(/Supabase|data uji|sintetis/i);
+    if (size.width === 390 && theme === "dark") {
+      await dialog.locator("#csvFile").setInputFiles({
+        name: "contoh.csv", mimeType: "text/csv",
+        buffer: Buffer.from("No Order,Tanggal,Customer,Platform,SKU,Qty,Harga Unit\nCSV-01,19/12/2026,Contoh,Offline,OWNER-001,1,60000"),
+      });
+      await expect(dialog).toContainText("Data siap diimpor.");
+      await expect(dialog.locator("#importConfirm")).toBeEnabled();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+    }
   });
 }
 
@@ -167,7 +188,7 @@ test("Keanggotaan harus aktif, tunggal, sesuai akun dan cocok dengan bisnis", as
   for (const [membership, message] of [
     ["foreign", "tidak cocok"], ["wrongRole", "tidak cocok"], ["stale", "tidak cocok"],
     ["differentBusiness", "tidak cocok"], ["multiple", "lebih dari satu bisnis"],
-    ["denied", "menolak akses"], ["unavailable", "Tidak dapat mengambil"], ["legacy", "belum terhubung"],
+    ["denied", "tidak memiliki akses"], ["unavailable", "Data bisnis tidak dapat dimuat"], ["legacy", "belum terhubung"],
   ]) {
     await request.post(`${api}control`, { data: { membership } });
     await page.reload();
@@ -178,7 +199,7 @@ test("Keanggotaan harus aktif, tunggal, sesuai akun dan cocok dengan bisnis", as
   }
   await request.post(`${api}control`, { data: { businessAccess: "denied" } });
   await page.reload();
-  await expect(alert).toContainText("menolak akses");
+  await expect(alert).toContainText("tidak memiliki akses");
   expect((await (await request.get(`${api}state`)).json()).commands).toEqual([]);
 });
 

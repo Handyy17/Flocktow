@@ -62,8 +62,8 @@ test("Hash lama sebelum dan sesudah login, menu seluler, logout dari pratinjau",
   await expect(page.getByRole("button", { name: "Aktifkan tema gelap" })).toBeFocused();
   await menu.click();
   page.once("dialog", d => d.accept());
-  await page.getByRole("button", { name: "Logout" }).click();
-  await expect(page.getByRole("status")).toHaveText("Anda berhasil logout.");
+  await page.getByRole("button", { name: "Keluar" }).click();
+  await expect(page.getByRole("status")).toHaveText("Anda telah keluar dari akun.");
   await page.goto("/stok");
   await expect(page).toHaveURL(/\/login\?next=stok$/);
 });
@@ -104,7 +104,7 @@ test("Detail produk mengarah ke pratinjau stok baca-saja", async ({ page, baseUR
   const before = await page.evaluate(() => localStorage.getItem("flocktow_stage1_demo_data"));
   await page.locator("#f_name").fill("Tidak disimpan");
   await page.getByRole("button", { name: "Simpan" }).click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("hanya dapat ditinjau");
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Stok contoh hanya dapat dilihat.");
   expect(await page.evaluate(() => localStorage.getItem("flocktow_stage1_demo_data"))).toBe(before);
 });
 

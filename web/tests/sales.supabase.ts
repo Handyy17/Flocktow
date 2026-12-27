@@ -118,7 +118,7 @@ test("Gangguan katalog saat simpan memblokir transaksi dan memulihkan daftar", a
   } finally {
     await unlink(marker!);
   }
-  await page.getByText("Coba Refresh Supabase").click();
+  await page.getByText("Coba lagi").click();
   await expect(page.locator(".pager")).toContainText("dari 2 data");
   expect((await (await api()).from("sales_orders").select("id").eq("customer", "Test outage")).data).toEqual([]);
 });
@@ -173,7 +173,7 @@ test("Pratinjau impor dan Undo tetap lokal untuk Owner yang masuk", async ({ pag
   await page.locator("#siConfirm").click();
   await expect(page.locator(".siSummary")).toContainText("24 pesanan");
   expect(await snapshot()).toEqual(before);
-  await page.locator(".topbar").getByText(/Kembali ke Penjualan Supabase/).click();
+  await page.locator(".topbar").getByText(/Kembali ke Penjualan/).click();
   await expect(page.locator(".pager")).toContainText("dari 2 data");
   await page.getByText("Riwayat Import", { exact: true }).click();
   await page.locator('[data-action="undoImport"]').click();

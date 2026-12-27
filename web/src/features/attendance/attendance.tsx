@@ -24,9 +24,9 @@ export function AttendanceNotice({ message }: { message: string }) {
   const router = useRouter();
   const [busy, start] = useTransition();
   return <Shell attendance={{ disabled: true, late: 0 }}><section className="card panel">
-    <Heading title="Absensi Host Supabase" subtitle="Data host dan kehadiran bisnis aktif" />
+    <Heading title="Absensi Host" subtitle="Data host dan kehadiran bisnis aktif" />
     <BusinessAlert message={message} next="absensi" />
-    <button className="btn primary" style={{ marginTop: 15 }} disabled={busy} onClick={() => start(() => router.refresh())}>Coba Refresh Supabase</button>
+    <button className="btn primary" style={{ marginTop: 15 }} disabled={busy} onClick={() => start(() => router.refresh())}>Coba lagi</button>
   </section></Shell>;
 }
 

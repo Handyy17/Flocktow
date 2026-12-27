@@ -95,12 +95,12 @@ export function StockTables({ products, movements, categories, open, reload, loa
   return (
     <>
       <section className="card panel" style={{ marginBottom: 16 }}>
-        <Heading title="Master Data Stok" subtitle={demo ? "Data demo lokal · Hanya dapat ditinjau"
-          : "Data dari Supabase · Terpisah dari transaksi demo lokal"}>
+        <Heading title="Master Data Stok" subtitle={demo ? "Data contoh · Hanya dapat dilihat"
+          : "Produk dan persediaan bisnis Anda"}>
           <div className="flex wrap">
             <button className="btn" onClick={() => open({ kind: "scan" })}><Icon name="scan-line" size={15} /> Scan Barcode</button>
             <button className="btn" onClick={download}><Icon name="download" size={15} /> Ekspor CSV</button>
-            <button className="btn" onClick={reload} disabled={loading}><Icon name="refresh-cw" size={15} /> Refresh Supabase</button>
+            <button className="btn" onClick={reload} disabled={loading}><Icon name="refresh-cw" size={15} /> Muat ulang</button>
           </div>
         </Heading>
         <div className="toolbar">
@@ -121,8 +121,8 @@ export function StockTables({ products, movements, categories, open, reload, loa
         </Heading>
         <Table rows={movements.slice(0, 30)} columns={movementColumns(products)} reset={reset} />
         <p className="note" style={{ marginTop: 9 }}>
-          {demo ? "Menampilkan 30 mutasi terbaru dari demo lokal."
-            : "Menampilkan 30 mutasi terbaru. Riwayat stok dibaca dari database Supabase, bukan localStorage."}
+          {demo ? "Menampilkan 30 perubahan stok terbaru dari data contoh."
+            : "Menampilkan 30 perubahan stok terbaru."}
         </p>
       </section>
     </>

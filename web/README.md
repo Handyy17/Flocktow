@@ -1,4 +1,4 @@
-# Flocktow · Supabase Cloud · Tahap 6E
+# Flocktow · Supabase Cloud · Tahap 6F
 
 Next.js 16 App Router dan TypeScript strict. Development dan deployment
 menggunakan **proyek Supabase Cloud yang sudah dipakai HTML inventaris**.
@@ -10,8 +10,9 @@ dan [Dashboard (6E)](#dashboard-dan-rekonsiliasi-laba--tahap-6e) memakai
 React di mode Supabase. Skema hingga [Multi-Owner](#multi-owner) dan
 perbaikan retry Penjualan sudah terpasang dan diaudit di Cloud. Dashboard
 dan laba sidebar tujuh menu Owner mengikuti bisnis aktif. **Marketing
-Campaign dan Ringkasan Marketing tetap menampilkan data dummy lokal.**
-Integrasi Marketing dan Mode Host ditunda.
+Campaign dan Ringkasan Marketing tetap menampilkan data contoh per akun
+di browser.** Integrasi Marketing dan Mode Host ditunda. Lihat
+[login dan bahasa antarmuka 6F](#login-dan-bahasa-antarmuka--tahap-6f).
 
 ## Menjalankan
 
@@ -85,10 +86,10 @@ variabel tersebut pada lingkungan tujuan dan gunakan deployment baru.
 Server membaca satu gambar dari direktori `logo/` (PNG, JPEG atau WebP),
 memangkas margin luarnya, lalu menyimpan hasil WebP 144 × 144 di memori.
 Keempat file saat ini berisi JPEG, termasuk dua yang berekstensi `.PNG`.
-File sumber tetap utuh. Logo tampil di sidebar dan login. Pada lebar ≤850 px,
-logo login berada di atas formulir. Favicon tetap seperti sebelumnya.
+File sumber tetap utuh. Logo tampil di sidebar dan panel animasi login.
+Pada lebar ≤840 px, panel berada di atas formulir. Favicon tetap seperti sebelumnya.
 
-`src/components/icon.tsx` dan pratinjau HTML menggunakan 38 [Material Symbols
+`src/components/icon.tsx` dan pratinjau HTML menggunakan 39 [Material Symbols
 lokal](src/lib/branding/material-symbols.json) dengan warna `currentColor`.
 Tujuh menu mengikuti kolom **Material Symbols · Rounded / Outline** pada
 `references/Flocktow-Icons.html`. SVG berasal dari Google melalui Iconify
@@ -135,7 +136,7 @@ Jangan menjalankan fixture atau seed lama di Cloud.
 Jalankan `pnpm test:expenses`, `pnpm test:assets`, `pnpm test:attendance`,
 `pnpm test:finance` dan `pnpm test:dashboard` **bergantian**. Tetapkan
 `FLOCKTOW_BUILD_DIR` sebelum build dan pertahankan nilainya selama tes
-(`.next-6e` pada verifikasi 6E). Tanpa variabel ini kelima suite fixture
+(`.next-6f` pada verifikasi 6F). Tanpa variabel ini kelima suite fixture
 memakai `.next-6a` untuk kompatibilitas.
 Setiap suite menjalankan aplikasi sementara di port **3212**
 dan fixture HTTP di **54321**, lalu menutupnya setelah tes. Kedua port harus
@@ -311,7 +312,7 @@ Vercel pada tahap itu. Lihat [status Cloud terkini](../supabase/cloud/README.md#
 Halaman `/investasi` di mode Supabase membaca aset bisnis Owner dari server.
 Untuk membuka setelah login, gunakan `/login?next=investasi`. Mode demo tetap
 memakai pratinjau HTML lokal. Jika Supabase gagal dibaca, tombol tambah
-dinonaktifkan dan **Coba Refresh Supabase** tersedia. Hasil kosong yang sah
+dinonaktifkan dan **Coba lagi** tersedia. Hasil kosong yang sah
 tetap memungkinkan pencatatan aset pertama. Halaman tidak memindahkan data
 aset lama dari browser ke Cloud.
 
@@ -492,8 +493,8 @@ tidak menyediakan menu administrasi akun.
 ## Tahap 6C.1 · Komponen UI/UX
 
 - **Topbar** menyediakan satu tombol aksi utama per halaman dan satu tombol
-  matahari/bulan untuk mengganti tema langsung. Tombol Logout tetap di
-  sidebar. **Reset Data Demo** ada di Pengaturan demo dan hanya tersedia
+  matahari/bulan untuk mengganti tema langsung. Tombol **Keluar** tetap di
+  sidebar. **Pulihkan Data Contoh** ada di Pengaturan data contoh dan hanya tersedia
   saat masuk dengan akun demo.
 - Gunakan `notify.success`, `notify.info`, `notify.warning` atau
   `notify.error` dari [`src/lib/notifications.ts`](src/lib/notifications.ts)
@@ -523,6 +524,12 @@ tidak menyediakan menu administrasi akun.
   dari `vercel-labs/agent-skills` dan `shadcn` dari `shadcn-ui/ui` di
   [`.agents/skills`](../.agents/skills/). [`skills-lock.json`](../skills-lock.json)
   mencatat sumber dan versi upstream. Tidak ada dependensi aplikasi tambahan.
+- Tahap 6F menambah delapan skill proyek dari
+  [`jakubkrehel/skills`](https://github.com/jakubkrehel/skills):
+  `better-interface`, `better-accessibility`, `better-layout`, `better-writing`,
+  `better-typography`, `better-colors`, `better-ui`, dan `better-motion`.
+  Sebelas skill proyek tercatat di lockfile. Gunakan data contoh saat
+  meninjau layar dan jangan kirim data bisnis ke layanan peninjauan eksternal.
 - Penyesuaian lokal [`shadcn/SKILL.md`](../.agents/skills/shadcn/SKILL.md):
   perintah otomatis `npx shadcn@latest info --json` dan izin Bash umum dihapus
   setelah [peringatan Socket](https://skills.sh/shadcn-ui/ui/shadcn/security/socket).
@@ -633,7 +640,7 @@ nama pelanggan, nomor pesanan atau catatan mutasi stok. Saat kembali ke tab
 atau menerima pemberitahuan perubahan dari tab lain, aplikasi membaca ulang
 dengan sesi tab tersebut.
 
-Jika sumber laporan gagal, Dashboard menyediakan **Coba Refresh Supabase**
+Jika sumber laporan gagal, Dashboard menyediakan **Coba lagi**
 dan laba sidebar menampilkan `—`. Modul lain tetap dapat dipakai bila
 sumbernya sendiri tersedia. Peringatan terpisah menandai rincian pencairan
 yang masih kurang atau katalog yang tidak lengkap. Batas pembacaan 6D tetap
@@ -641,6 +648,42 @@ berlaku. Tidak diperlukan migrasi SQL untuk 6E.
 
 [Pengujian sintetis dan acuan visual](tests/ACUAN.md#tahap-6e--dashboard-dan-rekonsiliasi-laba)
 · [Pemeriksaan sesi Owner Cloud](../supabase/cloud/README.md#12-dashboard-dan-rekonsiliasi-laba--tahap-6e)
+
+## Login dan bahasa antarmuka · Tahap 6F
+
+[Halaman masuk](src/app/%28auth%29/login/page.tsx) mengikuti
+[mockup pertama](../references/Flocktow-Login-Animations1.html). Panel kiri
+56%, panel formulir 44%, lebar formulir maksimal 430 px. Halaman ini selalu
+gelap. Setelah masuk, aplikasi menggunakan kembali tema dan periode yang
+tersimpan. Font [Inter](src/features/auth/Inter-OFL.txt) disajikan dari
+proyek. Tombol **Lihat** dan **Sembunyikan** memakai ikon Material Symbols
+`visibility` dan `visibility_off`. Autocomplete, pencegahan pengiriman
+ganda, pengalihan menu, serta pemberitahuan antartab tetap berlaku.
+
+- [Pemilih animasi](src/features/auth/login-visual.tsx) mulai di **Wave**.
+  Saat fokus di pilihan animasi, gunakan panah kiri/kanan atau angka 1–3.
+  **Otomatis** berganti setiap delapan detik dan berhenti jika pengguna
+  memilih sendiri. **Jeda** menghentikan gerak dan hitung waktu. Tab
+  tersembunyi juga menjeda keduanya. Preferensi pengurangan gerak
+  menampilkan gambar diam sampai pengguna memilih Putar atau Otomatis.
+- [Canvas](src/features/auth/scene.ts) menggambar Wave dan Galaxy dari
+  mockup pertama. Bars mengadaptasi kisi 12 × 8 dan proyeksi Grafik 3D dari
+  [mockup kedua](../references/Flocktow-Login-Animations2.html). Warna dan
+  gradien menyimulasikan pencahayaan, sehingga hasilnya bisa berbeda dari
+  WebGL. Tidak ada Three.js atau CDN di login. Jika Canvas gagal,
+  formulir tetap berfungsi dengan latar statis.
+- Tujuh menu Owner memakai **Menu utama**, **Keluar**, **Muat ulang** atau
+  **Coba lagi** sesuai konteks. Pesan konflik dan kesalahan file menjelaskan
+  apa yang perlu diperiksa. Nama fitur, istilah laporan dan nama kolom
+  file tetap dipertahankan. Teks [pratinjau HTML](src/features/preview/controls.ts)
+  disesuaikan setelah pemeriksaan sumber dan penggantian ikon.
+- **Smart Import** menyimpan riwayat marketplace setelah konfirmasi tanpa
+  mengubah stok fisik. **CSV Flocktow** mengurangi stok penjualan selesai;
+  Undo mengembalikannya lewat mutasi baru. Pratinjau HTML dan Marketing
+  menggunakan penyimpanan browser. Lampiran Operasional hanya ditampilkan
+  selama formulir terbuka. Tidak ada migrasi atau penghapusan data lama.
+
+[Pengujian dan tinjauan antarmuka 6F](tests/ACUAN.md#tahap-6f--login-dan-bahasa-antarmuka).
 
 ## Cakupan dan berkas
 
@@ -1017,7 +1060,7 @@ ada deployment, pemindahan data pengguna atau perubahan produksi.
 
 1. Pada klaster uji Tahap 5, masuk sebagai `import@example.invalid` dan
    impor empat XLSX sesuai [langkah Smart Import](#mencoba-smart-import).
-   Buka **Penjualan → Riwayat Import**. Kelompok **Data dummy Desember 2026**
+   Buka **Penjualan → Riwayat Import**. Kelompok **Data contoh Desember 2026**
    memuat 24 pesanan, 19 rincian keuangan, empat file dan 24 nomor transaksi.
 2. Pilih **Undo Import** untuk membaca dampaknya. **Batal** kembali ke
    riwayat tanpa perubahan. **Konfirmasi Undo** menghapus pesanan/laporan

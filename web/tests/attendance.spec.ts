@@ -131,7 +131,7 @@ test("Absensi berjalan, lima menit toleransi, duplikasi dan riwayat sebelum/sesu
   await record(page).click();
   await setStatus(page, "Izin");
   await submit(page).click();
-  await expect(errorToast(page)).toContainText("sudah digunakan");
+  await expect(errorToast(page)).toContainText("mungkin sudah tersimpan. Periksa daftar");
   await expect(submit(page)).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(record(page)).toBeFocused();
@@ -229,7 +229,7 @@ test("Retry koreksi setelah respons hilang mempertahankan UUID dan satu audit", 
   await expect(errorToast(page)).toContainText("belum dapat dikonfirmasi");
   await page.getByLabel("Alasan Koreksi").fill("Alasan lain");
   await submit(page).click();
-  await expect(errorToast(page)).toContainText("sudah digunakan");
+  await expect(errorToast(page)).toContainText("mungkin sudah tersimpan. Periksa daftar");
   await page.getByLabel("Alasan Koreksi").fill("Cek ulang");
   await submit(page).click();
   await expect(dialog(page)).toHaveCount(0);
@@ -251,7 +251,7 @@ test("Dua tab: koreksi lama ditolak, alasan tetap ada dan tabel diperbarui", asy
   await submit(page).click();
   await expect(table(other)).toContainText("Izin");
   await submit(other).click();
-  await expect(errorToast(other)).toContainText("berubah di sesi lain");
+  await expect(errorToast(other)).toContainText("sudah diubah");
   await expect(other.getByLabel("Alasan Koreksi")).toHaveValue("Tab kedua");
   await other.close();
 });
@@ -273,7 +273,7 @@ test("Data tidak lengkap, rusak, lintas bisnis, rangkap, berlebih atau audit hil
   await request.post(`${api}control`, { data: { failing: true } });
   await submit(page).click();
   const alert = page.getByRole("main").getByRole("alert");
-  await expect(alert).toContainText("migrasi Tahap 6C");
+  await expect(alert).toContainText("Periksa koneksi internet dan coba lagi.");
   expect((await (await request.get(`${api}state`)).json()).commands).toHaveLength(0);
   for (const data of [{ stale: true }, { malformed: true }, { duplicate: true }, { foreign: true }, { noAudit: true }, { oversized: true }]) {
     await request.post(`${api}control`, { data });
@@ -284,7 +284,7 @@ test("Data tidak lengkap, rusak, lintas bisnis, rangkap, berlebih atau audit hil
   }
   await expect(alert).toContainText("10.000");
   await request.post(`${api}control`, { data: {} });
-  await page.getByText("Coba Refresh Supabase").click();
+  await page.getByText("Coba lagi").click();
   await expect(page.locator(".metric").first()).toHaveText("5");
   expect((await page.request.get("/pratinjau-absensi")).status()).toBe(404);
 });
@@ -302,7 +302,7 @@ test("Breakpoint 850, 760 dan 420: dialog, gulir tabel, tema serta akses keyboar
     await page.keyboard.press("Escape");
     await expect(manage(page)).toBeFocused();
   }
-  await expect(page.getByRole("button", { name: "Pengaturan demo" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Pengaturan data contoh" })).toHaveCount(0);
   await page.getByRole("button", { name: "Aktifkan tema terang" }).click();
   await expect(page.locator("body")).toHaveClass(/light/);
 });

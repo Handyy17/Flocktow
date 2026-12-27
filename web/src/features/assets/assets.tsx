@@ -26,9 +26,9 @@ export function AssetsNotice({ message }: { message: string }) {
   const router = useRouter();
   const [busy, start] = useTransition();
   return <Shell assets={{ disabled: true }}><section className="card panel">
-    <Heading title="Investasi & Aset Supabase" subtitle="Daftar aset bisnis aktif" />
+    <Heading title="Investasi & Aset" subtitle="Daftar aset bisnis aktif" />
     <BusinessAlert message={message} next="investasi" />
-    <button className="btn primary" style={{ marginTop: 15 }} disabled={busy} onClick={() => start(() => router.refresh())}>Coba Refresh Supabase</button>
+    <button className="btn primary" style={{ marginTop: 15 }} disabled={busy} onClick={() => start(() => router.refresh())}>Coba lagi</button>
   </section></Shell>;
 }
 

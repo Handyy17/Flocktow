@@ -7,12 +7,12 @@ import { serverClient } from "@/lib/supabase/server";
 import { demoCookie, demoEmail, requireAppHost } from "./session";
 
 const credentials = z.object({ email: z.string().trim().toLowerCase().max(254).pipe(z.email()), password: z.string().min(1).max(4096) });
-const invalid = "Login gagal: Invalid login credentials";
+const invalid = "Email atau kata sandi salah. Periksa kembali dan coba lagi.";
 
 export async function login(email: string, password: string) {
   await requireAppHost();
   const settings = configuration();
-  if (settings.mode === "invalid") return "Konfigurasi Supabase tidak valid. Periksa variabel lingkungan aplikasi.";
+  if (settings.mode === "invalid") return "Layanan masuk belum tersedia. Hubungi pengelola Flocktow.";
   const parsed = credentials.safeParse({ email, password });
   if (!parsed.success) return invalid;
   if (settings.mode === "demo") {
@@ -24,7 +24,7 @@ export async function login(email: string, password: string) {
     const client = await serverClient(settings, true);
     const { data, error } = await client.auth.signInWithPassword(parsed.data);
     if (error || !data.user || !data.session) {
-      return error?.code === "invalid_credentials" ? invalid : "Login gagal: Periksa akun dan koneksi Supabase.";
+      return error?.code === "invalid_credentials" ? invalid : "Belum bisa masuk. Periksa akun dan koneksi internet, lalu coba lagi.";
     }
     (await cookies()).delete(demoCookie);
   }
@@ -38,7 +38,7 @@ export async function logout() {
   if (settings.mode === "supabase") {
     const client = await serverClient(settings, true);
     const { error } = await client.auth.signOut({ scope: "local" });
-    if (error) throw new Error("Logout gagal: Coba lagi.");
+    if (error) throw new Error("Belum bisa keluar. Coba lagi.");
   }
   store.delete(demoCookie);
 }

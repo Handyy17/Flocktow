@@ -573,3 +573,125 @@ Gunakan `pnpm exec playwright test --project=branding --grep "HTML dashboard bis
 untuk acuan dan `pnpm test:dashboard` untuk React. Auth dan transaksi pada
 pengujian ini memakai fixture HTTP. [Penerimaan Cloud 6E](../../supabase/cloud/README.md#12-dashboard-dan-rekonsiliasi-laba--tahap-6e)
 tetap terpisah.
+
+## Tahap 6F · Login dan bahasa antarmuka
+
+### Acuan dan cara mengulang
+
+Sebelum penggantian, login lama dan kedua HTML animasi direkam pada
+1440 × 900, 1024 × 768 dan 390 × 844. Sumber desain:
+[Wave, Galaxy dan formulir](../../references/Flocktow-Login-Animations1.html)
+serta [Grafik 3D untuk Bars](../../references/Flocktow-Login-Animations2.html).
+HTML dan PNG tahap sebelumnya dipertahankan. Proyeksi Bars memakai Canvas
+2D dengan gradasi, sehingga pencahayaan berbeda dari WebGL pada mockup.
+
+Di `web/`, tetapkan `FLOCKTOW_BUILD_DIR=.next-6f` untuk build dan semua
+suite. Pada Windows dengan memori terbatas, `CIRCLE_NODE_TOTAL=3` membatasi
+build Next.js ini menjadi dua pekerja. Jalankan satu suite pada satu waktu.
+
+```sh
+pnpm lint
+pnpm exec tsc --noEmit
+pnpm exec vitest run --maxWorkers=2
+pnpm build
+pnpm exec playwright test --project=reference --project=branding --workers=1
+pnpm exec playwright test --project=next --workers=1
+pnpm test:dashboard
+pnpm test:finance
+pnpm test:expenses
+pnpm test:assets
+pnpm test:attendance
+pnpm check:cloud
+```
+
+[73 PNG 6F](baselines/win32/branding/ui-6f/) terpisah dari acuan lama:
+13 login, 6 isi Dashboard bisnis, 30 Dashboard demo beserta interaksi,
+18 Stok dan 6 formulir Operasional. Animasi memakai urutan partikel tetap
+dan `reducedMotion: "reduce"` saat direkam. Login gelap pada kedua
+preferensi tema. Wave diperiksa di enam kombinasi ukuran dan tema;
+Bars serta Galaxy diperiksa di tiga ukuran. Tes gerak terpisah memakai
+jam Playwright. Perbedaan Dashboard bisnis dari 6E dimulai pada Ringkasan
+Marketing. Di Stok, keterangan dan tombol yang lebih pendek mengurangi
+tinggi halaman pada tablet dan ponsel. Operasional memperjelas bahwa
+bukti pembayaran hanya dipratinjau.
+
+[Pembanding](screens.ts) tetap memakai ambang sebelumnya. Pada PNG 6C.1
+yang masih digunakan untuk Penjualan, Operasional, Investasi dan Absensi,
+area teks lama `Workspace` diperiksa lewat label **Menu utama** dan PNG
+Dashboard 6F. Kartu laba demo dan titik notifikasi lama tetap diperiksa
+terpisah seperti 6E. Kartu laba bisnis tetap memakai PNG HTML yang sama.
+
+### Tinjauan `/better-interface`
+
+Lingkup: alur masuk hingga keluar, panel animasi dan kondisi gagal pada
+Next.js 16, React, CSS Flocktow, ikon lokal dan Alert bersama. Pada tujuh
+menu Owner, pemeriksaan berfokus pada teks, keterangan penyimpanan, dampak
+impor serta perubahan visual terkait. Pedoman: [AGENTS.md](../AGENTS.md)
+dan [handoff bagian 6](../../FLOCKTOW_HANDOFF.md#6-uiux-yang-harus-dipertahankan).
+
+| Bidang | Bukti | Hasil |
+|---|---|---|
+| Aksesibilitas | `login.e2e.ts`, `login-form.tsx`, fokus Tab dan panah, nama kontrol, status/alert, sandi panjang | 1 diperbaiki |
+| Tata letak | `login.css`, 839/840/841 dan 320 px, ukuran efektif 640 × 400 pada skala 2, `bisnis-390-dark.png` | 1 diperbaiki |
+| Bahasa | `actions.ts` autentikasi, `owner-access.spec.ts`, `preview.e2e.ts`, `unit/messages.test.ts` | 2 diperbaiki |
+| Tipografi | Inter lokal, judul dan label pada 1440, 1024, 390 dan 320 px | Tanpa temuan tambahan |
+| Warna | `chrome.css`, `login.css`, rasio kontras teks dan batas isian | 1 diperbaiki |
+| Tampilan kontrol | `branding.e2e.ts`, gambar login, ikon sandi berpasangan | Tanpa temuan tambahan |
+| Gerak | `login-visual.tsx`, `scene.ts`, preferensi gerak, jeda, tab tersembunyi, kegagalan Canvas | Tanpa temuan tambahan |
+
+| Prioritas | Bidang | Lokasi di `web/src` | Sebelum | Sesudah | Dampak |
+|---|---|---|---|---|---|
+| Tinggi | Bahasa | `features/smart-import/dialog.tsx:59`, `csv-dialog.tsx:88` | Tujuan disebut “Supabase uji” | Tujuan bisnis dan efek stok dijelaskan sebelum konfirmasi | Mencegah salah sangka bahwa transaksi hanya simulasi |
+| Tinggi | Aksesibilitas | `features/auth/login-visual.tsx:117` | Saat dijeda, Otomatis dibedakan lewat warna dan garis waktu | Ikon centang saat aktif, ditambah `aria-pressed` | Status tetap terlihat tanpa gerakan atau persepsi warna |
+| Tinggi | Warna | `styles/chrome.css:1` | Label menu `#777983`: 4,43:1 pada gelap dan 4,33:1 pada terang | `var(--muted)`: 7,50:1 dan 4,61:1 | Memenuhi 4,5:1 untuk teks kecil |
+| Tinggi | Bahasa | `features/auth/actions.ts:10`, `features/sales/messages.ts:24` | Pesan autentikasi dan layanan bisa muncul mentah | Tindakan pemulihan dan konflik bisnis yang dikenali | Pengguna tahu apa yang harus diperiksa sebelum mencoba lagi |
+| Sedang | Tata letak | `features/dashboard/marketing.tsx:185` | Teks terjepit di sisi tombol pada 390 px | Tombol pindah ke baris berikutnya, keterangan selebar panel | Keterangan data contoh terbaca sebelum mengubah campaign |
+
+Periksa dengan Tab → panah kiri → 2 → Otomatis → Jeda → Putar. Saat tab
+disembunyikan lewat simulasi `visibilitychange`, waktu pergantian berhenti.
+Lakukan juga pengiriman ganda, kesalahan akun, pembatalan keluar dan
+pengalihan kembali ke menu. Tes skala 2 menyimulasikan dimensi CSS dan
+rasio piksel pada zoom 200%; zoom manual dan pembaca layar fisik belum
+diverifikasi. Batas isian login terhadap latarnya 3,49:1, placeholder
+6,64:1 dan tulisan tombol utama 15,49:1.
+
+### Hasil 6F
+
+Build produksi `.next-6f`, ESLint, TypeScript dan **102/102 Vitest** lulus.
+**250/250 Playwright** lulus pada build tersebut, dihitung per suite:
+
+| Suite | Lulus |
+|---|---:|
+| HTML asli dan branding | 122/122 |
+| Next.js demo | 31/31 |
+| Dashboard, Stok dan Penjualan | 24/24 |
+| Keuangan | 12/12 |
+| Operasional dan akses Owner | 32/32 |
+| Investasi | 14/14 |
+| Absensi | 15/15 |
+
+Saat pengujian dua Owner, satu percobaan tidak menampilkan laporan kembali
+setelah klik **Coba lagi**. Tes Keuangan kini menunggu React memuat tema
+sebelum klik dan memeriksa respons pemuatan ulang serta saldo akhir.
+Seluruh suite Keuangan lulus setelah penyesuaian ini. Skenario tersebut
+juga lulus 3/3 pengulangan terpisah (`--repeat-each=3 --grep "Kedua Owner berbagi angka"`).
+
+Empat XLSX tetap menghasilkan 24 pesanan unik, 18 diakui, 19 rincian
+keuangan, penjualan bersih Rp3.292.000 dan laba Rp980.115 sebelum beban
+operasional dan penyusutan. Pratinjau diuji sampai Undo. Pada fixture
+Owner, pemilihan XLSX rusak menampilkan petunjuk ekspor ulang; CSV yang
+sesuai siap dikonfirmasi dan bisa ditutup tanpa menyimpan.
+
+Pemeriksaan terpisah pada `/dashboard` tanpa sesi, dengan cookie demo,
+selalu kembali ke `/login` di mode Cloud. Uji 1440 × 900, 1024 × 768,
+390 × 844 dan 320 × 568 dengan kedua preferensi tema lulus **8/8**.
+Di 320 px, sembilan kontrol dapat dijangkau dengan Tab dan menampilkan
+fokus. Mengaktifkan pengurangan gerak saat Otomatis berjalan menjeda
+animasi dan mematikan Otomatis. `pnpm check:cloud` hanya melakukan GET:
+proyek sesuai, Auth dapat dihubungi, 27/27 objek menolak anonim (401).
+Tidak ada penulisan atau perubahan skema Cloud. Sesi Owner nyata, logout
+Owner utama, isolasi lintas bisnis dan transaksi di bisnis sintetis terpisah
+belum diuji di Cloud. `test:supabase` dan pgTAP tidak dijalankan.
+
+**Verdik `/better-interface`: Approve** untuk lingkup di atas. Kelima
+temuan sudah diperbaiki. Penerimaan Cloud dan persetujuan rilis terpisah.

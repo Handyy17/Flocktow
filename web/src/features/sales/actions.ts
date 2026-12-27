@@ -1,5 +1,7 @@
 "use server";
 
+import { transactionMessage } from "./messages";
+
 import { refresh } from "next/cache";
 import { requireSession } from "@/features/auth/session";
 import { catalogAvailable, ownerBusiness } from "@/features/inventory/queries";
@@ -22,7 +24,7 @@ export async function saveSale(expectedBusiness: string, value: unknown) {
       ? await client.rpc("flocktow_update_sale", { p_business_id, p_order_id: command.id, p_version: command.version, p_order: command.order })
       : await client.rpc("flocktow_cancel_sale", { p_business_id, p_order_id: command.id, p_version: command.version });
   if (error || !data) {
-    if (error?.code === "P0001") return { error: error.message };
+    if (error?.code === "P0001") return { error: transactionMessage(error.message) };
     if (error?.code === "42501") return { error: "Produk atau pesanan tidak tersedia. Muat ulang Penjualan." };
     if (error?.code === "22003") return { error: "Jumlah atau harga melampaui batas yang diizinkan." };
     return { error: "Penyimpanan belum dapat dikonfirmasi. Periksa daftar sebelum membuat pesanan baru." };

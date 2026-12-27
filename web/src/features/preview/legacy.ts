@@ -55,7 +55,7 @@ export async function legacyPreview(menu: PreviewMenu, account: Account) {
   script = previewControls(script, demo, importPreview);
   if (importPreview) {
     // The topbar action leads back to the business catalog for manual orders.
-    script = script.replace("'Kelola transaksi dan status pesanan'", "'Pratinjau demo lokal · Impor dan Undo tidak mengubah stok Supabase'");
+    script = script.replace("'Kelola transaksi dan status pesanan'", "'Pratinjau · Penjualan dan stok bisnis Anda tetap sama'");
   }
   if (/authClient|FLOCKTOW_SUPABASE_CONFIG|sb_publishable_|supabase\.co|cdn\.jsdelivr|flocktow_business_dashboard_v1|<\/script/i.test(styles + script)) {
     throw Error("Pratinjau tidak terisolasi.");
@@ -151,11 +151,11 @@ export async function legacyPreview(menu: PreviewMenu, account: Account) {
         if (query.get("buka") === "riwayat") Smart.historyView();
         if (query.get("buka") === "impor") Smart.open();
         if (query.get("buka") === "csv") openImport();
-        toast("Pratinjau demo lokal. Impor dan Undo tidak mengubah penjualan atau stok Supabase.");
+        toast("Perubahan di sini hanya tersimpan di browser ini. Penjualan dan stok bisnis Anda tetap sama.");
       }
       if (query.get("welcome") === "1") {
         history.replaceState(null,"",location.pathname);
-        toast("Login berhasil. Selamat datang di Flocktow.");
+        toast("Selamat datang di Flocktow.");
       }
     </script></body></html>`;
   return new Response(body, {

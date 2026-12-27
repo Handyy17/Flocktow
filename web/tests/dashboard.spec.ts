@@ -94,8 +94,9 @@ for (const size of sizes) for (const theme of themes) {
     expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await page.keyboard.press("Escape");
     await expect(drawer(page)).toBeFocused();
-    await expect(page.getByRole("button", { name: "Pengaturan demo" })).toHaveCount(0);
-    await expect(page.locator(".insight .badge")).toHaveText(Array(4).fill("Demo"));
+    await expect(page.getByRole("button", { name: "Pengaturan data contoh" })).toHaveCount(0);
+    await expect(page.locator(".insight .badge")).toHaveText(Array(4).fill("Contoh"));
+    await expect(page.getByText(/Marketing Campaign menggunakan data contoh/)).toBeVisible();
     await expect(page.locator("tbody tr")).toHaveCount(2);
   });
 }
@@ -279,7 +280,7 @@ test("Dua Owner, pencabutan, data asing dan kegagalan sumber tidak menampilkan l
     await page.reload();
     await expect(sidebar(page)).toHaveText("Rp-9.286.062");
     await control(other, {});
-    await other.getByRole("button", { name: "Coba Refresh Supabase" }).click();
+    await other.getByRole("button", { name: "Coba lagi" }).click();
     await expect(sidebar(other)).toHaveText("Rp-9.286.062");
     for (const stock of [{ unavailable: true }, { foreign: true }, { movement: true, foreignMovement: true }]) {
       await control(other, { stock, attendanceUnavailable: true });

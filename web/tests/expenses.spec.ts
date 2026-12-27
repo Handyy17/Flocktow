@@ -116,7 +116,7 @@ test("Konflik dan akun berubah menahan simpan; gagal baca tidak memakai demo", a
   await page.locator("tbody [data-action=edit]").first().click();
   await request.post(`${api}control`, { data: { conflict: true } });
   await page.getByRole("button", { name: "Simpan", exact: true }).click();
-  await expect(toastMessage(page, "error")).toContainText("berubah di sesi lain");
+  await expect(toastMessage(page, "error")).toContainText("sudah diubah");
   await expect(page.getByRole("dialog")).toBeVisible();
   await request.post(`${api}control`, { data: { changedOwner: true } });
   await page.getByRole("button", { name: "Simpan", exact: true }).click();
@@ -124,7 +124,7 @@ test("Konflik dan akun berubah menahan simpan; gagal baca tidak memakai demo", a
   expect((await (await request.get(`${api}state`)).json()).commands).toHaveLength(1);
   await request.post(`${api}control`, { data: { failing: true } });
   await page.reload();
-  await expect(page.getByRole("main").getByRole("alert")).toContainText("migrasi Tahap 6A");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Data operasional tidak dapat dimuat.");
   await expect(page.getByRole("button", { name: "Tambah Pengeluaran", exact: true })).toBeDisabled();
   await expect(page.locator(".metric")).toHaveCount(0);
 });
@@ -177,7 +177,7 @@ test("Form lama ditahan bila akses baca gagal; daftar kosong, rusak dan melampau
   }
   await expect(page.getByRole("main").getByRole("alert")).toContainText("10.000");
   await request.post(`${api}control`, { data: { empty: true } });
-  await page.getByRole("button", { name: "Coba Refresh Supabase" }).click();
+  await page.getByRole("button", { name: "Coba lagi" }).click();
   await expect(page.locator(".empty")).toBeVisible();
   await expect(page.locator(".metric")).toHaveText(["Rp0", "Marketing/Endorsement", "0", "Rp0"]);
   await expect(page.getByRole("button", { name: "Tambah Pengeluaran", exact: true }).first()).toBeEnabled();
@@ -194,7 +194,7 @@ test("Dua tab: penyegaran silang mempertahankan formulir lama untuk pemeriksaan 
   await page.getByRole("button", { name: "Simpan", exact: true }).click();
   await expect(other.locator("tbody")).toContainText("Perubahan tab pertama");
   await other.getByRole("button", { name: "Simpan", exact: true }).click();
-  await expect(toastMessage(other, "error")).toContainText("berubah di sesi lain");
+  await expect(toastMessage(other, "error")).toContainText("sudah diubah");
   await expect(other.getByRole("dialog")).toBeVisible();
   await other.close();
 });

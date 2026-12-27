@@ -21,7 +21,7 @@ export const businessExpenses = cache(async (client: Client, businessId: string)
 
 export async function expensesData(): Promise<ExpensesData | { error: string }> {
   const { account, client } = await requireSession("operasional");
-  if (!client) return { error: "Operasional Supabase memerlukan sesi Owner." };
+  if (!client) return { error: "Masuk dengan akun Owner untuk melihat data bisnis." };
   try {
     const result = await readBusiness(client, account.id);
     if (!result.business) return { error: result.error };
@@ -30,7 +30,7 @@ export async function expensesData(): Promise<ExpensesData | { error: string }> 
     expenseSummary(expenses); // Reject unsafe totals rather than display rounded/partial financial data.
     return { businessId, expenses };
   } catch (error) {
-    return { error: error instanceof RangeError ? "Jumlah data melebihi batas 10.000 baris untuk versi frontend ini."
-      : "Data Operasional Supabase tidak dapat dimuat. Periksa koneksi, RLS dan migrasi Tahap 6A." };
+    return { error: error instanceof RangeError ? "Data melebihi batas 10.000 baris. Hubungi pengelola Flocktow."
+      : "Data operasional tidak dapat dimuat. Periksa koneksi internet dan coba lagi. Jika masih bermasalah, hubungi pengelola Flocktow." };
   }
 }

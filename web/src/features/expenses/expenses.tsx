@@ -26,9 +26,9 @@ export function ExpensesNotice({ message }: { message: string }) {
   const router = useRouter();
   const [busy, start] = useTransition();
   return <Shell expenses={{ disabled: true }}><section className="card panel">
-    <Heading title="Operasional Supabase" subtitle="Pengeluaran bisnis aktif dan iklan hasil impor" />
+    <Heading title="Operasional" subtitle="Pengeluaran bisnis aktif dan iklan hasil impor" />
     <BusinessAlert message={message} next="operasional" />
-    <button className="btn primary" style={{ marginTop: 15 }} disabled={busy} onClick={() => start(() => router.refresh())}>Coba Refresh Supabase</button>
+    <button className="btn primary" style={{ marginTop: 15 }} disabled={busy} onClick={() => start(() => router.refresh())}>Coba lagi</button>
   </section></Shell>;
 }
 type Selection = { kind: "create" } | { kind: "edit" | "import"; expense: Expense };

@@ -178,7 +178,7 @@ test("Gagal baca, respons rusak, dan jumlah berlebih mengunci halaman; kosong sa
   await request.post(`${api}control`, { data: { failing: true } });
   await submit(page).click();
   const alert = page.getByRole("main").getByRole("alert");
-  await expect(alert).toContainText("migrasi Tahap 6B");
+  await expect(alert).toContainText("Periksa koneksi internet dan coba lagi.");
   expect((await (await request.get(`${api}state`)).json()).commands).toHaveLength(0);
   for (const data of [{ malformed: true }, { duplicate: true }, { foreignAsset: true }, { oversized: true }]) {
     await request.post(`${api}control`, { data });
@@ -189,7 +189,7 @@ test("Gagal baca, respons rusak, dan jumlah berlebih mengunci halaman; kosong sa
   }
   await expect(alert).toContainText("10.000");
   await request.post(`${api}control`, { data: { empty: true } });
-  await page.getByRole("button", { name: "Coba Refresh Supabase" }).click();
+  await page.getByRole("button", { name: "Coba lagi" }).click();
   await expect(page.locator(".metric")).toHaveText(["Rp0", "Rp0", "0", "Rp0"]);
   await expect(page.getByRole("button", { name: "Tambah Aset" }).first()).toBeEnabled();
   expect((await page.request.get("/pratinjau-investasi")).status()).toBe(404);
@@ -207,7 +207,7 @@ test("Dua tab: konflik versi mempertahankan masukan dan menyegarkan tabel", asyn
   await submit(page).click();
   await expect(other.locator("tbody")).toContainText("Perubahan pertama");
   await submit(other).click();
-  await expect(toastMessage(other, "error")).toContainText("berubah di sesi lain");
+  await expect(toastMessage(other, "error")).toContainText("sudah diubah");
   await expect(other.getByLabel("Nama Aset")).toHaveValue("Perubahan kedua");
   await other.close();
 });

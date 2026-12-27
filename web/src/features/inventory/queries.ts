@@ -7,7 +7,7 @@ import { ownerAccess } from "@/features/auth/owner-access";
 import { toMovement, toProduct, type Inventory } from "./model";
 
 export type Client = SupabaseClient<Database>;
-const unavailable = "Tidak dapat mengambil data Supabase.";
+const unavailable = "Data bisnis tidak dapat dimuat. Periksa koneksi internet dan coba lagi.";
 const rowLimit = 10_000;
 
 async function additionalOwnerBusiness(client: Client, ownerId: string) {
@@ -106,6 +106,6 @@ export async function inventory(): Promise<Inventory> {
     return { mode: "supabase", businessId, products, movements };
   } catch (error) {
     return { mode: "error", message: error instanceof RangeError
-      ? "Jumlah data melebihi batas 10.000 baris untuk versi frontend ini." : unavailable };
+      ? "Data melebihi batas 10.000 baris. Hubungi pengelola Flocktow." : unavailable };
   }
 }

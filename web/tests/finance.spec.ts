@@ -128,6 +128,9 @@ test("Kedua Owner berbagi angka; kegagalan, data asing dan pencabutan menutup la
     await second.route("**/*", r => new URL(r.request().url()).origin === baseURL ? r.continue() : r.abort());
     await control(page, { sale: true });
     await login(page);
+    // After the final reload, wait for React to pick up the saved theme.
+    // The server-rendered retry button can be visible before it handles clicks.
+    await prepare(second, "light");
     await login(second, "member@example.invalid");
     await expect(second.locator(".metric")).toHaveText(await page.locator(".metric").allTextContents());
     await expect(second.locator(".side-profit")).not.toContainText("Mode Demo");
@@ -142,8 +145,11 @@ test("Kedua Owner berbagi angka; kegagalan, data asing dan pencabutan menutup la
     }
     await page.reload();
     await expect(page.locator(".metric").last()).toHaveText("Rp-68.525.000");
-    await control(second, {});
-    await second.getByRole("button", { name: "Coba Refresh Supabase" }).click();
+    await expect(second.getByRole("button", { name: "Aktifkan tema gelap" })).toBeVisible();
+    expect((await control(second, {})).ok()).toBe(true);
+    const retry = second.waitForResponse(r => new URL(r.url()).pathname === "/keuangan" && r.request().headers().rsc === "1");
+    await second.getByRole("button", { name: "Coba lagi" }).click();
+    expect((await retry).ok()).toBe(true);
     await expect(second.locator(".metric").last()).toHaveText("Rp-68.525.000");
   } finally { await second.close(); }
 });
@@ -170,7 +176,7 @@ test("Laporan menolak duplikasi, ketidakcocokan nomor pesanan, tanggal dan penge
   await page.reload();
   await expect(error).toContainText("Biaya iklan tidak cocok");
   await control(page, { market: [ad] });
-  await page.getByRole("button", { name: "Coba Refresh Supabase" }).click();
+  await page.getByRole("button", { name: "Coba lagi" }).click();
   await expect(page.locator(".metric").nth(2)).toHaveText("Rp7.800.000");
   await expect(page.locator(".side-profit strong")).toHaveText("Rp-9.411.062");
   await control(page, { market: [], undo: true });

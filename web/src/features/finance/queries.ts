@@ -9,7 +9,7 @@ import { buildBook, type Book } from "./book";
 
 export async function financeData(): Promise<{ businessId: string; book: Book } | { error: string }> {
   const { account, client } = await requireSession("keuangan");
-  if (!client) return { error: "Laporan keuangan memerlukan sesi Owner." };
+  if (!client) return { error: "Masuk dengan akun Owner untuk melihat data bisnis." };
   return ownerReport(client, account.id, async () => undefined);
 }
 
@@ -41,6 +41,6 @@ export async function ownerReport<T>(client: Client, accountId: string, extra: (
     return { businessId, book, extra: details };
   } catch (error) {
     return { error: error instanceof RangeError ? "Salah satu sumber laporan melebihi batas 10.000 baris."
-      : "Laporan keuangan belum dapat dimuat secara lengkap. Periksa koneksi, akses dan data transaksi Supabase." };
+      : "Laporan keuangan belum dapat dimuat secara lengkap. Periksa koneksi internet dan coba lagi." };
   }
 }

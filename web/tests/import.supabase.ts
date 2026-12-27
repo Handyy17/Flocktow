@@ -156,7 +156,7 @@ test("Bagian kedua terputus: ulangi sesi yang sama, pertahankan stok dan penjual
   await open(page);
   await page.getByRole("button", { name: "CSV Flocktow" }).click();
   await expect(page).toHaveURL(/\/penjualan$/);
-  await expect(page.getByRole("dialog")).toContainText("memotong stok");
+  await expect(page.getByRole("dialog")).toContainText("stok berkurang");
   await expect(page.locator("#csvFile")).toBeAttached();
   await expect(page.locator("#importConfirm")).toBeDisabled();
 });
@@ -225,7 +225,7 @@ test("Empat XLSX: angka, impor ulang dan Undo lintas sesi setelah respons hilang
     await login(mobile);
     await history(mobile);
     const card = mobile.locator(".ihEntry");
-    await expect(card).toContainText("Data dummy Desember 2026");
+    await expect(card).toContainText("Data contoh Desember 2026");
     await expect(card).toContainText("24 pesanan baru · 19 rincian keuangan");
     await card.getByText("4 file sumber").click();
     await expect(card.locator(".ihSource")).toHaveCount(4);
@@ -341,7 +341,7 @@ test("Undo sebagian sesi campuran melindungi edit penjualan manual, stok dan ikl
   ]).then(results => results.map(r => { expect(r.error).toBeNull(); return r.data; }));
   const before = await snapshot();
   await history(page);
-  await page.locator(".ihEntry").filter({ hasText: "Data dummy" }).first().getByText("Undo Import").click();
+  await page.locator(".ihEntry").filter({ hasText: "Data contoh" }).first().getByText("Undo Import").click();
   await expect(page.locator(".ihImpact")).not.toContainText("iklan");
   await page.getByText("Konfirmasi Undo").click();
   await expect(page.locator("#si")).toHaveCount(0);
@@ -366,7 +366,7 @@ test("CSV Flocktow: dua order, mutasi susulan dan dua Undo serentak hanya mengom
     "001,2026-12-19,Contoh,Offline,FLK-1002,1,100000\n001,2026-12-19,Contoh,Offline,FLK-1002,2,120000\n" +
     "002,2026-12-19,Contoh,Offline,FLK-1002,1,50000", "flocktow.csv");
   await page.locator("#csvFile").setInputFiles(file);
-  await expect(page.locator("#importPreview")).toContainText("2 order valid / 3 baris");
+  await expect(page.locator("#importPreview")).toContainText("2 pesanan sesuai dari 3 baris");
   await page.locator("[data-mapping=sku]").selectOption("-1");
   await expect(page.locator("#importConfirm")).toBeDisabled();
   await page.locator("[data-mapping=sku]").selectOption("4");

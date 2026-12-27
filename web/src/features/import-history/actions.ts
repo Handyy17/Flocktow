@@ -1,5 +1,7 @@
 "use server";
 
+import { transactionMessage } from "../sales/messages";
+
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { importOwner } from "../smart-import/queries";
@@ -13,7 +15,7 @@ function sessionChanged() {
 }
 const query = z.strictObject({ business: z.uuid(), page: z.int().min(1).max(1000000) });
 const message = (error: { code?: string; message: string }) =>
-  error.code === "P0001" ? error.message : "Gagal memeriksa riwayat. Muat ulang Penjualan.";
+  error.code === "P0001" ? transactionMessage(error.message) : "Gagal memeriksa riwayat. Muat ulang Penjualan.";
 
 // Read when the Owner opens the dialog, including imports committed on other devices.
 export async function loadHistory(value: unknown): Promise<HistoryPage | { error: string }> {
@@ -47,7 +49,9 @@ export async function previewUndo(value: unknown): Promise<Outcome> {
     p_business_id: owner.business, p_session: session, p_sample: sample,
   });
   if (error) return { error: message(error) };
-  return outcome.safeParse(data).data ?? { error: unavailable };
+  const plan = outcome.safeParse(data).data;
+  if (!plan) return { error: unavailable };
+  return "error" in plan ? { error: transactionMessage(plan.error) } : plan;
 }
 
 export async function confirmUndo(value: unknown): Promise<{ error: string } | { already: boolean }> {

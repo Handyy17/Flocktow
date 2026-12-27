@@ -19,7 +19,7 @@ export function FinanceNotice({ message }: { message: string }) {
   return <Shell finance={{}}><section className="card panel">
     <Heading title="Pemasukan & Pengeluaran" subtitle="Laporan keuangan bisnis aktif" />
     <BusinessAlert message={message} next="keuangan" />
-    <button className="btn primary" style={{ marginTop: 15 }} disabled={busy} onClick={() => start(() => router.refresh())}>Coba Refresh Supabase</button>
+    <button className="btn primary" style={{ marginTop: 15 }} disabled={busy} onClick={() => start(() => router.refresh())}>Coba lagi</button>
   </section></Shell>;
 }
 

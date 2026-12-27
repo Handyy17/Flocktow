@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 export async function dashboardScreen(page: Page, suffix: string) {
   await expect(page.locator(".metric")).toHaveText(["Rp50.000", "Rp25.000", "1 order", "Rp-9.286.062"]);
@@ -7,7 +7,8 @@ export async function dashboardScreen(page: Page, suffix: string) {
   await page.mouse.move(0, 0);
   await page.evaluate(() => document.fonts.ready.then(() => window.scrollTo(0, 0)));
   const chrome = await page.addStyleTag({ content: ".topbar { position:static!important }" });
-  await expect(page.locator(".content")).toHaveScreenshot(["dashboard", `bisnis-${suffix}.png`]);
+  const reference = ["reference", "branding"].includes(test.info().project.name);
+  await expect(page.locator(".content")).toHaveScreenshot([reference ? "dashboard" : "ui-6f", `bisnis-${suffix}.png`]);
   await chrome.evaluate(el => el.parentNode?.removeChild(el));
   if (suffix.startsWith("390-")) await page.locator(".mobilemenu").click();
   await expect(page.locator(".side-profit")).toHaveScreenshot(["dashboard", `sidebar-${suffix}.png`]);

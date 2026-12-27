@@ -23,7 +23,7 @@ export const businessAssets = cache(async (client: Client, businessId: string) =
 
 export async function assetsData(): Promise<AssetsData | { error: string }> {
   const { account, client } = await requireSession("investasi");
-  if (!client) return { error: "Investasi & Aset memerlukan sesi Owner." };
+  if (!client) return { error: "Masuk dengan akun Owner untuk melihat data bisnis." };
   try {
     const owner = await readBusiness(client, account.id);
     if (!owner.business) return { error: owner.error };
@@ -33,6 +33,6 @@ export async function assetsData(): Promise<AssetsData | { error: string }> {
     return { businessId, assets };
   } catch (error) {
     return { error: error instanceof RangeError ? "Jumlah data melebihi batas 10.000 aset."
-      : "Data aset tidak dapat dimuat. Periksa koneksi, RLS dan migrasi Tahap 6B." };
+      : "Data aset tidak dapat dimuat. Periksa koneksi internet dan coba lagi. Jika masih bermasalah, hubungi pengelola Flocktow." };
   }
 }

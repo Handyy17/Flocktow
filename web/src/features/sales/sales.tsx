@@ -35,10 +35,10 @@ export function SalesNotice({ message }: { message: string }) {
   return (
     <Shell sales={{ disabled: true, low: 0, unsent: 0 }}>
       <section className="card panel">
-        <Heading title="Penjualan Supabase" subtitle="Pesanan dan produk bisnis aktif" />
+        <Heading title="Penjualan" subtitle="Pesanan dan produk bisnis aktif" />
         <BusinessAlert message={message} next="penjualan" />
         <button className="btn primary" style={{ marginTop: 15 }} disabled={loading} onClick={() => start(() => router.refresh())}>
-          Coba Refresh Supabase
+          Coba lagi
         </button>
       </section>
     </Shell>
@@ -176,9 +176,9 @@ export function Sales({ businessId, products, orders, imports, initial, sidebar 
             {select("salesPay", "Semua pembayaran", [...payments].reverse())}
             <button className="btn ghost" onClick={reset}>Reset</button>
             <span className="toolbar-spacer" />
-            <button className="btn" title={imports ? "Impor ke Supabase uji" : "Pratinjau demo lokal"}
+            <button className="btn" title={imports ? "Impor ke penjualan bisnis Anda" : "Lihat contoh tanpa mengubah data bisnis"}
               onClick={() => imports ? open({ kind: "import" }) : preview("impor")}><Icon name="upload" size={14} /> Smart Import</button>
-            <button className="btn" title={imports ? "Riwayat Supabase uji" : "Pratinjau demo lokal"}
+            <button className="btn" title={imports ? "Lihat riwayat impor bisnis Anda" : "Lihat contoh tanpa mengubah data bisnis"}
               onClick={() => imports ? open({ kind: "history" }) : preview("riwayat")}><Icon name="history" size={14} /> Riwayat Import</button>
             <button className="btn" onClick={download} disabled={["Draft", "Batal"].includes(filters.salesState)}><Icon name="download" size={14} /> Ekspor CSV</button>
           </div>

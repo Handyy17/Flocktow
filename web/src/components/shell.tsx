@@ -32,7 +32,7 @@ function Sidebar({ open, close, active, profit }: {
           <span>Business Dashboard</span>
         </div>
       </div>
-      <div className="navlabel">Workspace</div>
+      <div className="navlabel">Menu utama</div>
       <nav className="nav">
         {menus.map(([slug, label, icon]) => (
           <button key={slug} data-page={slug} className={`navitem${slug === active ? " active" : ""}`}
@@ -58,7 +58,7 @@ function Sidebar({ open, close, active, profit }: {
             <strong style={{ display: "block", fontSize: 12 }}>Akun Flocktow</strong>
             <span className="auth-signed-user" title={email}>{email}</span>
           </span>
-          <button className="iconbtn" title="Logout" aria-label="Logout" onClick={logout}><Icon name="logout" /></button>
+          <button className="iconbtn" title="Keluar" aria-label="Keluar" onClick={logout}><Icon name="logout" /></button>
         </div>
       </div>
     </aside>
@@ -225,12 +225,12 @@ export function Shell({ children, stock, sales, expenses, assets, attendance, fi
                 <h3>{appearance.demo.label}</h3>
                 <div className="drop-row">
                   <button className="btn danger" onClick={() => confirm({
-                    title: "Reset seluruh data demo?",
-                    description: "Perubahan data demo di browser ini akan hilang dan data contoh awal akan dipulihkan.",
+                    title: "Pulihkan data contoh awal?",
+                    description: "Semua perubahan pada data contoh di browser ini akan hilang.",
                     actionLabel: appearance.demo.reset, destructive: true,
                     run: () => { close(); reset(); },
                   })}>{appearance.demo.reset}</button>
-                  <p className="tiny muted" style={{ marginTop: 6 }}>Hanya mereset data demo lokal.</p>
+                  <p className="tiny muted" style={{ marginTop: 6 }}>Hanya berlaku di browser ini.</p>
                 </div>
               </div>}
             </div>}

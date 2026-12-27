@@ -26,7 +26,7 @@ export const businessSales = cache(async (client: Client, businessId: string) =>
 
 export async function salesData(): Promise<SalesData | { error: string }> {
   const { account, client } = await requireSession("penjualan");
-  if (!client) return { error: "Penjualan Supabase memerlukan sesi Owner." };
+  if (!client) return { error: "Masuk dengan akun Owner untuk melihat data bisnis." };
   try {
     const result = await readBusiness(client, account.id);
     if (!result.business) return { error: result.error };
@@ -42,7 +42,7 @@ export async function salesData(): Promise<SalesData | { error: string }> {
     }
     return { businessId, products, orders: [...orders, ...market?.sales ?? []], imports: market?.imports };
   } catch (error) {
-    return { error: error instanceof RangeError ? "Jumlah data melebihi batas 10.000 baris untuk versi frontend ini."
-      : "Katalog atau rincian penjualan Supabase tidak dapat dimuat." };
+    return { error: error instanceof RangeError ? "Data melebihi batas 10.000 baris. Hubungi pengelola Flocktow."
+      : "Katalog atau rincian penjualan tidak dapat dimuat. Periksa koneksi internet dan coba lagi." };
   }
 }

@@ -23,7 +23,7 @@ export async function GET(_request: Request, context: RouteContext<"/[menu]">) {
   } catch (error) {
     console.error("Pratinjau lokal gagal:", error);
     return new Response(
-      "Pratinjau belum tersedia. Periksa berkas HTML acuan Tahap 0.",
+      "Pratinjau belum tersedia. Coba lagi atau hubungi pengelola Flocktow.",
       { status: 503 },
     );
   }

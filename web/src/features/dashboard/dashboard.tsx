@@ -147,7 +147,7 @@ function DashboardNotice({ message }: { message: string }) {
   return <Shell dashboard={{}}><section className="card panel">
     <Heading title="Dashboard" subtitle="Laporan bisnis aktif belum tersedia" />
     <BusinessAlert message={message} next="dashboard" />
-    <Button className="mt-4" disabled={busy} onClick={() => start(() => router.refresh())}>Coba Refresh Supabase</Button>
+    <Button className="mt-4" disabled={busy} onClick={() => start(() => router.refresh())}>Coba lagi</Button>
   </section></Shell>;
 }
 
@@ -159,7 +159,7 @@ export function Dashboard({ source }: { source: DashboardDataSource }) {
     if (demoStats) return demoMetrics(demoStats);
   }, [business, period, currentDay, custom, demoStats]);
   if (source.mode === "error") return <DashboardNotice message={source.message} />;
-  if (!metrics) return <DashboardNotice message="Periksa kembali sesi Owner." />;
+  if (!metrics) return <DashboardNotice message="Masuk kembali dengan akun Owner." />;
   const { net, range } = metrics;
   return <Shell dashboard={{ profit: { net, range }, alerts: business?.alerts }}>
     {business?.alerts.warning && <Alert role="status" className="mb-4">

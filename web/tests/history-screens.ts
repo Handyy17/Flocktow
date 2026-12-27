@@ -14,7 +14,8 @@ export async function emptyHistoryScreens(page: Page, suffix: string) {
   await expect(page.locator("#importConfirm")).toBeDisabled();
   await page.locator("#csvFile").setInputFiles(file("flocktow.csv",
     "No Order,Tanggal,Customer,Platform,SKU,Qty,Harga Unit\nCSV-01,19/12/2026,Contoh,Offline,FLK-1002,1,60000"));
-  await expect(page.locator("#importPreview")).toContainText("Tidak ditemukan error validasi.");
+  const original = new URL(page.url()).hostname === "flocktow-reference.test";
+  await expect(page.locator("#importPreview")).toContainText(original ? "Tidak ditemukan error validasi." : "Data siap diimpor.");
   await expect(page.locator("#importConfirm")).toBeEnabled();
   await page.mouse.move(0, 0);
   await expect(page.locator("#importPreview .grid")).toHaveScreenshot(`csv-kolom-${suffix}.png`);

@@ -32,7 +32,8 @@ export async function snapshot(page: Page, name: string) {
 }
 
 // The 6C.1 full-window images include a demo profit card and a demo bell
-// indicator. Compare every other pixel without editing the page or those PNGs.
+// indicator, plus the old Workspace caption. Menu utama is covered in the
+// 6F Dashboard images. Keep comparing the other pixels against the old PNGs.
 // The actual Owner card has its own exact HTML screenshots in dashboard-screens.
 export async function workspaceScreen(page: Page, name: string, fullPage = false) {
   const file = screenshotName(name);
@@ -44,9 +45,12 @@ export async function workspaceScreen(page: Page, name: string, fullPage = false
   const profit = name.startsWith("investasi-") ? "Rp-27.320.315" : catalog ? "Rp0" : "Rp-9.311.062";
   await expect(page.locator(".side-profit strong")).toHaveText(profit);
   await expect(page.locator('[aria-label="Notifikasi"] .dot')).toHaveCount(catalog ? 1 : 0);
+  await expect(page.locator(".navlabel")).toHaveText("Menu utama");
+  if (file[0] === "ui-6f") return expect(page).toHaveScreenshot(file, { fullPage, threshold: repainted.has(name) ? 0.01 : 0 });
   const expected = await sharp(test.info().snapshotPath(...file)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   const { boxes, dialog } = await page.evaluate(() => {
     const card = document.querySelector(".side-profit")!.getBoundingClientRect();
+    const caption = document.querySelector(".navlabel")!.getBoundingClientRect();
     const bell = document.querySelector('[aria-label="Notifikasi"]')!.getBoundingClientRect();
     const element = document.querySelector('[role="dialog"]');
     const modal = element?.getBoundingClientRect();
@@ -56,6 +60,7 @@ export async function workspaceScreen(page: Page, name: string, fullPage = false
     const blur = modal ? 6 : 0;
     return {
       boxes: [
+        [caption.left - blur, caption.top - blur, caption.left + 100 + blur, caption.bottom + blur],
         [card.left - blur, card.top - 4 - blur, card.right + blur, card.bottom + blur],
         [bell.right - 15 - blur, bell.top + 6 - blur, bell.right - 7 + blur, bell.top + 14 + blur],
       ],
@@ -87,8 +92,9 @@ export async function workspaceScreen(page: Page, name: string, fullPage = false
 }
 
 export function screenshotName(name: string) {
-  const original = ["reference", "branding"].includes(test.info().project.name) || name.startsWith("login-");
-  return original ? `${name}.png` : ["ui-6c1", `${name}.png`];
+  if (["reference", "branding"].includes(test.info().project.name)) return `${name}.png`;
+  const updated = /^(login-|dashboard-|menu-mobile|notifikasi|pengaturan|tambah-campaign|detail-campaign|konfirmasi-|toast-|operasional-tambah-|stok-)/.test(name);
+  return [updated ? "ui-6f" : "ui-6c1", `${name}.png`];
 }
 
 // A partial repaint during hydration can leave Chromium's rounded edges off
@@ -131,9 +137,14 @@ export async function checkBreakpoints(page: Page) {
 }
 
 export async function checkLoginBreakpoints(page: Page) {
-  for (const width of [851, 850, 849]) {
+  const original = ["reference", "branding"].includes(test.info().project.name);
+  for (const width of original ? [851, 850, 849] : [841, 840, 839, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
-    await expect(page.locator(".auth-hero")).toBeVisible({ visible: width > 850 });
+    await expect(page.locator(".auth-hero")).toBeVisible({ visible: !original || width > 850 });
+    if (!original) {
+      await expect(page.locator(".auth-screen")).toHaveCSS("display", width > 840 ? "grid" : "block");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
   }
 }
 
@@ -153,7 +164,7 @@ export async function dashboardStates(page: Page) {
   await page.getByRole("button", { name: "Notifikasi" }).click();
   await snapshot(page, "notifikasi");
   const settings = page.getByRole("button", {
-    name: ["reference", "branding"].includes(test.info().project.name) ? "Pengaturan tampilan" : "Pengaturan demo",
+    name: ["reference", "branding"].includes(test.info().project.name) ? "Pengaturan tampilan" : "Pengaturan data contoh",
   });
   await settings.click();
   await snapshot(page, "pengaturan");

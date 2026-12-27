@@ -29,7 +29,7 @@ function Insights({ campaigns }: { campaigns: Campaign[] }) {
         const attributed = sum(items, c => c.attributedRevenue);
         return (
           <div key={platform} className="insight">
-            <div className="between"><b>{platform}</b><span className="badge neutral">Demo</span></div>
+            <div className="between"><b>{platform}</b><span className="badge neutral">Contoh</span></div>
             <p>{`Spend ${money(spend)} · Clicks ${number(sum(items, c => c.clicks))}`}</p>
             <p>{`Conversions ${number(sum(items, c => c.conversions))} · Revenue ${money(attributed)}`}</p>
             <div className="between" style={{ marginTop: 8 }}>
@@ -70,7 +70,7 @@ function CampaignTable({ select }: { select: (selection: Selection) => void }) {
   function remove(campaign: Campaign) {
     confirm({
       title: "Hapus campaign?",
-      description: `Campaign ${campaign.name} dan metriknya akan dihapus dari data demo lokal.`,
+      description: `Campaign ${campaign.name} dan metriknya akan dihapus dari data contoh di browser ini.`,
       actionLabel: "Hapus Campaign", destructive: true,
       run: () => {
         if (saveCampaigns(current => current.filter(c => c.id !== campaign.id))) {
@@ -165,7 +165,7 @@ function CampaignDetails({ campaign: c, edit, close }: { campaign: Campaign; edi
       <Detail label="Attributed Revenue">{money(c.attributedRevenue)}</Detail>
       <Detail label="ROAS">{roas(c.attributedRevenue, c.spend)}</Detail>
       <Detail label="Referensi Pengeluaran">{c.expenseId || "Tidak terhubung"}</Detail>
-      <div className="note-box" style={{ marginTop: 14 }}>Platform iklan adalah sumber belanja iklan; tidak harus sama dengan kanal penjualan. Attributed revenue bukan tambahan omzet.</div>
+      <div className="note-box" style={{ marginTop: 14 }}>Ini Campaign contoh. Platform iklan bisa berbeda dari tempat penjualan. Attributed Revenue dipakai untuk menghitung ROAS dan tidak menambah omzet bisnis.</div>
       <DetailActions edit={edit} close={close} />
     </Dialog>
   );
@@ -182,10 +182,10 @@ export function Marketing() {
   }
   return (
     <section className="card panel" style={{ marginBottom: 18 }}>
-      <div className="panel-head">
-        <div>
+      <div className="panel-head wrap">
+        <div style={{ flex: "1 1 320px" }}>
           <h2>Ringkasan Marketing</h2>
-          <p>Metrik input manual · platform iklan tidak harus sama dengan platform penjualan <span title="Attributed revenue hanya untuk menghitung ROAS, tidak menambah omzet bisnis">ⓘ</span></p>
+          <p>Marketing Campaign menggunakan data contoh. Perubahan hanya tersimpan di browser ini dan tidak memengaruhi laporan bisnis.</p>
         </div>
         <div className="flex wrap">
           <button className="btn" onClick={inputMetrics}>Input Metrik</button>
@@ -194,7 +194,7 @@ export function Marketing() {
       </div>
       <Insights campaigns={campaigns} />
       <CampaignTable select={select} />
-      <div className="summary-strip">* ROAS = attributed revenue ÷ spend. Belanja iklan yang sudah masuk pengeluaran operasional tidak dihitung ulang.</div>
+      <div className="summary-strip">* ROAS = Attributed Revenue ÷ Spend. Attributed Revenue tidak menambah omzet bisnis.</div>
       {selected && (selected.mode === "detail"
         ? <CampaignDetails campaign={selected.campaign} close={close} edit={() => select({ ...selected, mode: "edit" })} />
         : <CampaignForm campaign={selected.mode === "new" ? undefined : selected.campaign} metricsOnly={selected.mode === "metrics"} close={close} />
