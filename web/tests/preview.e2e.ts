@@ -35,6 +35,7 @@ test("Perubahan campaign tetap tersimpan saat impor dan Undo di pratinjau HTML",
   const before = await data();
   await page.getByRole("button", { name: "Smart Import" }).click();
   await expect(page.getByRole("dialog")).toHaveCSS("width", "1000px");
+  await expect(page.getByRole("dialog")).toContainText("Perubahan hanya tersimpan di browser ini.");
   await page.locator("#siFiles").setInputFiles(files);
   await expect(page.locator("#siConfirm")).toBeEnabled();
   await expect(page.locator(".siStats")).toContainText("Rp980.115");
@@ -59,6 +60,8 @@ test("Perubahan campaign tetap tersimpan saat impor dan Undo di pratinjau HTML",
   await expect(page.locator(".metric").nth(3)).toHaveText(profit);
   await page.getByRole("button", { name: "Lihat Penjualan" }).click();
   await page.getByRole("button", { name: "Riwayat Import" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Data contoh Desember 2026");
+  await expect(page.getByRole("dialog")).not.toContainText(/dummy|Supabase/i);
   await page.locator('[data-action="undoImport"]').click();
   await page.locator('[data-action="confirmUndo"]').click();
   await expect(page.locator(".toast")).toContainText("Undo berhasil");

@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
+import { businessChanged } from "@/components/business-refresh";
+import type { SidebarData } from "@/features/dashboard/report";
 import { useRouter } from "next/navigation";
 import { Dialog, Detail } from "@/components/dialog";
 import { Icon } from "@/components/icon";
@@ -9,6 +11,8 @@ import { Shell } from "@/components/shell";
 import { Pager, Table, type Column } from "@/components/table";
 import { useWorkspace } from "@/components/workspace";
 import { BusinessAlert } from "@/features/auth/business-alert";
+import { useConfirmation } from "@/components/confirm-dialog";
+import { notify } from "@/lib/notifications";
 import { getRange } from "@/features/dashboard/model";
 import { downloadCsv } from "@/lib/csv";
 import { dateFmt, money, number } from "@/lib/format";
@@ -22,35 +26,27 @@ export function ExpensesNotice({ message }: { message: string }) {
   const router = useRouter();
   const [busy, start] = useTransition();
   return <Shell expenses={{ disabled: true }}><section className="card panel">
-    <Heading title="Operasional Supabase" subtitle="Pengeluaran bisnis aktif dan iklan hasil impor" />
+    <Heading title="Operasional" subtitle="Pengeluaran bisnis aktif dan iklan hasil impor" />
     <BusinessAlert message={message} next="operasional" />
-    <button className="btn primary" style={{ marginTop: 15 }} disabled={busy} onClick={() => start(() => router.refresh())}>Coba Refresh Supabase</button>
+    <button className="btn primary" style={{ marginTop: 15 }} disabled={busy} onClick={() => start(() => router.refresh())}>Coba lagi</button>
   </section></Shell>;
 }
 type Selection = { kind: "create" } | { kind: "edit" | "import"; expense: Expense };
 const badge = (status: string) => <span className={`badge ${status === "Lunas" ? "success" : "warn"}`}>{status}</span>;
 
-export function Expenses({ businessId, expenses }: ExpensesData) {
-  const { currentDay, period, stats, toast } = useWorkspace();
-  const router = useRouter();
+export function Expenses({ businessId, expenses, sidebar }: ExpensesData & { sidebar?: SidebarData }) {
+  const { currentDay, period, custom } = useWorkspace();
+  const confirm = useConfirmation();
   const [filters, setFilters] = useState<Filters>(defaults);
   const [index, setIndex] = useState(1);
   const [selection, setSelection] = useState<Selection>();
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
-  const range = getRange({ orders: [], expenses }, period, currentDay, stats.range);
+  const range = getRange({ orders: [], expenses }, period, currentDay, custom);
   const all = filterExpenses(expenses, range);
   const rows = filterExpenses(expenses, range, filters);
   const summary = expenseSummary(all), filtered = expenseSummary(rows);
   const page = Math.min(index, Math.max(1, Math.ceil(rows.length / 10)));
-  useEffect(() => {
-    const refresh = () => { if (document.visibilityState === "visible" && !locked.current) router.refresh(); };
-    const channel = new BroadcastChannel("flocktow-expenses");
-    channel.onmessage = refresh;
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    return () => { channel.close(); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
-  }, [router]);
   function filter(value: Filters) { setIndex(1); setFilters(value); }
   const reset = () => filter(defaults);
   const open = (value: Selection) => { if (!locked.current) setSelection(value); };
@@ -58,23 +54,26 @@ export function Expenses({ businessId, expenses }: ExpensesData) {
   async function save(value: unknown) {
     if (locked.current) return;
     const parsed = expenseCommand.safeParse(value);
-    if (!parsed.success) return toast("Tanggal, deskripsi dan nominal positif wajib diisi dengan benar.", true);
+    if (!parsed.success) return notify.error("Tanggal, deskripsi dan nominal positif wajib diisi dengan benar.");
     locked.current = true;
     setBusy(true);
     try {
       const result = await saveExpense(businessId, parsed.data);
-      if (result.error) return toast(result.error, true);
+      if (result.error) return notify.error(result.error);
       setSelection(undefined);
-      toast(parsed.data.kind === "delete" ? "Pengeluaran berhasil dihapus." : "Pengeluaran berhasil disimpan.");
-      const channel = new BroadcastChannel("flocktow-expenses");
-      channel.postMessage("changed");
-      channel.close();
-    } catch { toast("Penyimpanan belum dapat dikonfirmasi. Muat ulang daftar sebelum membuat pengeluaran baru.", true); }
+      notify.success(parsed.data.kind === "delete" ? "Pengeluaran berhasil dihapus." : "Pengeluaran berhasil disimpan.");
+      businessChanged("expenses");
+    } catch { notify.error("Penyimpanan belum dapat dikonfirmasi. Muat ulang daftar sebelum membuat pengeluaran baru."); }
     finally { locked.current = false; setBusy(false); }
   }
   function remove(expense: Expense) {
-    if (!locked.current && expense.source === "manual" && confirm("Hapus pengeluaran ini? Catatan perubahan tetap disimpan."))
-      void save({ kind: "delete", id: expense.recordId, version: expense.version });
+    if (locked.current || expense.source !== "manual") return;
+    confirm({
+      title: "Hapus pengeluaran?",
+      description: `Pengeluaran ${expense.number} akan dihapus dari daftar. Catatan perubahan tetap disimpan.`,
+      actionLabel: "Hapus Pengeluaran", destructive: true,
+      run: () => save({ kind: "delete", id: expense.recordId, version: expense.version }),
+    });
   }
   const columns: Column<Expense>[] = [
     { label: "Tanggal", value: e => e.date, render: e => dateFmt(e.date) },
@@ -93,7 +92,7 @@ export function Expenses({ businessId, expenses }: ExpensesData) {
     </select>;
   }
   return <>
-    <Shell expenses={{ add: () => open({ kind: "create" }), disabled: busy }}>
+    <Shell sidebar={sidebar} expenses={{ add: () => open({ kind: "create" }), disabled: busy }}>
       <div className="grid kpis">
         <Kpi title="Total Pengeluaran" value={money(filtered.total)} foot="Pengeluaran operasional dalam filter" icon="receipt" color="lime" />
         <Kpi title="Kategori Terbesar" value={summary.byCategory[0].name} foot={money(summary.byCategory[0].total)} icon="activity" color="purple" />
@@ -111,8 +110,7 @@ export function Expenses({ businessId, expenses }: ExpensesData) {
         <div className="note-box" style={{ marginTop: 18 }}>Pengeluaran yang belum dibayar memengaruhi laba rugi, namun belum menjadi arus kas keluar. Campaign iklan ditampilkan sebagai metrik marketing dan harus ditautkan ke pengeluaran bila hendak dicatat dalam beban.</div>
       </div></div>
       <section className="card panel"><Heading title="Daftar Pengeluaran" subtitle="Kelola pengeluaran dan metode pembayaran"><div className="flex wrap">
-        <button className="btn" onClick={() => { downloadCsv("flocktow_operasional.csv", expensesCsv(rows)); toast("CSV berhasil disiapkan untuk diunduh."); }}><Icon name="download" size={14} /> Ekspor CSV</button>
-        <button className="btn primary" disabled={busy} onClick={() => open({ kind: "create" })}><Icon name="plus" size={15} /> Tambah Pengeluaran</button>
+        <button className="btn" onClick={() => { downloadCsv("flocktow_operasional.csv", expensesCsv(rows)); notify.info("CSV berhasil disiapkan untuk diunduh."); }}><Icon name="download" size={14} /> Ekspor CSV</button>
       </div></Heading>
         <div className="toolbar"><input className="field" type="search" placeholder="Cari pengeluaran..." aria-label="Cari pengeluaran..." data-filter="expSearch"
           value={filters.expSearch} onChange={e => filter({ ...filters, expSearch: e.target.value })} />

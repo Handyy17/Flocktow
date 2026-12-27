@@ -1,4 +1,5 @@
 import { confirmImport } from "./actions";
+import { ImportError } from "./error";
 import type { Chunk } from "./schema";
 
 export function splitRows<T extends Chunk["rows"][number]>(rows: T[]) {
@@ -7,7 +8,7 @@ export function splitRows<T extends Chunk["rows"][number]>(rows: T[]) {
   let size = 0;
   for (const row of rows) {
     const bytes = encoder.encode(JSON.stringify(row)).length + 1;
-    if (bytes > 320 * 1024) throw Error("Pesanan terlalu besar untuk dikirim.");
+    if (bytes > 320 * 1024) throw new ImportError("Pesanan terlalu besar untuk dikirim.");
     if (!parts.length || parts.at(-1)!.length === 40 || size + bytes > 320 * 1024) {
       parts.push([]);
       size = 0;
@@ -15,7 +16,7 @@ export function splitRows<T extends Chunk["rows"][number]>(rows: T[]) {
     parts.at(-1)!.push(row);
     size += bytes;
   }
-  if (parts.length > 500) throw Error("Terlalu banyak bagian. Perkecil periode ekspor.");
+  if (parts.length > 500) throw new ImportError("Laporan terlalu besar. Unduh laporan dengan periode yang lebih pendek.");
   return parts;
 }
 
@@ -38,18 +39,18 @@ export async function upload(identity: Identity, files: string[], rows: Chunk["r
       body: JSON.stringify(body), signal: AbortSignal.timeout(20000),
     }).catch(() => null);
     if (!response?.ok) {
-      if (response?.status === 403 || response?.status === 401) throw Error("Akun berubah. Muat ulang Penjualan.");
-      if (response?.status === 409) throw Error("Sesi berubah atau kedaluwarsa. Buka kembali Smart Import.");
-      if (response?.status === 400) throw Error("Periksa format dan ukuran bagian impor.");
-      throw Error("Pengiriman terputus. Klik Konfirmasi Impor lagi untuk melanjutkan.");
+      if (response?.status === 403 || response?.status === 401) throw new ImportError("Akun berubah. Muat ulang Penjualan.");
+      if (response?.status === 409) throw new ImportError("Impor tidak dapat dilanjutkan. Buka kembali formulir impor.");
+      if (response?.status === 400) throw new ImportError("Periksa format dan ukuran file impor.");
+      throw new ImportError("Pengiriman terputus. Klik Konfirmasi Impor lagi untuk melanjutkan.");
     }
     if ((await response.json()).committed) return { recovered: true };
   }
   progress("Menyimpan impor…");
   const result = await confirmImport({ ...identity, csv: rows[0]?.kind === "csv" }).catch(() => null);
-  if (result?.error) throw Error(result.error);
+  if (result?.error) throw new ImportError(result.error);
   if (result?.changes !== undefined) return { recovered: false };
   progress("Memeriksa status impor…");
   if (await committed(identity)) return { recovered: true };
-  throw Error("Status penyimpanan belum pasti. Klik Konfirmasi Impor lagi untuk memeriksa sesi yang sama.");
+  throw new ImportError("Status penyimpanan belum pasti. Klik Konfirmasi Impor lagi untuk memeriksa hasil impor ini.");
 }

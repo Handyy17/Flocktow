@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, type Page } from "@playwright/test";
+import { screenshotName } from "./screens";
 
 export function importFiles() {
   const examples = {
@@ -29,7 +30,7 @@ export async function importScreens(page: Page, suffix: string) {
   await expect(page.locator(".siStats")).toContainText("Rp980.115");
   await expect(page.locator(".siSheet")).toHaveCount(10);
   await expect(page.locator(".siSheet.skipped")).toHaveCount(5);
-  await expect(page.getByRole("dialog")).toHaveScreenshot(`impor-modal-${suffix}.png`);
+  await expect(page.getByRole("dialog")).toHaveScreenshot(screenshotName(`impor-modal-${suffix}`));
   await expect(page.locator(".siStats")).toHaveScreenshot(`impor-hasil-${suffix}.png`);
   if (suffix === "1440-dark") {
     const detail = page.locator(".siSheet details").first();
@@ -47,7 +48,7 @@ export async function importScreens(page: Page, suffix: string) {
     await expect(page.locator(".siCosts")).toHaveScreenshot("impor-hpp.png");
     await page.locator("[data-cost]").fill("15000");
     await expect(page.locator("#siConfirm")).toBeEnabled();
-    await expect(page.locator(".modal-foot")).toHaveScreenshot("impor-konfirmasi.png");
+    await expect(page.locator(".modal-foot")).toHaveScreenshot(screenshotName("impor-konfirmasi"));
   }
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "re
 import { Dialog } from "@/components/dialog";
 import { Icon } from "@/components/icon";
 import type { Column } from "@/components/table";
+import { Alert } from "@/components/ui/alert";
 import { dateFmt, dateTime } from "@/lib/format";
 import { attendanceHistory } from "./actions";
 import { HostTable } from "./host-table";
@@ -91,7 +92,7 @@ function History({ businessId, record }: { businessId: string; record: Attendanc
   }, [businessId, record.id, record.version]);
   if (record.version === 1) return <p className="muted small">Belum ada koreksi.</p>;
   if (changes === undefined) return <p className="muted small">Memuat riwayat…</p>;
-  if (!changes) return <p className="note-box" role="alert">Riwayat tidak dapat dimuat atau sudah berubah. Tutup formulir dan muat ulang.</p>;
+  if (!changes) return <Alert variant="destructive">Riwayat tidak dapat dimuat atau sudah berubah. Tutup formulir dan muat ulang.</Alert>;
   return changes.map((item, i) => <div className="detail-row small wrap" key={i} style={{ overflowWrap: "anywhere" }}>
     <span>{dateTime(item.when)} WIB · {item.by}<br />{item.reason}</span>
     <b>{changeText(item.before)} → {changeText(item.after)}</b>

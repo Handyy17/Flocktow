@@ -26,7 +26,13 @@
     ".next-6a/types/**/*.ts",
     ".next-6a/dev/types/**/*.ts",
     ".next-branding/types/**/*.ts",
-    ".next-branding/dev/types/**/*.ts"
+    ".next-branding/dev/types/**/*.ts",
+    ".next-6d/types/**/*.ts",
+    ".next-6d/dev/types/**/*.ts",
+    ".next-6e/types/**/*.ts",
+    ".next-6e/dev/types/**/*.ts",
+    ".next-6f/types/**/*.ts",
+    ".next-6f/dev/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

@@ -1,9 +1,14 @@
-# Supabase Cloud Flocktow · Tahap 6.0–6C
+# Supabase Cloud Flocktow · Tahap 6.0–6C dan Multi-Owner
 
 Development dan deployment memakai proyek Supabase Cloud lama yang sudah
 terhubung ke HTML inventaris. Alur aktif **tanpa Docker/Supabase lokal** ada
 di [panduan Cloud](cloud/README.md): audit baca-saja, perbandingan inventaris,
 pilihan migrasi yang kurang, login Owner dan penyiapan bisnis sintetis.
+
+Untuk berbagi satu bisnis, ikuti [panduan Multi-Owner](cloud/README.md#9-multi-owner).
+Tambahkan atau pilih akun di **Authentication → Users**. Setelah audit dan
+migrasi, administrator memberi atau mencabut akses dengan
+[05_manage_owner.sql](cloud/05_manage_owner.sql) di SQL Editor.
 
 Migrasi/fixture dan hasil lokal Tahap 2–5 di bawah dipertahankan sebagai
 rekam verifikasi. Fixture hanya untuk klaster sekali pakai, tidak untuk
@@ -84,7 +89,14 @@ pesanan yang diubah pada impor lama yang hanya berisi penghasilan.
 - [20261226010000_host_attendance.sql](migrations/20261226010000_host_attendance.sql)
   menyiapkan empat tabel dan RPC `flocktow_save_attendance` untuk profil,
   jadwal mingguan, absensi serta riwayat koreksi. Ikuti [panduan 6C](cloud/README.md#8-absensi-host--tahap-6c)
-  sebelum pemasangan. Mode Host ditunda.
+  untuk verifikasi Cloud. Mode Host ditunda.
+- [20261227000000_multi_owner.sql](migrations/20261227000000_multi_owner.sql)
+  mempertahankan `businesses.owner_id` dan menambah `business_members`
+  untuk Owner tambahan. RLS dan 14 RPC menggunakan pemeriksaan akses
+  `flocktow_private.owner_business()`. Untuk modul berikutnya, gunakan
+  pemeriksaan ini atas ID bisnis dan tetap gunakan `auth.uid()` untuk pelaku.
+  Pemberian akses melalui `flocktow_private.set_owner_access` terbatas pada
+  administrator. Migrasi tidak mengisi keanggotaan.
 - `seed.sql` khusus database uji kosong. Enam akun Auth sintetis dan lima
   bisnis. `owner@example.invalid` memiliki tiga SKU dan tiga mutasi acuan
   Tahap 2. `other@example.invalid` memiliki katalog kosong, sedangkan
@@ -113,6 +125,12 @@ pesanan yang diubah pada impor lama yang hanya berisi penghasilan.
   hosted. Seluruh tes ini khusus fixture sekali pakai. Jangan jalankan
   pada proyek Cloud bersama.
   Lihat [hasil dan cara menjalankan aplikasi](../web/README.md).
+- [tests/multi_owner.sql](tests/multi_owner.sql) menguji hak Owner utama
+  dan dua akun tambahan, akun tanpa izin, bisnis lain, akses ganda, draf
+  impor, audit, konflik, pengulangan dan pencabutan pada seluruh RPC.
+  Simulasi 27 Desember 2026: **607/607** pemeriksaan pgTAP lulus pada
+  delapan berkas, termasuk 117 pemeriksaan Multi-Owner. Pengujian memakai
+  PostgreSQL 17.5 di memori dan peran Auth sintetis pada satu koneksi.
 
 Pada 22 Desember 2026, `pnpm test:db --alternate` lulus 249/249 pemeriksaan
 pgTAP di PostgreSQL 16.10: 32 inventaris, 54 penjualan, 70 Smart Import dan

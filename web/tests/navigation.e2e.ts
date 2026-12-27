@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { demoSession, signIn, test } from "./browser";
 import { checkDashboard, prepare } from "./screens";
 import { waitForStock } from "./stock-screens";
-import { menus } from "../src/lib/navigation";
+import { menus, primaryActionLabels } from "../src/lib/navigation";
 
 test("Data Stok dan lima pratinjau dibatasi ke sesi dan sumber lokal", async ({ page, baseURL }) => {
   await prepare(page, "dark");
@@ -26,6 +26,10 @@ test("Data Stok dan lima pratinjau dibatasi ke sesi dan sumber lokal", async ({ 
     await expect(page.locator(".navitem.active")).toHaveText(label);
     await expect(page.locator("h1")).toHaveText(label);
     await expect(page.locator(".content")).not.toBeEmpty();
+    await expect(page.locator(".profile .iconbtn")).toHaveCount(1);
+    const primary = page.getByRole("button", { name: primaryActionLabels[slug], exact: true });
+    await expect(primary).toHaveCount(1);
+    await expect(page.locator(".topbar").getByRole("button", { name: primaryActionLabels[slug], exact: true })).toBeVisible();
     if (slug === "absensi") {
       await expect(page.getByText("Dashboard Admin", { exact: true })).toBeVisible();
       await expect(page.getByText("Mode Host", { exact: true })).toHaveCount(0);
@@ -53,10 +57,13 @@ test("Hash lama sebelum dan sesudah login, menu seluler, logout dari pratinjau",
   await expect(page).toHaveURL(/\/investasi$/);
   await page.goto("/dashboard#operasional");
   await expect(page).toHaveURL(/\/operasional$/);
+  await page.getByRole("button", { name: "Aktifkan tema terang" }).click();
+  await expect(page.locator("body")).toHaveClass(/light/);
+  await expect(page.getByRole("button", { name: "Aktifkan tema gelap" })).toBeFocused();
   await menu.click();
   page.once("dialog", d => d.accept());
-  await page.getByRole("button", { name: "Logout" }).click();
-  await expect(page.getByRole("status")).toHaveText("Anda berhasil logout.");
+  await page.getByRole("button", { name: "Keluar" }).click();
+  await expect(page.getByRole("status")).toHaveText("Anda telah keluar dari akun.");
   await page.goto("/stok");
   await expect(page).toHaveURL(/\/login\?next=stok$/);
 });
@@ -97,7 +104,7 @@ test("Detail produk mengarah ke pratinjau stok baca-saja", async ({ page, baseUR
   const before = await page.evaluate(() => localStorage.getItem("flocktow_stage1_demo_data"));
   await page.locator("#f_name").fill("Tidak disimpan");
   await page.getByRole("button", { name: "Simpan" }).click();
-  await expect(page.locator(".toast.err")).toContainText("hanya dapat ditinjau");
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Stok contoh hanya dapat dilihat.");
   expect(await page.evaluate(() => localStorage.getItem("flocktow_stage1_demo_data"))).toBe(before);
 });
 

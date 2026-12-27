@@ -24,7 +24,7 @@ export async function saveExpense(expectedBusiness: string, value: unknown) {
   const { data, error } = await client.rpc("flocktow_save_expense", { p_business_id: result.business.id, p_command: parsed.data });
   refresh();
   if (error || !data) return { error: error?.code === "40001"
-    ? "Pengeluaran berubah di sesi lain. Tutup formulir dan tinjau ulang data terbaru."
+    ? "Pengeluaran sudah diubah. Tutup formulir dan tinjau ulang data terbaru."
     : "Pengeluaran belum dapat disimpan. Periksa koneksi, akses dan data terbaru sebelum mencoba lagi." };
   return { id: data };
 }

@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { attendanceExamples, hostExamples } from "./attendance-examples.ts";
 
-export function attendanceFixture(business, owner) {
+export function attendanceFixture(business) {
   const hosts = structuredClone(hostExamples), records = structuredClone(attendanceExamples);
   const changes = [], receipts = new Map();
   let control = {};
@@ -23,6 +23,14 @@ export function attendanceFixture(business, owner) {
       if (control.failing) return send({ code: "PGRST205" }, 404);
       if (filter.get("business_id") !== `eq.${business}`) return send([], 200, { "content-range": "*/0" });
       const table = url.pathname.split("/").at(-1);
+      const date = filter.get("work_date")?.slice(3);
+      if (date && table === "host_attendance") {
+        if (control.attendanceUnavailable) return send({ code: "42501" }, 403);
+        const entries = records.filter(r => r.date === date).map(r => ({ ...r, business_id: business }));
+        if (control.lateToday) entries.push({ ...attendanceExamples[0], date, business_id: business, status: "Sedang Bekerja",
+          shiftStart: "09:00:00", shiftEnd: "16:00:00", checkIn: `${date}T09:06:00+07:00`, checkOut: null });
+        return send(entries, 200, { "content-range": entries.length ? `0-${entries.length - 1}/${entries.length}` : "*/0" });
+      }
       const data = {
         hosts: hosts.map(({ id, version, name, platform, active }) => ({ id, version, name, platform, active })),
         host_shifts: hosts.map(h => ({ host_id: h.id, days: h.days, version: h.version,
@@ -39,11 +47,11 @@ export function attendanceFixture(business, owner) {
       const total = control.oversized ? 10001 : data.length;
       return send(data.slice(start, end), 200, { "content-range": total ? `${start}-${end - 1}/${total}` : "*/0" });
     },
-    write({ p_business_id, p_command: cmd }, send) {
+    write({ p_business_id, p_command: cmd }, send, actor) {
       const error = code => send({ code }, 409);
       if (business !== p_business_id) return error("42501");
       const retry = receipts.get(cmd.request);
-      if (retry) return JSON.stringify(retry.cmd) === JSON.stringify(cmd) ? send(retry.id) : error("23505");
+      if (retry) return retry.actor === actor && JSON.stringify(retry.cmd) === JSON.stringify(cmd) ? send(retry.id) : error("23505");
       if (control.conflict) return error("40001");
       let id = cmd.id ?? randomUUID();
       const { kind, name, active, platform, shiftStart, shiftEnd, days, hostId, date, checkIn, checkOut, status } = cmd;
@@ -64,9 +72,9 @@ export function attendanceFixture(business, owner) {
         const snapshot = () => ({ status: entry.status, check_in: entry.checkIn, check_out: entry.checkOut });
         const before = snapshot();
         Object.assign(entry, { status, checkIn, checkOut, version: entry.version + 1 });
-        changes.unshift({ attendance_id: id, when: "2026-12-19T05:00:00Z", actor: owner, reason: cmd.reason, before, after: snapshot() });
+        changes.unshift({ attendance_id: id, when: "2026-12-19T05:00:00Z", actor, reason: cmd.reason, before, after: snapshot() });
       }
-      receipts.set(cmd.request, { id, cmd });
+      receipts.set(cmd.request, { id, cmd, actor });
       if (control.responseLost) { control.responseLost = false; return send({ code: "503" }, 503); }
       return send(id);
     },

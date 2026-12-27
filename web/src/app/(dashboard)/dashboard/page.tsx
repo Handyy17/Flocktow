@@ -1,12 +1,7 @@
-import { Shell } from "@/components/shell";
 import { Dashboard } from "@/features/dashboard/dashboard";
-import { Marketing } from "@/features/dashboard/marketing";
+import { dashboardData } from "@/features/dashboard/queries";
 
-export default function DashboardPage() {
-  return (
-    <Shell>
-      <Dashboard />
-      <Marketing />
-    </Shell>
-  );
+export default async function DashboardPage() {
+  const source = await dashboardData();
+  return <Dashboard key={source.mode === "supabase" ? source.businessId : source.mode} source={source} />;
 }

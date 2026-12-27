@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
+import { businessChanged } from "@/components/business-refresh";
+import type { SidebarData } from "@/features/dashboard/report";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { Heading, Kpi } from "@/components/panels";
@@ -8,6 +10,8 @@ import { Shell } from "@/components/shell";
 import { Pager, Table, type Column } from "@/components/table";
 import { useWorkspace } from "@/components/workspace";
 import { BusinessAlert } from "@/features/auth/business-alert";
+import { useConfirmation } from "@/components/confirm-dialog";
+import { notify } from "@/lib/notifications";
 import { getRange } from "@/features/dashboard/model";
 import { downloadCsv } from "@/lib/csv";
 import { dateFmt, money, number } from "@/lib/format";
@@ -22,9 +26,9 @@ export function AssetsNotice({ message }: { message: string }) {
   const router = useRouter();
   const [busy, start] = useTransition();
   return <Shell assets={{ disabled: true }}><section className="card panel">
-    <Heading title="Investasi & Aset Supabase" subtitle="Daftar aset bisnis aktif" />
+    <Heading title="Investasi & Aset" subtitle="Daftar aset bisnis aktif" />
     <BusinessAlert message={message} next="investasi" />
-    <button className="btn primary" style={{ marginTop: 15 }} disabled={busy} onClick={() => start(() => router.refresh())}>Coba Refresh Supabase</button>
+    <button className="btn primary" style={{ marginTop: 15 }} disabled={busy} onClick={() => start(() => router.refresh())}>Coba lagi</button>
   </section></Shell>;
 }
 
@@ -33,27 +37,18 @@ const currency = (label: string, value: (a: Asset) => number): Column<Asset> => 
   label, value, right: true, className: "right num", render: a => money(value(a)),
 });
 
-export function Assets({ businessId, assets }: AssetsData) {
-  const { currentDay, period, stats, toast } = useWorkspace();
-  const router = useRouter();
+export function Assets({ businessId, assets, sidebar }: AssetsData & { sidebar?: SidebarData }) {
+  const { currentDay, period, custom } = useWorkspace();
+  const confirm = useConfirmation();
   const [filters, setFilters] = useState(defaults);
   const [index, setIndex] = useState(1);
   const [selection, setSelection] = useState<Selection>();
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
-  const range = useMemo(() => getRange({ purchases: assets }, period, currentDay, stats.range), [assets, period, currentDay, stats.range]);
+  const range = useMemo(() => getRange({ purchases: assets }, period, currentDay, custom), [assets, period, currentDay, custom]);
   const summary = useMemo(() => assetSummary(assets, currentDay), [assets, currentDay]);
   const rows = useMemo(() => filterAssets(assets, range, filters), [assets, range, filters]);
   const page = Math.min(index, Math.max(1, Math.ceil(rows.length / 10)));
-
-  useEffect(() => {
-    const refresh = () => { if (document.visibilityState === "visible" && !locked.current) router.refresh(); };
-    const channel = new BroadcastChannel("flocktow-assets");
-    channel.onmessage = refresh;
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    return () => { channel.close(); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
-  }, [router]);
 
   const filter = (value: typeof defaults) => { setIndex(1); setFilters(value); };
   const reset = () => filter(defaults);
@@ -65,25 +60,27 @@ export function Assets({ businessId, assets }: AssetsData) {
     const parsed = assetCommand.safeParse(value);
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
-      return toast(issue.code === "custom" ? issue.message : "Periksa nama, lokasi, tanggal, nilai aset dan umur manfaat (0,1–100 tahun).", true);
+      return notify.error(issue.code === "custom" ? issue.message : "Periksa nama, lokasi, tanggal, nilai aset dan umur manfaat (0,1–100 tahun).");
     }
     locked.current = true;
     setBusy(true);
     try {
       const result = await saveAsset(businessId, parsed.data);
-      if (result.error) return toast(result.error, true);
+      if (result.error) return notify.error(result.error);
       setSelection(undefined);
-      toast(parsed.data.kind === "delete" ? "Aset berhasil dihapus." : "Aset berhasil disimpan.");
-      const channel = new BroadcastChannel("flocktow-assets");
-      channel.postMessage("changed");
-      channel.close();
-    } catch { toast("Penyimpanan belum dapat dikonfirmasi. Periksa daftar atau coba lagi dengan formulir yang sama.", true); }
+      notify.success(parsed.data.kind === "delete" ? "Aset berhasil dihapus." : "Aset berhasil disimpan.");
+      businessChanged("assets");
+    } catch { notify.error("Penyimpanan belum dapat dikonfirmasi. Periksa daftar atau coba lagi dengan formulir yang sama."); }
     finally { locked.current = false; setBusy(false); }
   }
   function remove(asset: Asset) {
-    if (!locked.current && confirm(`Hapus aset ${asset.name}? Riwayat perubahan tetap disimpan.`)) {
-      void save({ kind: "delete", id: asset.id, version: asset.version, request: crypto.randomUUID() });
-    }
+    if (locked.current) return;
+    confirm({
+      title: "Hapus aset?",
+      description: `Aset ${asset.name} akan dihapus dari daftar. Riwayat perubahan tetap disimpan.`,
+      actionLabel: "Hapus Aset", destructive: true,
+      run: () => save({ kind: "delete", id: asset.id, version: asset.version, request: crypto.randomUUID() }),
+    });
   }
   const columns: Column<Asset>[] = [
     { label: "Tanggal", value: a => a.date, render: a => dateFmt(a.date) },
@@ -105,7 +102,7 @@ export function Assets({ businessId, assets }: AssetsData) {
     </select>;
   }
   return <>
-    <Shell assets={{ add, disabled: busy }}>
+    <Shell sidebar={sidebar} assets={{ add, disabled: busy }}>
       <div className="grid kpis">
         <Kpi title="Total Investasi Aset" value={money(summary.cost)} foot="Total harga perolehan aset aktif" icon="pie-chart" color="lime" />
         <Kpi title="Depresiasi / Tahun" value={money(summary.annual)} foot="Metode garis lurus" icon="activity" color="purple"
@@ -114,8 +111,7 @@ export function Assets({ businessId, assets }: AssetsData) {
         <Kpi title="Nilai Buku Saat Ini" value={money(summary.book)} foot="Tidak kurang dari nilai residu" icon="wallet" color="amber" />
       </div>
       <section className="card panel"><Heading title="Daftar Investasi & Aset" subtitle="Investasi dicatat terpisah dari pengeluaran operasional"><div className="flex wrap">
-        <button className="btn" onClick={() => { downloadCsv("flocktow_aset.csv", assetsCsv(rows, currentDay)); toast("CSV berhasil disiapkan untuk diunduh."); }}><Icon name="download" size={14} /> Ekspor CSV</button>
-        <button className="btn primary" disabled={busy} onClick={add}><Icon name="plus" size={15} /> Tambah Aset</button>
+        <button className="btn" onClick={() => { downloadCsv("flocktow_aset.csv", assetsCsv(rows, currentDay)); notify.info("CSV berhasil disiapkan untuk diunduh."); }}><Icon name="download" size={14} /> Ekspor CSV</button>
       </div></Heading>
         <div className="toolbar"><input className="field" type="search" placeholder="Cari aset atau lokasi..." aria-label="Cari aset atau lokasi..." data-filter="assetSearch"
           value={filters.assetSearch} onChange={e => filter({ ...filters, assetSearch: e.target.value })} />

@@ -9,6 +9,20 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      business_members: {
+        Row: {
+          id: string; business_id: string; user_id: string; role: "owner";
+          granted_at: string; revoked_at: string | null;
+        };
+        ComputedFields: never; Insert: never; Update: never;
+        Relationships: [{
+          foreignKeyName: "business_members_business_id_fkey";
+          columns: ["business_id"];
+          isOneToOne: false;
+          referencedRelation: "businesses";
+          referencedColumns: ["id"];
+        }];
+      };
       hosts: {
         Row: {
           id: string; business_id: string; name: string; platform: string; active: boolean;

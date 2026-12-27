@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { snapshot } from "./screens";
+import { snapshot, workspaceScreen } from "./screens";
 
 async function filteredScreen(page: Page, name: string) {
   // Interacting with the table scrolls sticky headers. Rasterize the full
@@ -16,7 +16,7 @@ export async function assetScreens(page: Page, suffix: string) {
   await expect(page.locator(".pager")).toContainText("1–7 dari 7 data");
   await page.screenshot({ fullPage: true, animations: "disabled" });
   await snapshot(page, `investasi-${suffix}`);
-  await expect(page).toHaveScreenshot(`investasi-full-${suffix}.png`, { fullPage: true });
+  await workspaceScreen(page, `investasi-full-${suffix}`, true);
   await page.getByRole("button", { name: "Tambah Aset", exact: true }).first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await snapshot(page, `investasi-tambah-${suffix}`);

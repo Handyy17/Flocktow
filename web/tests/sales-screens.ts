@@ -1,8 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 import { catalogScreens, snapshot } from "./screens";
 
-// The two synthetic orders break even after fees. On 'today' the original
-// sidebar and the still demo-backed dashboard therefore have the same net.
+// The two synthetic orders break even after fees. With no business expenses
+// or assets in the sales fixture, the Owner sidebar shows Rp0.
 export const salesExamples = [
   { key: "11111111-1111-4111-8111-111111111111", customer: "Toko Uji", platform: "Shopee",
     discount: 0, fee: 2000, shipStatus: "Dikirim", payStatus: "Lunas", method: "QRIS", notes: "",
@@ -15,7 +15,7 @@ export const salesExamples = [
 export async function salesScreens(page: Page, suffix: string) {
   await expect(page.locator(".topbar h1")).toHaveText(["Penjualan"]);
   await expect(page.locator(".metric")).toHaveText(["Rp139.000", "Rp128.000", "Rp11.000", "7,9%"]);
-  await expect(page.locator(".toast")).toHaveCount(0);
+  await expect(page.locator(".toast, [data-sonner-toast]")).toHaveCount(0);
   await catalogScreens(page, "penjualan", suffix);
   if (suffix !== "1440-dark") return;
 

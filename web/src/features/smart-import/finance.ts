@@ -1,9 +1,12 @@
+import { ImportError } from "./error";
 import { costs, entryKey, orderKey, type Entry, type MarketOrder, type ReturnRow, type Settlement } from "./schema";
 
-export const cents = (n: number) => Math.round(n * 100);
+// At Rp36 trillion, multiplying a decimal amount by 100 can round the
+// product to a half-cent. Scale the integer and fractional parts separately.
+export const cents = (n: number) => Math.trunc(n) * 100 + Math.round((n % 1) * 100);
 export function sum<T>(rows: T[], value: (row: T) => number | null) {
   const result = rows.reduce((n, row) => n + cents(value(row) ?? 0), 0);
-  if (!Number.isSafeInteger(result)) throw Error("Total nominal melampaui batas.");
+  if (!Number.isSafeInteger(result)) throw new ImportError("Total nominal melampaui batas.");
   return result / 100;
 }
 
@@ -12,7 +15,7 @@ export function financials(order: MarketOrder, lines: Settlement[], returns: Ret
   const settled = lines.filter(l => l.kind === "income");
   const adjustments = lines.filter(l => l.kind === "adjust");
   const refund = Math.max(0, sum(lines, l => l.refund));
-  if (refund > subtotal + 1) throw Error(`${order.ref} — refund melebihi subtotal. Periksa rincian per SKU.`);
+  if (refund > subtotal + 1) throw new ImportError(`${order.ref} — refund melebihi subtotal. Periksa rincian per SKU.`);
   const adj = sum(lines, l => l.adj), topup = sum(lines, l => l.topup);
   const accounted = settled.length > 0;
   const net = accounted && settled.every(l => l.net !== null)

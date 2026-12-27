@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { demoSession, test } from "./browser";
-import { checkBreakpoints, checkDashboard, dashboardStates, prepare, sizes, snapshot, themes } from "./screens";
+import { checkBreakpoints, checkDashboard, dashboardStates, prepare, screenshotName, sizes, snapshot, themes } from "./screens";
+import { confirmation, toastMessage } from "./feedback";
 
 test.beforeEach(async ({ page, baseURL }) => {
   await demoSession(page, baseURL!);
@@ -15,12 +16,35 @@ for (const size of sizes) {
       await page.goto("/dashboard");
       await checkDashboard(page, theme);
       await snapshot(page, `dashboard-${suffix}`);
-      await expect(page).toHaveScreenshot(`dashboard-full-${suffix}.png`, { fullPage: true });
-      if (suffix === "1440-dark") await dashboardStates(page);
+      await expect(page).toHaveScreenshot(screenshotName(`dashboard-full-${suffix}`), { fullPage: true });
+      if (suffix === "1440-dark") {
+        await dashboardStates(page);
+        await page.keyboard.press("Escape");
+      }
       if (suffix === "390-light") {
         await page.getByRole("button", { name: "Buka menu" }).click();
         await snapshot(page, "menu-mobile");
+        await page.keyboard.press("Escape");
       }
+      await page.getByRole("button", { name: "Pengaturan data contoh" }).click();
+      expect(await page.locator(".topbar .dropdown").evaluate(el => el.getBoundingClientRect().left >= 0)).toBe(true);
+      await page.getByRole("button", { name: "Pulihkan Data Contoh" }).click();
+      const dialog = confirmation(page);
+      const cancel = dialog.getByRole("button", { name: "Batal", exact: true });
+      await expect(cancel).toBeFocused();
+      await expect(dialog).toHaveScreenshot(screenshotName(`konfirmasi-${suffix}`));
+      await page.keyboard.press("Shift+Tab");
+      await expect(dialog.getByRole("button", { name: "Pulihkan Data Contoh" })).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("button", { name: "Pulihkan Data Contoh" })).toBeFocused();
+      await page.getByRole("button", { name: "Pulihkan Data Contoh" }).click();
+      await dialog.getByRole("button", { name: "Pulihkan Data Contoh" }).click();
+      const success = toastMessage(page, "success");
+      await expect(success).toHaveText("Data contoh sudah dipulihkan.");
+      await expect(success).toHaveCSS("background-color", theme === "light" ? "rgb(255, 255, 255)" : "rgb(28, 30, 35)");
+      const closeToast = success.getByRole("button", { name: "Tutup pemberitahuan" });
+      await expect(closeToast).toHaveCSS("width", "24px");
+      await expect(success).toHaveScreenshot(screenshotName(`toast-${suffix}`));
     });
   }
 }
@@ -36,8 +60,7 @@ test("Periode, tren kosong, tema dan pemulihan preferensi", async ({ page }) => 
   const period = page.locator("#periodSelect");
   const chart = page.locator(".chart-svg");
   await expect(chart.locator("circle")).toHaveCount(28);
-  await page.getByRole("button", { name: "Pengaturan tampilan" }).click();
-  await page.getByRole("button", { name: "Light mode" }).click();
+  await page.getByRole("button", { name: "Aktifkan tema terang" }).click();
   await expect(page.locator("body")).toHaveClass(/light/);
   for (const value of ["today", "week", "month"]) {
     await period.selectOption(value);
@@ -50,7 +73,14 @@ test("Periode, tren kosong, tema dan pemulihan preferensi", async ({ page }) => 
   }
   await period.selectOption("custom");
   await page.locator("#customStart").fill("2026-12-02");
-  await expect(page.locator(".toast.err")).toHaveText("Tanggal awal tidak boleh melebihi tanggal akhir.");
+  const warning = toastMessage(page, "warning");
+  await expect(warning).toHaveText("Tanggal awal tidak boleh melebihi tanggal akhir.");
+  await page.locator("#customStart").fill("2026-12-03");
+  await expect(warning).toHaveCount(1);
+  await warning.getByRole("button", { name: "Tutup pemberitahuan" }).click();
+  await expect(warning).toHaveCount(0);
+  await expect(page.locator("#customStart")).toHaveValue("2026-12-03");
+  await page.locator("#customStart").fill("2026-12-02");
   await expect(page.locator("#customStart")).toHaveValue("2026-12-02");
   await page.locator("#customEnd").fill("2026-12-05");
   await expect(page.locator(".side-profit")).toContainText("02 Des 2026 – 05 Des 2026");
@@ -108,7 +138,7 @@ test("Filter, urutan, fokus dan perubahan metrik campaign lokal", async ({ page 
   await page.getByLabel("Nama Campaign").fill("Kampanye lokal");
   await page.getByLabel("Tanggal Akhir").fill("2026-11-30");
   await save.click();
-  await expect(page.locator(".toast.err")).toContainText("Periksa nama, tanggal campaign");
+  await expect(dialog.getByRole("alert")).toContainText("Periksa nama, tanggal campaign");
   await page.getByLabel("Tanggal Mulai").fill("2026-11-01");
   await page.getByLabel("Spend Iklan").fill("25000");
   await page.getByLabel("Attributed Revenue").fill("75000");
@@ -121,11 +151,11 @@ test("Filter, urutan, fokus dan perubahan metrik campaign lokal", async ({ page 
   await page.getByLabel("Clicks").fill("1234");
   await save.click();
   await expect(row).toContainText("1.234");
-  page.once("dialog", d => d.dismiss());
   await row.getByTitle("Hapus").click();
+  await confirmation(page).getByRole("button", { name: "Batal", exact: true }).click();
   await expect(row).toBeVisible();
-  page.once("dialog", d => d.accept());
   await row.getByTitle("Hapus").click();
+  await confirmation(page).getByRole("button", { name: "Hapus Campaign" }).click();
   await expect(row).toHaveCount(0);
   await page.getByRole("button", { name: "Input Metrik" }).click();
   await expect(dialog).toHaveAccessibleName("Input Metrik Marketing");
@@ -147,9 +177,9 @@ test("Reset demo hanya memengaruhi data Tahap 1 di profil uji", async ({ page })
   await expect(page.locator("#periodSelect")).toHaveValue("week");
   await expect(page.locator("body")).toHaveClass(/light/);
   await page.getByLabel("Semua status").selectOption("Ditunda");
-  await page.getByRole("button", { name: "Pengaturan tampilan" }).click();
-  page.once("dialog", d => d.accept());
-  await page.getByRole("button", { name: "Reset Data Demo" }).click();
+  await page.getByRole("button", { name: "Pengaturan data contoh" }).click();
+  await page.getByRole("button", { name: "Pulihkan Data Contoh" }).click();
+  await confirmation(page).getByRole("button", { name: "Pulihkan Data Contoh" }).click();
   await expect(page.locator("#periodSelect")).toHaveValue("latest");
   await expect(page.locator("tbody tr")).toHaveCount(2);
   await expect(page.locator("body")).toHaveClass(/light/);

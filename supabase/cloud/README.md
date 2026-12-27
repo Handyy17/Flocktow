@@ -1,8 +1,21 @@
-# Tahap 6.0–6C · Proyek Supabase Cloud Flocktow lama
+# Tahap 6.0–6E dan Multi-Owner · Supabase Cloud Flocktow
 
 Development Next.js di localhost dan deployment menggunakan **proyek Cloud
 yang sama** dengan HTML inventaris. Docker, WSL, Supabase lokal dan PostgreSQL
 lokal tidak diperlukan untuk alur ini. Migrasi tetap dilacak di Git.
+
+**Menambah atau mencabut Owner pada bisnis yang sama:** ikuti
+[panduan Multi-Owner](#9-multi-owner). Akun dibuat atau dipilih di
+**Authentication → Users**. Administrator mengatur akses di SQL Editor.
+Skrip 03 membuat bisnis uji terpisah.
+
+**Sesudah Multi-Owner:** ikuti [perbaikan retry Penjualan dan uji transaksi](#10-retry-penjualan-dan-uji-transaksi).
+Migrasi `sale_retry` telah terverifikasi di Cloud. Jangan mengulanginya.
+Kedua UID telah lulus pemeriksaan 04 dan pengguna mengonfirmasi stok cocok.
+Pertahankan akses keduanya. Uji 06 khusus bisnis sintetis.
+[Keuangan 6D](#11-pemasukan--pengeluaran--tahap-6d) dan
+[Dashboard 6E](#12-dashboard-dan-rekonsiliasi-laba--tahap-6e)
+menggunakan skema yang sudah ada.
 
 ## 1. Pemeriksaan yang sudah dilakukan
 
@@ -46,11 +59,55 @@ memeriksa empat objek itu dan RPC `flocktow_save_attendance(uuid,jsonb)`.
 Periksa hasil SQL Editor versi 6C sebelum menentukan perubahan. Publishable
 key tidak memberi akses katalog SQL atau hak membuat akun.
 
+**27 Desember 2026, sebelum Multi-Owner:** proyek masih sama, Auth dapat
+dihubungi dan 26 objek hingga Absensi menolak anon (401). Pemeriksaan kini
+juga mencakup `business_members`, yang menjawab 404 / `PGRST205` (exit 1).
+GET ini tidak menjalankan migrasi, menambah pengguna atau membaca isi tabel.
+
+**Audit SQL Editor sebelum Multi-Owner, 27 Desember 2026 (PostgreSQL 17.12, `read_only=on`).**
+Audit 01 cocok dengan skema hasil tujuh migrasi hingga 6C: 21 tabel dengan
+RLS, 5 view `security_invoker`, 22 policy, 268 kolom, 151 constraint,
+59 indeks dan 2 trigger. Izin dan `definition_lf` untuk 14 RPC publik serta
+2 fungsi privat yang sudah ada cocok, termasuk ketujuh definisi yang
+diperiksa migrasi Multi-Owner. `business_members`, `owner_business()` dan
+`set_owner_access` belum ada. Seluruh 15 nilai audit 02 identik dengan
+ekspor 6B, termasuk fingerprint bisnis, produk dan mutasi. Tidak ada selisih
+saldo atau mutasi lintas bisnis. **Lewati migrasi 6C** pada proyek ini.
+
+**Sesudah pemasangan Multi-Owner, 27 Desember 2026.** Audit 01 cocok
+dengan hasil delapan migrasi: 22 tabel dengan RLS, 5 view `security_invoker`,
+23 policy, 274 kolom, 156 constraint, 62 indeks dan 2 trigger. Izin dan
+`definition_lf` untuk 14 RPC publik dan 4 fungsi privat sesuai. Akses
+`set_owner_access` ditolak untuk `anon` dan `authenticated`. GET
+`pnpm check:cloud` lulus: 27/27 objek menolak anon (401). Kedua ekspor
+inventaris sebelum dan sesudah cocok dengan 15/15 nilai audit 6B, termasuk
+ketiga fingerprint. **Jangan mengulang migrasi Multi-Owner.**
+
+**Sesudah pemasangan `sale_retry`, 27 Desember 2026.** Dibandingkan dengan
+ekspor di `df355aa`, satu-satunya perubahan audit 01 adalah `definition_lf`
+fungsi privat `write_sale`: `ae66ede6e6aa424b64e968e1c682c6fd`, sesuai
+hasil simulasi. Keempat belas RPC publik dan izin tetap sama. Seluruh 15
+nilai audit 02 identik, termasuk ketiga fingerprint, tanpa selisih saldo.
+GET kembali menolak anon pada 27/27 objek. Audit 02 mencatat satu bisnis;
+belum ada bisnis terpisah untuk uji tulis. Jumlah bisnis tidak menunjukkan
+jumlah Owner aktif.
+
+**Akses per UID, 27 Desember 2026.** Pengguna melaporkan hasil
+[04](04_owner_access_readonly.sql): `AKSES_OK` untuk Owner utama dan
+`AKSES_OWNER_TAMBAHAN_OK` untuk Owner tambahan. Simulasi RLS untuk kedua
+UID lulus. Pengguna mengonfirmasi kesesuaian data stok, akses semua menu
+yang tersedia saat pemeriksaan, refresh dan login ulang Owner tambahan.
+Pengguna tidak memegang akun utama sehingga independensi logout belum
+terverifikasi. Pertahankan kedua akses, lewati 05 untuk pasangan ini.
+Verifikasi tersebut mendahului penggantian halaman Keuangan dengan React.
+
 ## 2. Audit baca-saja di SQL Editor
 
 1. Jalankan seluruh [01_audit_readonly.sql](01_audit_readonly.sql). Hasil JSON
    berisi tabel/view, kolom, constraint, indeks, kebijakan RLS, izin,
-   signature RPC, trigger, dan fingerprint definisi fungsi. Transaksi
+   signature RPC, trigger, serta fingerprint RPC dan fungsi privat terkait
+   akses bisnis (`owner_functions`). `definition_lf` menyamakan akhir baris
+   Windows dan Unix. Transaksi
    `READ ONLY` diakhiri `ROLLBACK`; tidak membuat objek sementara sekalipun.
 2. Bila tabel inventaris sesuai, jalankan seluruh
    [02_inventory_readonly.sql](02_inventory_readonly.sql). Hasil berisi jumlah
@@ -79,8 +136,9 @@ fungsi/kebijakan yang tidak dikenal secara otomatis.
 | Smart Import Tahap 4 lengkap | Pasang hanya Tahap 5 |
 | Tahap 5 lengkap | Periksa Operasional, pasang 6A hanya bila seluruh objeknya belum ada |
 | Tahap 6A lengkap | Periksa aset, pasang 6B hanya bila seluruh objeknya belum ada |
-| Tahap 6B lengkap | Tinjau hasil 01 versi 6C. Ajukan 6C hanya bila keempat tabel dan RPC baru belum ada |
-| Tahap 6C lengkap | Jangan mengulang migrasi. Lanjutkan penerimaan di bisnis uji |
+| Tahap 6B lengkap | Ajukan 6C hanya bila keempat tabel dan RPC Absensi belum ada |
+| Tahap 6C lengkap | Jika `business_members`, `owner_business()` dan `set_owner_access` belum ada, tinjau [prasyarat Multi-Owner](#9-multi-owner) |
+| Multi-Owner lengkap | Jangan mengulang migrasi. Lanjutkan pengujian dan pemberian akses dengan skrip 05 |
 | Sebagian objek ada, tipe/constraint/RPC berbeda | Susun migrasi tambahan khusus berdasarkan selisih aktual |
 
 Migrasi tambahan yang sudah tersedia:
@@ -93,11 +151,13 @@ Migrasi tambahan yang sudah tersedia:
 - [20261226000000_assets.sql](../migrations/20261226000000_assets.sql) — 6B,
   membutuhkan 6A lengkap. Sudah dipasang pemilik.
 - [20261226010000_host_attendance.sql](../migrations/20261226010000_host_attendance.sql)
-  — 6C, membutuhkan 6B lengkap. Belum dipasang di Cloud.
+  — 6C, terverifikasi di Cloud pada audit 27 Desember.
+- [20261227000000_multi_owner.sql](../migrations/20261227000000_multi_owner.sql)
+  — Multi-Owner, terverifikasi di Cloud pada audit 27 Desember.
 
 Transaksi inventaris Tahap 2 di repo identik dengan arsip HTML. Itu tidak
 membuktikan kondisi Cloud; jangan mengulang baseline/`02_bootstrap_owner.sql`
-pada bisnis lama. Migrasi Tahap 3–6C hanya untuk satu kali pemasangan.
+pada bisnis lama. Setiap migrasi hanya untuk satu kali pemasangan.
 Jalankan file yang diperlukan **sekali, utuh**, melalui SQL Editor setelah
 audit dan persetujuan perubahan. Setiap file mempunyai `BEGIN`/`COMMIT`.
 Tahap 5 mengisi metadata versi pada audit impor lama, tanpa menulis ulang
@@ -129,24 +189,28 @@ pemuatan data yang tidak tersedia.
 
 ### Login berhasil, tetapi bisnis tidak terlihat
 
-Supabase Auth dapat menerima akun yang belum memiliki bisnis. Kebijakan
-`flocktow_owner_read_business` hanya menampilkan baris dengan
-`businesses.owner_id = auth.uid()`. Akun lain bisa mendapat hasil kosong.
+Supabase Auth dapat menerima akun yang belum memiliki bisnis. Hingga 6C,
+akses memerlukan `businesses.owner_id = auth.uid()`. Sesudah migrasi
+Multi-Owner, akun tambahan dengan keanggotaan aktif juga mendapat akses.
 
 1. Periksa **Akun aktif** pada pesan kesalahan. Pilih **Masuk ulang sebagai
    Owner** dan gunakan akun yang terhubung ke bisnis. Aplikasi kembali ke
    menu semula. Bila koneksi terganggu, pilih **Coba Refresh Supabase**.
 2. Jika masih gagal, administrator proyek dapat menjalankan
    [04_owner_access_readonly.sql](04_owner_access_readonly.sql) di SQL Editor
-   segera setelah login. Skrip hanya mengembalikan `status_owner` lalu
-   menjalankan `ROLLBACK`. Ia menguji **login terakhir di seluruh proyek**;
-   login pengguna lain bisa memengaruhi hasilnya.
-3. `LOGIN_TERAKHIR_BUKAN_OWNER` berarti akun tersebut tidak memiliki bisnis.
+   dengan mengganti `null` pada `akun uuid := null;` dengan UID Auth dalam
+   tanda petik tunggal. Skrip mengembalikan `status_owner` lalu menjalankan
+   `ROLLBACK`. Bila dibiarkan `null`, ia menguji **login terakhir di seluruh
+   proyek**. Login pengguna lain bisa memengaruhi hasilnya. Jangan gunakan
+   urutan login untuk menentukan penerima akses.
+3. `AKUN_BUKAN_OWNER` atau `LOGIN_TERAKHIR_BUKAN_OWNER` berarti akun yang
+   diperiksa tidak terhubung ke bisnis. `AKUN_TIDAK_DITEMUKAN` berarti UID
+   tidak ditemukan di Auth. `BISNIS_GANDA` menandakan hubungan yang ambigu.
    Cocokkan `businesses.owner_id` dengan UID di **Authentication → Users**
    secara privat. Pada 26 Desember 2026, memilih akun yang sesuai memulihkan
    akses stok lama tanpa perubahan database.
-4. `AKSES_OK` berarti simulasi RLS untuk akun yang diperiksa bisa membaca
-   satu bisnis yang sesuai. Jika aplikasi tetap gagal, periksa sesi dan
+4. `AKSES_OK` (utama) atau `AKSES_OWNER_TAMBAHAN_OK` (tambahan) berarti
+   simulasi RLS bisa membaca satu bisnis yang sesuai. Jika aplikasi tetap gagal, periksa sesi dan
    proyek yang dikonfigurasi. Untuk `SELECT_DITOLAK`, `RLS_MENOLAK`,
    `RLS_NONAKTIF` atau `RLS_TIDAK_SESUAI`, tinjau izin dan policy di
    [audit 01](01_audit_readonly.sql) sebelum melakukan perubahan apa pun.
@@ -185,9 +249,16 @@ audit. Jangan menyalin UUID toko/produk atau contoh dari fixture lokal.
 - [x] Audit struktur/RLS/RPC melalui SQL Editor hingga 6B ditinjau.
 - [x] Saldo, produk dan buku mutasi sebelum/sesudah pemasangan 6B cocok.
 - [x] Objek hingga 6B tersedia setelah pemasangan oleh pemilik.
-- [ ] Audit 01/02 versi terkini, cadangan, persetujuan, migrasi 6C dan perbandingan ulang.
+- [x] GET terhadap 26 objek hingga 6C menolak akses anon.
+- [x] Audit 01/02 sebelum Multi-Owner: 6C cocok dan 15/15 nilai inventaris sama dengan 6B.
+- [x] Migrasi Multi-Owner terpasang, audit skema sesuai dan 15/15 nilai inventaris identik.
+- [x] `sale_retry` terpasang: hanya `write_sale` berubah, 15/15 nilai inventaris identik dan 27/27 objek menolak anon.
+- [x] Verifikasi UID Owner utama dan tambahan melalui skrip 04.
+- [x] Pengguna melaporkan data stok sama, seluruh menu terbuka, refresh dan login ulang Owner tambahan berhasil.
+- [ ] Periksa kedua sesi bersamaan: logout satu akun tidak mengakhiri sesi akun lainnya.
+- [ ] Tambah/cabut Owner pada bisnis uji, periksa akses per akun serta isolasi lintas bisnis.
 - [x] Pemilik mengonfirmasi login Owner dan stok lama tampil kembali di `/stok` pada proyek Cloud.
-- [ ] Verifikasi penyegaran sesi, logout, dan rincian produk serta mutasi terhadap HTML lama.
+- [ ] Verifikasi pembaruan token setelah kedaluwarsa dan cocokkan rincian produk serta mutasi terhadap HTML lama.
 - [ ] Bisnis uji Cloud dibuat dan isolasi Owner diuji.
 
 ## 6. Operasional · Tahap 6A
@@ -258,9 +329,9 @@ fixture sekali pakai; jangan jalankan pada proyek Cloud bersama.
 - [ ] Nonaktif keluar dari KPI aktif. Penghapusan terkonfirmasi mengeluarkan baris dari laporan dan mempertahankan audit.
 - [ ] Muat ulang, logout/login kembali, ekspor CSV, lalu cocokkan saldo inventaris dan mutasi dengan audit 02. Pastikan biaya operasional tetap.
 
-Laporan khusus aset tersedia dari kartu **Depresiasi / Tahun**. Dashboard,
-laba sidebar dan Keuangan masih memakai data demo. Penerimaan lintas modul
-menunggu 6D/6E dan pengujian pada bisnis uji.
+Laporan khusus aset tersedia dari kartu **Depresiasi / Tahun**. Bandingkan
+pembelian dan penyusutan dengan [Keuangan](#11-pemasukan--pengeluaran--tahap-6d)
+dan Dashboard pada rentang tanggal yang sama.
 
 ## 8. Absensi Host · Tahap 6C
 
@@ -269,18 +340,21 @@ Data host berupa profil kerja, tanpa akun Auth baru. Mode Host dibahas
 terpisah setelah pekerjaan Owner selesai. Tidak ada gaji atau biaya otomatis.
 
 1. Sebelum memasang migrasi, jalankan [audit 01](01_audit_readonly.sql)
-   versi `flocktow-cloud-6c` dan [audit 02](02_inventory_readonly.sql).
+   dan [audit 02](02_inventory_readonly.sql).
    Simpan ekspor sebelum/sesudah di luar Git. Tinjau potensi objek bernama
    sama; bila ada sebagian objek, hentikan dan susun perubahan sesuai kondisi.
-2. Setelah cadangan dan persetujuan pemilik, jalankan hanya
-   [migrasi 6C](../migrations/20261226010000_host_attendance.sql) satu kali.
+2. Bila seluruh objek Absensi belum tersedia, setelah cadangan dan
+   persetujuan pemilik jalankan [migrasi 6C](../migrations/20261226010000_host_attendance.sql)
+   satu kali. Lewati langkah ini jika audit menunjukkan 6C sudah lengkap.
    Tabel `hosts` dan `host_shifts` menyimpan satu profil dan jadwal per host.
    `host_attendance` merekam shift saat absensi dibuat; `host_attendance_changes`
    mencatat pelaku, waktu server, UUID permintaan dan nilai sebelum/sesudah.
-3. Ulangi 01, 02 dan `pnpm check:cloud`. Target 26 tabel/view, 14 RPC,
+3. Ulangi 01, 02 dan `pnpm check:cloud`. Target 6C: 26 tabel/view, 14 RPC,
    21 tabel dengan RLS dan 5 view `security_invoker`. Periksa konfigurasi
    fungsi, hak `authenticated` hanya SELECT pada empat tabel, dan penolakan
    akses anon. Cocokkan fingerprint inventaris selama transaksi lain dihentikan.
+   Pemeriksaan terbaru juga mencari `business_members`; 404 untuk satu
+   tabel ini masih diharapkan sebelum migrasi Multi-Owner.
 4. Verifikasi berikut hanya di bisnis uji terpisah yang sudah disetujui.
    [Tes pgTAP](../tests/attendance.sql) khusus data sekali pakai; jangan
    jalankan skrip itu di Cloud bersama.
@@ -297,3 +371,228 @@ proyek Cloud tetap perlu diperiksa secara terpisah.
 - [ ] Ubah jadwal dan nonaktifkan host. Shift lama tetap sama dan bisa dikoreksi. Buka ulang riwayat setelah logout/login.
 - [ ] Ulangi perintah identik dan coba dua sesi dengan versi sama. Pastikan hanya satu efek dan satu audit.
 - [ ] Periksa filter, seluruh halaman CSV, inventaris, pesanan, aset dan biaya setelah transaksi.
+
+## 9. Multi-Owner
+
+`businesses.owner_id` tetap menunjuk Owner utama. Setiap Owner tambahan
+menggunakan akunnya sendiri dan mendapat hak yang sama pada data bisnis
+yang sudah terhubung ke Supabase: stok, pesanan, impor, riwayat dan Undo,
+biaya, aset, jadwal serta absensi. **Satu akun hanya boleh terhubung ke satu
+bisnis aktif.** Aplikasi tidak menyediakan pemilih bisnis atau menu Kelola
+Owner. Keuangan, Dashboard dan laba sidebar tujuh menu membaca bisnis aktif.
+Marketing Campaign dan Ringkasan Marketing tetap memakai contoh lokal per akun.
+
+### Pemasangan satu kali oleh administrator
+
+Proyek Cloud Flocktow lama sudah melewati langkah 1–4. Kedua Owner sudah
+terhubung. Lewati 05 untuk pasangan ini.
+
+1. Pada proyek lama, hentikan sementara penulisan data dan simpan hasil
+   [01](01_audit_readonly.sql) dan [02](02_inventory_readonly.sql) di luar Git.
+   Pastikan 6C lengkap: 26 objek, 21 tabel dengan RLS, 22 policy, 5 view
+   `security_invoker`, 14 RPC. Periksa `owner_functions`: `write_sale` dan
+   `import_owner` harus ada. Cocokkan `definition_lf` ketujuh fungsi yang
+   akan diubah dengan nilai di bagian `rules` pada migrasi. Hentikan jika
+   skema berbeda atau Multi-Owner sudah terpasang sebagian.
+2. Setelah persetujuan pemilik dan cadangan, jalankan **hanya**
+   [20261227000000_multi_owner.sql](../migrations/20261227000000_multi_owner.sql)
+   utuh satu kali di SQL Editor. Migrasi membuat tabel keanggotaan kosong
+   dan memperbarui pemeriksaan hak akses dalam satu transaksi. Jika ada
+   galat, simpan pesannya dan tinjau audit ulang. Jangan melewati validasi,
+   menjalankan potongan akhir skrip, mengulang baseline atau mengubah `owner_id`.
+3. Jalankan ulang 01, 02 dan `pnpm check:cloud` dari `web/`. Target: 27 objek
+   menolak anon, 22 tabel dengan RLS, 23 policy dan 5 view `security_invoker`.
+   Dari 14 RPC publik, lima berubah: pembuatan produk, mutasi stok,
+   pengeluaran, aset, dan absensi. Sembilan lainnya memakai fungsi privat
+   `write_sale` atau `import_owner`. Seluruh 15 nilai audit inventaris harus
+   tetap sama selama tidak ada transaksi lain.
+4. Periksa `private_schema`: kedua izin `USAGE` tetap `false`. Dari empat
+   fungsi di `owner_functions`, hanya `owner_business()` memiliki
+   `owner_execute=true` untuk evaluasi RLS. `set_owner_access` memakai
+   `SECURITY INVOKER` dan tidak dapat dieksekusi oleh `anon` atau
+   `authenticated`. Akun aplikasi hanya dapat membaca keanggotaan aktifnya
+   sendiri. Pastikan [04](04_owner_access_readonly.sql) dengan UID Owner
+   utama menghasilkan `AKSES_OK` sebelum memberi akses tambahan.
+
+### Menambah atau mencabut akses dengan UID
+
+1. **Tambahkan akun melalui Supabase → Authentication → Users → Add user,
+   atau gunakan akun yang sudah tersedia.** Gunakan akun aktif dengan email
+   terkonfirmasi. Pembuatan akun dan login tidak memberikan hak Owner.
+2. Dari **Users**, salin UID Owner utama yang sudah melihat stok dan UID
+   akun tambahan. Periksa kembali akun tujuan karena akses mencakup seluruh
+   bisnis. Jangan menyimpan UID asli, email, kata sandi, atau token di Git.
+3. Buka [05_manage_owner.sql](05_manage_owner.sql) di SQL Editor. Pada
+   salinan di editor, ganti dua UUID nol: `p_primary_uid` dengan UID utama,
+   `p_member_uid` dengan UID tambahan. Pilih `p_action => 'tambah'`, lalu
+   jalankan. Hasil: `OWNER_DITAMBAHKAN` atau `SUDAH_AKTIF`. Ulangi untuk
+   setiap akun tambahan yang disetujui. Skrip menolak UID yang sama, Owner
+   utama bisnis lain dan akun yang sudah aktif di bisnis lain.
+4. Jalankan [04](04_owner_access_readonly.sql) dengan UID tambahan di
+   `akun uuid := '…';`. Pastikan hasilnya `AKSES_OWNER_TAMBAHAN_OK`.
+   Masuk di Next.js dengan akun tambahan dan cocokkan `/stok` dengan akun utama.
+5. **Untuk mencabut**, jalankan 05 dengan kedua UID yang sama dan
+   `p_action => 'cabut'`. Hasil: `AKSES_DICABUT` atau
+   `TIDAK_AKTIF_DI_BISNIS_INI`. Periksa 04 untuk masing-masing UID:
+   `AKUN_BUKAN_OWNER` untuk akun yang dicabut dan `AKSES_OK` untuk Owner
+   utama. Pencabutan menandai waktu `revoked_at`; akun Auth, riwayat, data
+   bisnis dan Owner lain tetap ada. Gunakan prosedur ini untuk menghentikan
+   akses. Referensi riwayat dapat mencegah penghapusan akun Auth.
+
+Permintaan baru memeriksa akses di server dan database meskipun sesi Auth
+masih aktif. Pencabutan tidak menghapus tampilan atau berkas yang telanjur
+diunduh. Muat ulang halaman untuk memperbarui tampilan. Catatan transaksi
+menggunakan UID pelaku. Draf impor dan penyelesaiannya hanya tersedia bagi
+pengunggah; setelah konfirmasi, Owner lain dapat melihat riwayat dan
+melakukan Undo sesuai pemeriksaan versi.
+
+### Penerimaan Cloud
+
+Lakukan uji tulis hanya pada bisnis sintetis yang disetujui. Gunakan
+profil browser terpisah, satu untuk setiap akun. Jika memerlukan bisnis
+sintetis, ikuti [bagian 5](#5-bisnis-uji-pada-proyek-yang-sama) untuk akun
+utama uji, lalu gunakan 05 untuk akun tambahannya.
+
+- [ ] Akun yang hanya terdaftar di Auth tidak dapat membaca data bisnis.
+- [x] Pengguna melaporkan kecocokan stok dengan akses Owner tambahan yang sudah aktif.
+- [ ] Dengan akun uji terpisah, cocokkan SKU, saldo dan mutasi di dua sesi. Akun dari bisnis lain tidak dapat membaca atau menulis data ini.
+- [ ] Uji perubahan dari dua akun, konflik versi, koreksi absensi dan audit. Periksa pelaku serta satu efek per transaksi.
+- [ ] Sesi impor yang belum selesai tetap privat. Verifikasi riwayat bersama, Undo dan saldo.
+- [ ] Cabut akses saat formulir terbuka. Pastikan simpan dan permintaan impor berikutnya ditolak. Owner utama tetap dapat bekerja.
+
+Simulasi PostgreSQL 17.5 di memori menghasilkan 274 kolom, 156 constraint,
+62 indeks dan 15 nilai audit 02 yang identik sebelum dan sesudah upgrade.
+[Tes Multi-Owner](../tests/multi_owner.sql) memakai akun dan transaksi
+sintetis untuk database sekali pakai. **Jangan menjalankan tes ini di Cloud.**
+
+## 10. Retry Penjualan dan uji transaksi
+
+### Migrasi satu kali
+
+1. Pada proyek lama, hentikan sementara transaksi, siapkan cadangan dan simpan
+   ekspor [01](01_audit_readonly.sql) dan [02](02_inventory_readonly.sql) di luar Git.
+   Periksa `owner_functions` → `write_sale` → `definition_lf` di hasil 01:
+   - `b3fda0815d0dca21778cebf58a7c9aba`: sesuai audit Multi-Owner, lanjut ke langkah 2.
+   - `ae66ede6e6aa424b64e968e1c682c6fd`: perbaikan sudah ada, lewati langkah 2.
+   - Nilai lain atau fungsi hilang: hentikan dan tinjau perbedaannya.
+2. Setelah persetujuan, administrator menjalankan **hanya**
+   [20261227010000_sale_retry.sql](../migrations/20261227010000_sale_retry.sql)
+   utuh di SQL Editor. Jangan ulangi baseline, 6C atau Multi-Owner. Migrasi
+   mengubah fungsi privat tanpa menulis ulang data atau mengganti nomor pesanan.
+3. Ulangi 01, 02 dan `pnpm check:cloud` dari `web/` sebelum transaksi lain.
+   Pastikan hanya definisi `write_sale` yang berubah ke nilai kedua, izin tetap,
+   14 RPC publik identik, 27/27 objek menolak anon dan 15 nilai inventaris sama.
+   GET anonim saja tidak memeriksa definisi fungsi.
+
+### Uji 06 di SQL Editor
+
+Skrip 06 **menulis sementara** dan membatalkan perubahan pada akhir uji.
+Gunakan hanya setelah persetujuan untuk bisnis sintetis. Akun Auth serta
+bisnis yang dibuat melalui 03 tetap ada. Jangan gunakan UID bisnis pemilik.
+
+1. **Kedua Owner sudah terhubung:** pertahankan akses, lewati 05. Periksa
+   [04](04_owner_access_readonly.sql) dengan UID eksplisit: utama `AKSES_OK`,
+   tambahan `AKSES_OWNER_TAMBAHAN_OK`. Pastikan keduanya melihat SKU dan
+   mutasi yang sama di `/stok`. Jika mereka terhubung ke bisnis pemilik,
+   cukup lakukan pemeriksaan baca-saja ini. Uji tulis memerlukan bisnis
+   `Flocktow Development (sintetis)` milik `flocktow-dev@example.invalid`
+   dari [03](#5-bisnis-uji-pada-proyek-yang-sama). Kedua akun uji harus aktif
+   dan terkonfirmasi.
+2. Pada salinan [06_test_owner_transactions_rollback.sql](06_test_owner_transactions_rollback.sql)
+   di SQL Editor, isi `utama` dan `tambahan` dengan UID uji dalam tanda petik.
+   Jalankan seluruh skrip. Skrip memeriksa bisnis, menjalankan RPC dengan
+   peran `authenticated`, memeriksa penjualan dan stok,
+   biaya Rp100.000, aset Rp3.750, absensi lintas tengah malam, koreksi, pelaku
+   audit dan pembatalan pesanan. Hasil: `UJI_OWNER_AKTIF_OK`.
+   Keanggotaan aktif tidak diubah dan pencabutan tidak diuji pada pasangan ini.
+3. Ulangi 04 dan cocokkan status dengan langkah 1. Jika gagal, hentikan dan
+   simpan hanya pesan yang sudah dibersihkan dari UID dan data pribadi.
+
+**Uji pencabutan opsional:** gunakan UID akun khusus terkonfirmasi
+`flocktow-member@example.invalid` yang belum terhubung ke bisnis mana pun
+(`AKUN_BUKAN_OWNER` pada 04). Hanya untuk akun ini, 06 juga memberi dan
+mencabut akses sementara, lalu memeriksa penolakan baca dan RPC. Harapkan
+`UJI_OWNER_TRANSAKSI_OK` dan hasil 04 tetap `AKUN_BUKAN_OWNER` sesudahnya.
+
+### Dua sesi nyata
+
+Uji 06 menyimulasikan klaim dalam **satu** transaksi. Untuk memeriksa login,
+akses lintas bisnis, transaksi bersamaan dan sesi lama, lanjutkan di browser:
+
+- Gunakan dua Owner uji aktif dalam profil browser terpisah. [05](#menambah-atau-mencabut-akses-dengan-uid)
+  hanya diperlukan jika ingin menghubungkan akun uji tambahan yang disetujui.
+  Cocokkan `/stok` dan uji [penerimaan Multi-Owner](#penerimaan-cloud).
+- Di bisnis sintetis buat SKU baru dengan stok 5. Dari kedua akun, simpan
+  dua penjualan **berbeda** masing-masing 4 unit secara bersamaan. Harus ada
+  satu pesanan selesai, satu penolakan stok, satu mutasi −4 dan saldo 1.
+  Batalkan pesanan yang sama dari dua sesi; saldo kembali ke 5 hanya sekali.
+  Dua formulir baru memakai UUID berbeda. Uji UUID identik tersedia di
+  [Playwright terisolasi](../../web/tests/sales.supabase.ts), jangan arahkan ke Cloud.
+- Periksa [Operasional](#6-operasional--tahap-6a), [Investasi](#7-investasi--aset--tahap-6b)
+  dan [Absensi](#8-absensi-host--tahap-6c), termasuk edit versi lama,
+  laporan, login ulang dan ekspor. Cocokkan hasil di [Keuangan](#11-pemasukan--pengeluaran--tahap-6d).
+  Uji isolasi dengan akun bisnis uji lain.
+- Khusus akun uji yang disetujui untuk pencabutan, cabut lewat 05 ketika
+  formulir terbuka. Pertahankan akses kedua Owner yang ada. Simpan harus
+  ditolak. Verifikasi 04: `AKUN_BUKAN_OWNER` dan `AKSES_OK` untuk utama.
+  Transaksi browser tersimpan di bisnis uji; 06 tidak membersihkannya.
+
+## 11. Pemasukan & Pengeluaran · Tahap 6D
+
+`/keuangan` hanya membaca. **Tidak ada migrasi atau pengaturan Owner baru
+untuk 6D.** Gunakan skema yang sudah terverifikasi, termasuk RLS dan akses
+kedua Owner. `pnpm check:cloud` kembali lulus pada 27 Desember: proyek
+sesuai HTML inventaris, Auth tersedia dan 27/27 objek menolak anon dengan
+401. Ekspor audit 01 memuat 80/80 kolom pada sepuluh tabel dan view yang
+dipakai untuk akses Owner dan pembacaan laporan 6D. Pemeriksaan struktur
+dan GET anonim belum memverifikasi hasil laporan dengan sesi Owner.
+
+**Pemeriksaan baca-saja di aplikasi.** Sesudah login, pilih rentang tanggal
+yang sama di setiap modul. Bandingkan omzet dan HPP dengan Penjualan,
+operasional dengan total pengeluaran, serta depresiasi dengan laporan aset.
+Di Arus Kas pastikan saldo awal + kas masuk − kas keluar = saldo akhir.
+Saldo awal berasal dari mutasi sebelumnya, mulai dari Rp0. Saldo stok pada
+audit 02 tidak menjadi saldo kas. Jangan memasukkan saldo atau transaksi
+dummy dari HTML lama. Pastikan laporan kosong pada bisnis tanpa transaksi
+dan tidak ada angka demo saat permintaan gagal.
+
+**Penerimaan transaksi Cloud masih terbuka.** Gunakan hanya bisnis sintetis
+tersendiri yang disetujui. Perubahan lewat UI tersimpan. Skenario berikut
+tidak menggunakan bisnis pemilik dan tidak bergantung pada hasil sementara
+skrip 06 yang sudah di-rollback.
+
+- [ ] Uji dua Owner bisnis uji di profil browser terpisah. Setelah refresh, cocokkan laporan, periode dan CSV. Uji penolakan akses dengan akun bisnis lain dan pencabutan khusus akun uji.
+- [ ] Penjualan selesai Rp50.000 dengan HPP Rp25.000 dan fee Rp2.000: laba sebelum beban lain Rp23.000. Belum lunas: kas Rp0. Sesudah lunas: masuk Rp50.000, keluar Rp2.000. Batalkan lalu cek laporan dan kompensasi stok satu kali.
+- [ ] Biaya Rp100.000 belum dibayar mengurangi laba; setelah dilunasi juga mengurangi kas. Pembelian aset Rp3.750 pada contoh 6B mengurangi kas sekali, hanya Rp10 per hari membebani laba selama umur aset.
+- [ ] Pada bisnis uji yang memiliki katalog dan HPP acuan, uji pencairan sebelum pesanan, pesanan sebelum pencairan, iklan, retur, koreksi unit dan Undo. Empat XLSX saja pada 1–19 Desember 2026: masuk Rp2.918.115, keluar Rp2.000, neto Rp2.916.115, laba sebelum operasional dan penyusutan Rp980.115. Impor historis, membuka laporan dan ekspor CSV tidak mengubah stok.
+- [ ] Uji penyesuaian pada bulan berikutnya, saldo antarbulan dan ekspor dengan filter. Periksa kegagalan baca menutup laporan dan menonaktifkan ekspor. Setelah koneksi atau akses dipulihkan, muat ulang dan cocokkan kembali.
+
+## 12. Dashboard dan rekonsiliasi laba · Tahap 6E
+
+Dashboard dan laba sidebar hanya membaca. **Tidak ada SQL yang perlu
+dijalankan untuk 6E.** Pertahankan kedua Owner, stok dan transaksi saat ini.
+Pada 27 Desember 2026, `pnpm check:cloud` kembali memeriksa proyek dan Auth
+dengan GET. Akses anonim ditolak pada 27/27 objek (HTTP 401). Hasil ini
+belum memverifikasi pembacaan dengan sesi Owner.
+
+**Penerimaan baca-saja yang masih terbuka:**
+
+- [ ] Masuk dengan akun Owner yang tersedia. Pilih **Rentang custom**. Buka
+  kartu **Laba Bersih** di Dashboard. Cocokkan omzet, HPP, biaya platform,
+  operasional, penyusutan dan laba dengan **Keuangan → Profitabilitas**.
+  Cocokkan saldo awal, masuk, keluar dan saldo akhir dengan **Arus Kas**.
+- [ ] Periksa laba dan tanggal sidebar ketujuh menu. Untuk bisnis tanpa
+  transaksi keuangan, hasilnya Rp0. Nilai stok tidak menjadi laba atau kas.
+  Marketing Campaign dan Ringkasan Marketing tetap menampilkan contoh lokal
+  pada periode contoh. Keduanya tidak memengaruhi perhitungan bisnis.
+- [ ] Periksa notifikasi stok, pesanan dan keterlambatan hari ini. Bila ada
+  produk terjual, cocokkan detail dan mutasinya dengan Data Stok tanpa
+  menyimpan perubahan. Ulangi setelah refresh dan login ulang.
+- [ ] Setelah kedua sesi tersedia, bandingkan angka di profil browser
+  terpisah pada rentang yang sama dan verifikasi independensi logout.
+
+**Khusus bisnis sintetis terpisah yang disetujui:** ulangi [uji transaksi
+6D](#11-pemasukan--pengeluaran--tahap-6d) sambil membuka Dashboard di tab
+lain. Periksa pembaruan setelah transaksi, koreksi retur, impor dan Undo.
+Uji penolakan data lintas bisnis serta pencabutan hanya pada akun uji.
+Jangan mengubah akses kedua Owner bisnis pemilik.

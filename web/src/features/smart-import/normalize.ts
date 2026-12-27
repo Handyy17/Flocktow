@@ -1,13 +1,14 @@
 import { clean, groups, norm, required, titles, type Field, type Row, type Sheet } from "./detect";
 import { cents, reconcile, sum } from "./finance";
+import { ImportError } from "./error";
 import { costs, entry, entryKey, orderKey, type Entry, type ImportData, type MarketOrder, type Settlement } from "./schema";
 import type { StockProduct } from "../inventory/model";
 
 export type Choice = { id?: string; cost?: string };
 export type Choices = Map<string, Choice>;
 const blank = (v: unknown) => !clean(v) || /^(-|—|n\/a|null)$/i.test(clean(v));
-const fail = (message: string): never => { throw Error(message); };
-const message = (e: unknown) => e instanceof Error ? e.message : "Data tidak valid.";
+const fail = (message: string): never => { throw new ImportError(message); };
+const message = (e: unknown) => e instanceof ImportError ? e.message : "Periksa isi dan format laporan.";
 function amount(value: unknown) {
   if (blank(value)) return 0;
   let s = clean(value).replace(/rp\.?|idr|\s/gi, "").replace(/−/g, "-").replace(/^\((.*)\)$/, "-$1");

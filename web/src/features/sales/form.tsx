@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Dialog } from "@/components/dialog";
 import { Icon } from "@/components/icon";
 import { useWorkspace } from "@/components/workspace";
+import { Alert } from "@/components/ui/alert";
 import { platforms } from "@/features/dashboard/model";
 import type { StockProduct } from "@/features/inventory/model";
 import { money, percent } from "@/lib/format";
@@ -73,7 +74,8 @@ export function OrderForm({ sale, products, busy, close, save, cancel }: {
   sale?: Sale; products: StockProduct[]; busy: boolean; close: () => void;
   save: (input: unknown, message: string) => void; cancel: (sale: Sale) => void;
 }) {
-  const { currentDay, toast } = useWorkspace();
+  const { currentDay } = useWorkspace();
+  const [error, setError] = useState("");
   const first = products.find(p => p.active);
   // One key per open form, including a retry after a lost response.
   const [request] = useState(() => crypto.randomUUID());
@@ -89,15 +91,17 @@ export function OrderForm({ sale, products, busy, close, save, cancel }: {
   })) };
   const preview = totals(basket);
   function remove(row: Row) {
-    if (rows.length === 1) return toast("Pesanan harus memiliki minimal satu baris produk.", true);
+    if (rows.length === 1) return setError("Pesanan harus memiliki minimal satu baris produk.");
+    setError("");
     setRows(rows.filter(item => item !== row));
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    setError("");
     const fields = new FormData(event.currentTarget);
     if (sale && fields.get("state") === "Batal") return cancel(sale);
-    if (preview.revenue < 0) return toast("Diskon tidak boleh melebihi subtotal, biaya tidak boleh negatif.", true);
+    if (preview.revenue < 0) return setError("Diskon tidak boleh melebihi subtotal, biaya tidak boleh negatif.");
     const order = { ...basket, date: fields.get("date"), customer: fields.get("customer"), platform: fields.get("platform"),
       state: fields.get("state"), shipStatus: fields.get("shipStatus"), payStatus: fields.get("payStatus"),
       method: fields.get("method"), notes: fields.get("notes") };
@@ -109,7 +113,8 @@ export function OrderForm({ sale, products, busy, close, save, cancel }: {
       <button className="btn" type="button" onClick={close} disabled={busy}>Batal</button>
       <button className="btn primary" type="submit" form="orderForm" disabled={busy}><Icon name="check" size={15} /> Simpan</button>
     </>}>
-      <form id="orderForm" onSubmit={submit} aria-busy={busy} inert={busy}>
+      <form id="orderForm" onSubmit={submit} onChange={() => { if (error) setError(""); }} aria-busy={busy} inert={busy}>
+        {error && <Alert variant="destructive" style={{ marginBottom: 12 }}>{error}</Alert>}
         <div className="form-grid">
           <div className="form-group"><label htmlFor="f_date">Tanggal *</label>
             <input id="f_date" className="field" name="date" type="date" required defaultValue={sale?.date ?? currentDay} /></div>

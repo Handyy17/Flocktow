@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { confirmation, toastMessage } from "./feedback";
 import { readFile, unlink, writeFile } from "node:fs/promises";
 import { browserClient } from "../src/lib/supabase/browser";
 import { configuration } from "../src/lib/supabase/config";
@@ -78,18 +79,18 @@ test("Tanpa bisnis tidak ada katalog atau pesanan demo", async ({ page }) => {
   await expect(page.locator(".tbl, .metric, #orderForm")).toHaveCount(0);
 });
 
-test("Tanpa produk aktif, kedua tombol tambah menolak katalog demo dan riwayat tetap terbaca", async ({ page }) => {
+test("Tanpa produk aktif, tombol tambah menolak katalog demo dan riwayat tetap terbaca", async ({ page }) => {
   const client = await api();
   const { data, error } = await client.from("products").update({ is_active: false })
     .eq("business_id", business).eq("is_active", true).select("id");
   if (error) throw error;
   try {
     await login(page);
-    for (const parent of [".topbar", ".toolbar"]) {
-      await page.locator(parent).getByText("Tambah Penjualan").click();
-      await expect(page.locator(".toast.err").last()).toContainText("Tambahkan produk aktif di Data Stok");
-      await expect(page.locator("#orderForm")).toHaveCount(0);
-    }
+    const add = page.getByRole("button", { name: "Tambah Penjualan", exact: true });
+    await expect(add).toHaveCount(1);
+    await add.click();
+    await expect(toastMessage(page, "error")).toContainText("Tambahkan produk aktif di Data Stok");
+    await expect(page.locator("#orderForm")).toHaveCount(0);
     await page.getByText("ORD-1111111111114111").click();
     await expect(page.getByRole("dialog")).toContainText("HPP Rp32.000/unit");
     await page.getByRole("dialog").getByText("Edit").click();
@@ -117,7 +118,7 @@ test("Gangguan katalog saat simpan memblokir transaksi dan memulihkan daftar", a
   } finally {
     await unlink(marker!);
   }
-  await page.getByText("Coba Refresh Supabase").click();
+  await page.getByText("Coba lagi").click();
   await expect(page.locator(".pager")).toContainText("dari 2 data");
   expect((await (await api()).from("sales_orders").select("id").eq("customer", "Test outage")).data).toEqual([]);
 });
@@ -172,7 +173,7 @@ test("Pratinjau impor dan Undo tetap lokal untuk Owner yang masuk", async ({ pag
   await page.locator("#siConfirm").click();
   await expect(page.locator(".siSummary")).toContainText("24 pesanan");
   expect(await snapshot()).toEqual(before);
-  await page.locator(".topbar").getByText(/Kembali ke Penjualan Supabase/).click();
+  await page.locator(".topbar").getByText(/Kembali ke Penjualan/).click();
   await expect(page.locator(".pager")).toContainText("dari 2 data");
   await page.getByText("Riwayat Import", { exact: true }).click();
   await page.locator('[data-action="undoImport"]').click();
@@ -241,11 +242,11 @@ test("Katalog bersama, pesanan multi-produk, HPP historis, edit, status, pembata
   await form.getByLabel("Qty").last().fill("3");
   await form.getByLabel("Diskon Order").fill("999999");
   await save.click();
-  await expect(page.locator(".toast.err").last()).toContainText("Diskon tidak boleh");
+  await expect(form.getByRole("alert")).toContainText("Diskon tidak boleh");
   await form.getByLabel("Diskon Order").fill("1000");
   await form.getByLabel("Biaya Platform").fill("3000");
   await save.click();
-  await expect(page.locator(".toast.err").last()).toContainText("Stok FLK-0002 tidak mencukupi");
+  await expect(toastMessage(page, "error").filter({ hasText: "Stok FLK-0002 tidak mencukupi" })).toBeVisible();
   expect((await orders()).data).toEqual([]);
   expect(await products()).toEqual([9, 2, 0]);
   await form.getByLabel("Qty").last().fill("1");
@@ -297,11 +298,11 @@ test("Katalog bersama, pesanan multi-produk, HPP historis, edit, status, pembata
   const edited = (await orders()).data![0];
   expect(edited).toMatchObject({ version: 4, ship_status: "Dikirim", pay_status: "Belum Lunas" });
   expect(edited.items.find(i => i.sku === "FLK-0001")).toMatchObject({ qty: 3, name: "Basic Tee", unit_cost: 32000 });
-  page.once("dialog", d => d.dismiss());
   await row.getByTitle("Batalkan pesanan").click();
+  await confirmation(page).getByRole("button", { name: "Batal", exact: true }).click();
   await expect(row).toBeVisible();
-  page.once("dialog", d => d.accept());
   await row.getByTitle("Batalkan pesanan").click();
+  await confirmation(page).getByRole("button", { name: "Batalkan Pesanan", exact: true }).click();
   await expect(row).toHaveCount(0);
   await page.getByLabel("Semua status").selectOption("Batal");
   await expect(row).toBeVisible();
@@ -319,7 +320,7 @@ test("Draft dapat dibuka lagi, diselesaikan dan dibatalkan dari form", async ({ 
   const before = await balance();
   await prepare(page, "dark");
   await login(page);
-  await page.locator(".toolbar").getByText("Tambah Penjualan").click();
+  await page.getByRole("button", { name: "Tambah Penjualan", exact: true }).click();
   const save = page.getByText("Simpan", { exact: true });
   await page.locator("#f_customer").fill("Draft uji");
   await page.locator("#f_state").selectOption("Draft");
@@ -339,8 +340,8 @@ test("Draft dapat dibuka lagi, diselesaikan dan dibatalkan dari form", async ({ 
   expect(await balance()).toBe(before! - 1);
   await row.getByTitle("Edit").click();
   await page.locator("#f_state").selectOption("Batal");
-  page.once("dialog", d => d.accept());
   await save.click();
+  await confirmation(page).getByRole("button", { name: "Batalkan Pesanan", exact: true }).click();
   await expect(page.locator("#orderForm")).toHaveCount(0);
   await expect(row).toHaveCount(0);
   expect(await balance()).toBe(before);
@@ -362,7 +363,7 @@ test("Respons RPC hilang setelah simpan: mengulang pada form yang sama tidak men
   await writeFile(marker!, "", { flag: "wx" });
   try {
     await save.click();
-    await expect(page.locator(".toast.err")).toContainText("belum dapat dikonfirmasi");
+    await expect(toastMessage(page, "error")).toContainText("belum dapat dikonfirmasi");
   } finally {
     await unlink(marker!);
   }
@@ -399,13 +400,13 @@ test("Edit dan pembatalan dari tab lama tidak menimpa perubahan status di tab la
   await other.close();
   const save = page.getByText("Simpan", { exact: true });
   await save.click();
-  await expect(page.locator(".toast.err")).toContainText("Pesanan telah berubah");
+  await expect(toastMessage(page, "error")).toContainText("Pesanan telah berubah");
   // Verify the next notification independently of the first toast's lifetime.
-  await expect(page.locator(".toast.err")).toHaveCount(0, { timeout: 6500 });
+  await expect(toastMessage(page, "error")).toHaveCount(0, { timeout: 6500 });
   await page.locator("#f_state").selectOption("Batal");
-  page.once("dialog", d => d.accept());
   await save.click();
-  await expect(page.locator(".toast.err")).toContainText("Pesanan telah berubah");
+  await confirmation(page).getByRole("button", { name: "Batalkan Pesanan", exact: true }).click();
+  await expect(toastMessage(page, "error")).toContainText("Pesanan telah berubah");
   await page.reload();
   await expect(row.getByLabel("Status pengiriman")).toHaveValue("Belum Dikirim");
   expect((await read()).data).toEqual({ state: "Selesai", version: 2, ship_status: "Belum Dikirim", items: [{ qty: 1 }] });
@@ -500,4 +501,44 @@ test("Pagination, pengurutan dan ekspor seluruh hasil filter pada katalog aktif"
   expect((await readFile(await download.path(), "utf8")).split("\r\n")).toHaveLength(12);
   await page.getByRole("searchbox").fill("Halaman 8");
   await expect(page.locator(".pager")).toContainText("1–1 dari 1 data");
+});
+
+test("Retry serentak berulang berbagi satu efek per UUID dan terikat pada Owner pembuat", async () => {
+  const owners = await Promise.all([api(), api("sales-member")]);
+  const actors = await Promise.all(owners.map(async client => (await client.auth.getUser()).data.user!.id));
+  expect(actors[0]).not.toBe(actors[1]);
+  const rounds = 32;
+  const { data: productId, error } = await owners[0].rpc("flocktow_create_product", {
+    p_business_id: business, p_sku: `RETRY-${crypto.randomUUID()}`, p_name: "Retry dua Owner",
+    p_initial_stock: rounds + 1, p_cost_price: 24000,
+  });
+  if (error) throw error;
+  const order = { date: "2026-12-20", customer: "Uji retry", platform: "Offline", state: "Selesai", method: "Tunai",
+    discount: 0, fee: 0, notes: "", shipStatus: "Dikirim", payStatus: "Lunas",
+    items: [{ productId, expectedCost: 24000, price: 44000, qty: 1 }] };
+  const expected = new Map<string, string>();
+  for (let i = 0; i <= rounds; i++) {
+    const request = { p_business_id: business, p_request_id: crypto.randomUUID(), p_order: order };
+    // The last pair deliberately uses the same UUID from two different accounts.
+    const pair = i === rounds ? owners : [owners[i % 2], owners[i % 2]];
+    const results = await Promise.all(pair.map(client => client.rpc("flocktow_create_sale", request)));
+    const winner = results.findIndex(r => r.data !== null);
+    if (i === rounds) {
+      expect(results.filter(r => r.data)).toHaveLength(1);
+      expect(results[1 - winner].error).toMatchObject({ code: "P0001", message: "Permintaan ini sudah dipakai untuk pesanan berbeda." });
+    } else {
+      expect(results.map(r => r.error)).toEqual([null, null]);
+      expect(results[0].data).toBe(results[1].data);
+    }
+    expected.set(results[winner].data!, actors[i === rounds ? winner : i % 2]);
+  }
+  expect(expected.size).toBe(rounds + 1);
+  for (const client of owners) {
+    const orders = await client.from("sales_orders").select("id,created_by").in("id", [...expected.keys()]);
+    expect(new Map(orders.data?.map(row => [row.id, row.created_by]))).toEqual(expected);
+    expect((await client.from("products").select("stock_qty").eq("id", productId).single()).data?.stock_qty).toBe(0);
+  }
+  const moves = await owners[0].from("stock_movements").select("actor_id,qty_delta").eq("product_id", productId).eq("movement_type", "sale");
+  expect(moves.data?.map(m => m.qty_delta)).toEqual(Array(rounds + 1).fill(-1));
+  expect(moves.data?.map(m => m.actor_id).sort()).toEqual([...expected.values()].sort());
 });

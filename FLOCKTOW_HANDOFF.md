@@ -8,11 +8,15 @@
 
 **Keputusan infrastruktur · 23 Desember 2026** — Development localhost dan deployment memakai **proyek Supabase Cloud lama yang sama** dengan HTML inventaris. Docker, WSL dan Supabase/PostgreSQL lokal bukan prasyarat. Gunakan akun/bisnis sintetis terpisah pada proyek itu untuk uji transaksi. Ikuti [audit dan peralihan Cloud](supabase/cloud/README.md). Jangan menjalankan seed, reset atau bootstrap Owner lama di proyek bersama.
 
-**Titik lanjut · 26 Desember 2026** — Aplikasi 6.0/6A ada di `d491f58`, skrip Supabase di `1d7ae41`, aset logo di `0f46608`, [branding 6A.1](web/README.md#verifikasi-tahap-6a1) di `b1a1f22` dan [Investasi & Aset](web/src/features/assets/) di `cd3e438`. [Tahap 6C](web/README.md#absensi-host--tahap-6c) menambahkan `/absensi` di mode Supabase untuk **Admin/Owner**. Mode Host ditunda untuk perencanaan terpisah setelah pekerjaan Owner selesai. Dashboard, laba sidebar dan Keuangan masih demo. Modul Owner berikutnya: **6D · Pemasukan & Pengeluaran**.
+**Titik lanjut · 27 Desember 2026** — Aplikasi 6.0/6A ada di `d491f58`, skrip Supabase di `1d7ae41`, aset logo di `0f46608`, [branding 6A.1](web/README.md#verifikasi-tahap-6a1) di `b1a1f22`, [Investasi & Aset](web/src/features/assets/) di `cd3e438`, [Absensi Admin/Owner](web/README.md#absensi-host--tahap-6c) di `978368a`, favicon di `a37195e`, komponen bersama 6C.1 di `df355aa` dan [Keuangan 6D](web/README.md#pemasukan--pengeluaran--tahap-6d) di `9fb2bb9`. [Dashboard 6E](web/README.md#dashboard-dan-rekonsiliasi-laba--tahap-6e) dan laba sidebar tujuh menu Owner memakai perhitungan Keuangan. Buka **Dashboard → Laba Bersih** untuk rincian laba dan kas. **Marketing Campaign dan Ringkasan Marketing tetap memakai data dummy lokal** sesuai arahan pengguna. Mode Host ditunda hingga pekerjaan Owner selesai.
 
-**Penerimaan Cloud.** Pemilik sudah memasang 6B. Hasil audit 01 pascamigrasi: 22/22 tabel dan view, 13/13 fingerprint RPC cocok. Seluruh 15 nilai audit inventaris 02 sama dengan kondisi awal. GET sebelum 6C: 22 objek menolak anon (401), empat tabel absensi belum tersedia di API (404 / `PGRST205`). Lanjutkan [audit versi 6C](supabase/cloud/README.md#8-absensi-host--tahap-6c) dan simpan hasil di luar Git. Migrasi Cloud dan pembuatan bisnis uji memerlukan persetujuan pemilik.
+**Penerimaan Cloud.** [Audit SQL Editor 27 Desember](supabase/cloud/README.md#1-pemeriksaan-yang-sudah-dilakukan) setelah `sale_retry` cocok: hanya definisi privat `write_sale` berubah dibanding `df355aa`. Seluruh 15 nilai inventaris identik dan GET menolak anon pada 27/27 objek. Jangan mengulang migrasi 6C, Multi-Owner atau `sale_retry`. Pengguna melaporkan hasil 04: `AKSES_OK` untuk Owner utama dan `AKSES_OWNER_TAMBAHAN_OK` untuk Owner tambahan. Stok cocok, semua menu saat itu bisa dibuka, refresh dan login ulang Owner tambahan berhasil. Pertahankan kedua akses dan lewati 05. Pengguna hanya memegang akun tambahan; independensi logout Owner utama belum diuji. Pengembangan dapat dilanjutkan. Audit 02 mencatat satu bisnis. Tunggu bisnis sintetis terpisah untuk [skrip 06 dan uji transaksi](supabase/cloud/README.md#10-retry-penjualan-dan-uji-transaksi).
 
-**Akses Owner.** Pemilik mengonfirmasi stok lama tampil kembali di `/stok` setelah berganti ke akun yang sesuai dengan `businesses.owner_id`. Akun sebelumnya berhasil login tetapi tidak memiliki bisnis. [Panduan pemulihan](supabase/cloud/README.md#login-berhasil-tetapi-bisnis-tidak-terlihat) dan tombol **Masuk ulang sebagai Owner** tersedia. [Sembilan tes browser](web/tests/owner-access.spec.ts) dengan akun sintetis lulus, termasuk pergantian akun dan pencegahan penyimpanan dari formulir lama. Tidak ada perubahan kepemilikan, policy atau stok.
+**Data lama dan rilis.** Pengguna mengonfirmasi data `localStorage` HTML lama adalah dummy. Biarkan tetap di browser. Pertahankan HTML dan empat XLSX sebagai acuan. Akun, keanggotaan, transaksi, produk, saldo stok, mutasi, RLS dan RPC tetap di proyek Cloud yang sama. Pengguna menangani commit, push, administrasi Cloud dan deployment secara manual.
+
+**Akses Owner.** Pemilik sudah mengonfirmasi stok lama tampil di `/stok` dengan akun `businesses.owner_id`. Pertahankan Owner utama. [Multi-Owner](supabase/cloud/README.md#9-multi-owner) memakai akun baru atau yang sudah ada di **Supabase → Authentication → Users** serta [skrip 05](supabase/cloud/05_manage_owner.sql) di SQL Editor administrator dengan UID utama dan UID tambahan. Login tidak memberi akses otomatis. Satu akun aktif di satu bisnis, tanpa menu Kelola Owner. Gunakan `ownerBusiness()` di Next.js dan `flocktow_private.owner_business()` pada RLS/RPC modul baru; pelaku tetap `auth.uid()`. [Audit 04](supabase/cloud/04_owner_access_readonly.sql) dapat memeriksa UID tertentu. Skrip 03 khusus penyiapan bisnis uji terpisah.
+
+**Pembaruan 6F.** [Login dan bahasa antarmuka](web/README.md#login-dan-bahasa-antarmuka--tahap-6f) mengikuti dua mockup login. Wave, Bars dan Galaxy memakai Canvas lokal. Marketing Campaign dan Ringkasan Marketing menyebutkan penyimpanan data contoh di browser. Alur transaksi, akses Owner dan skema Cloud tetap sama. Tahap 7 menunggu arahan pengguna.
 
 ## 1. Mulai di OpenCode
 
@@ -53,7 +57,7 @@ Di PowerShell, gunakan `Get-FileHash -Algorithm SHA256 -Path .\index.html`. Peru
 
 </details>
 
-## 2. Kondisi proyek yang terverifikasi dari kode
+## 2. Kondisi awal HTML dan SQL di ZIP
 
 - Frontend berupa HTML, CSS, dan JavaScript dalam satu berkas. Supabase JS v2 dimuat melalui CDN. Login menggunakan email dan kata sandi.
 - Versi ZIP memuat bisnis milik akun aktif, produk, dan mutasi ke `liveStock`. Form produk memakai RPC untuk membuat produk dan memperbarui atribut master melalui tabel. Perubahan jumlah stok memakai RPC khusus.
@@ -170,7 +174,7 @@ Gunakan batasan unik untuk transaksi marketplace berdasarkan bisnis, toko, platf
 
 ## 6. UI/UX yang harus dipertahankan
 
-Gunakan HTML stok dari ZIP sebagai acuan login, kerangka aplikasi, dan Data Stok. Gunakan HTML Smart Import untuk halaman Penjualan beserta detail pesanan, pratinjau, riwayat, dan Undo. Bila repo memiliki perubahan visual yang lebih baru, catat selisih sebelum mengganti komponennya.
+Gunakan HTML stok dari ZIP sebagai acuan kerangka aplikasi dan Data Stok. Sejak 6F, desain login mengikuti [mockup pertama](references/Flocktow-Login-Animations1.html), kecuali Bars yang mengikuti Grafik 3D dari [mockup kedua](references/Flocktow-Login-Animations2.html). Gunakan HTML Smart Import untuk halaman Penjualan beserta detail pesanan, pratinjau, riwayat, dan Undo. Bila repo memiliki perubahan visual yang lebih baru, catat selisih sebelum mengganti komponennya.
 
 | Elemen | Acuan dari kode lama |
 | --- | --- |
@@ -179,7 +183,7 @@ Gunakan HTML stok dari ZIP sebagai acuan login, kerangka aplikasi, dan Data Stok
 | Navigasi | Urutan tetap Dashboard, Penjualan, Operasional, Investasi & Aset, Data Stok, Pemasukan & Pengeluaran, Absensi Host. Gunakan slug `dashboard`, `penjualan`, `operasional`, `investasi`, `stok`, `keuangan`, `absensi`. Tangani tautan lama seperti `#penjualan` di browser. |
 | Layout | Sidebar desktop 250 px, menjadi 226 px pada lebar ≤1330 px. Topbar melekat saat menggulir di desktop. KPI utama dari empat kolom menjadi dua pada ≤1080 px. Pada ≤760 px, sidebar dibuka dari tombol menu dan topbar mengikuti halaman. |
 | Detail dan dialog | Drawer kanan maksimal 550 px. Modal biasa maksimal 680 px, modal lebar 1000 px. Pertahankan gulir tabel horizontal, fokus keyboard, Escape, tombol Batal, konfirmasi, dan notifikasi hasil. |
-| Responsif | Periksa login dan Absensi Host pada ≤850 px, Smart Import pada ≤620 px, Riwayat pada ≤540 px, serta formulir pada ≤420 px. Simpan tema dan periode lama melalui `flocktow_theme` dan `flocktow_period` bila tersedia. |
+| Responsif | Periksa login pada ≤960 px setelah revisi Bars (HTML lama ≤850 px), Absensi Host pada ≤850 px, Smart Import pada ≤620 px, Riwayat pada ≤540 px, serta formulir pada ≤420 px. Simpan tema dan periode lama melalui `flocktow_theme` dan `flocktow_period` bila tersedia. |
 | Branding 6A.1 | `FLOCKTOW_LOGO_FILE` memilih nama file di `web/logo/`, default `IMG_1067.PNG`. Login seluler menampilkan logo di atas formulir. Ikon mengikuti Material Symbols pada `references/Flocktow-Icons.html`. Pertahankan [acuan branding](web/tests/ACUAN.md#tahap-6a1--logo-dan-material-symbols) dan gambar HTML lama secara terpisah. |
 
 **Metode verifikasi setiap tahap**
@@ -191,7 +195,7 @@ Gunakan HTML stok dari ZIP sebagai acuan login, kerangka aplikasi, dan Data Stok
 
 ## 7. Roadmap migrasi
 
-Jalankan bertahap dan simpan setiap tahap sebagai perubahan yang bisa ditinjau terpisah. **Mulai di tahap 0.** Centang tahap setelah bukti kelulusannya tersedia. Tahap berikutnya boleh memakai hasil kerja repo yang sudah terverifikasi.
+Jalankan bertahap dan simpan setiap tahap sebagai perubahan yang bisa ditinjau terpisah. Lanjutkan dari titik lanjut di awal dokumen. Mulai di tahap 0 hanya bila belum ada bukti pengujian. Centang setiap tahap setelah bukti kelulusannya tersedia. Catat penerimaan Cloud secara terpisah.
 
 ### Tahap 0–2 · Fondasi dan fungsi yang sudah memakai Supabase
 
@@ -215,25 +219,40 @@ Build, ESLint, TypeScript strict, **40 tes unit, 69 tes HTML/demo, 53 tes Supaba
 
 ### Tahap 6–8 · Laporan dan peralihan
 
-- [ ] **6.0 · Peralihan ke proyek Cloud lama.** Konfigurasi Cloud/origin HTTPS, audit API baca-saja dan panduan upgrade tersedia. Lint, TypeScript, build, 47 tes unit dan 69 tes HTML/demo lulus. Audit hingga 6B, perbandingan stok dan login Owner selesai. Verifikasi penyegaran sesi, logout, transaksi dan isolasi Owner pada bisnis uji masih terbuka. [Status terperinci](supabase/cloud/README.md#status-penerimaan).
+- [ ] **6.0 · Peralihan ke proyek Cloud lama.** Konfigurasi Cloud/origin HTTPS, audit API baca-saja dan panduan upgrade tersedia. Lint, TypeScript, build, 47 tes unit dan 69 tes HTML/demo lulus. Audit hingga Multi-Owner, perbandingan stok dan login awal Owner selesai. Verifikasi penyegaran sesi, logout, transaksi dan isolasi Owner pada bisnis uji masih terbuka. [Status terperinci](supabase/cloud/README.md#status-penerimaan).
 - [ ] **6A · Operasional.** CRUD biaya, filter/periode/CSV, ringkasan tagihan, pembacaan iklan impor, retry/versi dan audit tersedia. ESLint, TypeScript, build `.next-6a`, 54 tes unit, 75 tes HTML/demo, 13 tes browser fixture HTTP serta 30 gambar Operasional lulus. Skema terdeteksi di Cloud dan 65 tes pgTAP lulus dalam memori. [Penerimaan yang tersisa](supabase/cloud/README.md#6-operasional--tahap-6a).
 - [x] **6A.1 · Logo dan Material Symbols.** Logo login/sidebar dapat dipilih lewat `.env` atau `.env.local`; 38 SVG lokal termasuk 11 ikon yang sebelumnya kosong. ESLint, TypeScript, build `.next-branding`, 59 tes unit, 126 tes HTML/demo dan 13 tes Operasional lulus. [Bukti dan cakupan visual](web/tests/ACUAN.md#tahap-6a1--logo-dan-material-symbols).
 - [ ] **6B · Investasi & Aset.** Pencatatan, harga perolehan, residu, masa manfaat termasuk pecahan tahun, jadwal, nilai buku, laporan periode dan CSV tersedia. ESLint, TypeScript, build `.next-branding`, 71 tes unit, 132 tes HTML/demo, 14 tes browser Investasi, 13 tes Operasional dan [42 gambar Investasi](web/tests/ACUAN.md#tahap-6b--investasi--aset) lulus. [Migrasi](supabase/migrations/20261226000000_assets.sql) dipasang pemilik dan diaudit. 72 pemeriksaan pgTAP lulus dalam memori. [Pengujian transaksi Cloud](supabase/cloud/README.md#7-investasi--aset--tahap-6b) masih menunggu.
-- [ ] **6C · Absensi Host — Admin/Owner.** [Modul](web/src/features/attendance/) menyediakan profil, jadwal mingguan, shift malam, catat manual, koreksi dengan alasan dan riwayat, KPI, filter serta CSV. ESLint, TypeScript, build `.next-branding`, 84 tes unit, 138 tes HTML/demo, 15 tes Absensi, 14 Investasi, 13 Operasional dan [36 PNG Absensi](web/tests/ACUAN.md#tahap-6c--absensi-host) lulus. [Migrasi](supabase/migrations/20261226010000_host_attendance.sql) dan [104 tes pgTAP](supabase/tests/attendance.sql) lulus di PostgreSQL 17.5 dalam memori dengan identitas sintetis. [Pemasangan dan penerimaan Cloud](supabase/cloud/README.md#8-absensi-host--tahap-6c) masih menunggu.
+- [ ] **6C · Absensi Host — Admin/Owner.** [Modul](web/src/features/attendance/) menyediakan profil, jadwal mingguan, shift malam, catat manual, koreksi dengan alasan dan riwayat, KPI, filter serta CSV. ESLint, TypeScript, build `.next-branding`, 84 tes unit, 138 tes HTML/demo, 15 tes Absensi, 14 Investasi, 13 Operasional dan [36 PNG Absensi](web/tests/ACUAN.md#tahap-6c--absensi-host) lulus. [Migrasi](supabase/migrations/20261226010000_host_attendance.sql) dan [104 tes pgTAP](supabase/tests/attendance.sql) lulus di PostgreSQL 17.5 dalam memori dengan identitas sintetis. Audit Cloud cocok. [Uji transaksi Cloud](supabase/cloud/README.md#8-absensi-host--tahap-6c) masih menunggu.
+- [ ] **Multi-Owner · Setelah 6C.** [Migrasi](supabase/migrations/20261227000000_multi_owner.sql) menambah `business_members` serta memeriksa akses pada RLS dan 14 RPC. Data bisnis dibagikan, draf impor tetap per pengunggah. ESLint, TypeScript, build `.next-branding`, 84 tes unit, 198 Playwright (termasuk [18 akses Owner](web/tests/owner-access.spec.ts)) dan 607 pgTAP (termasuk [117 Multi-Owner](supabase/tests/multi_owner.sql)) lulus. Pemasangan dan audit Cloud selesai. [Penerimaan Cloud](supabase/cloud/README.md#9-multi-owner) menunggu uji hak akses, pencabutan dan transaksi dengan beberapa akun.
+- [x] **6C.1 · Komponen UI/UX.** [Panduan komponen](web/README.md#tahap-6c1--komponen-uiux): satu Toaster Sonner, Alert dan konfirmasi bersama dari shadcn/ui (Radix + Tailwind), ganti tema langsung, reset hanya untuk akun demo, serta satu aksi utama di topbar. Navigasi pratinjau HTML mengikuti React. Build `.next-ui`, ESLint, TypeScript, 84 Vitest, 252 Playwright dan 607 pgTAP lulus pada putaran akhir. [Acuan visual dan hasil regresi](web/tests/ACUAN.md#tahap-6c1--komponen-uiux).
+- [x] **Skill proyek.** [Sebelas skill OpenCode](web/README.md#skill-proyek-dan-retry-penjualan) terpasang di `.agents/skills/`, termasuk delapan skill antarmuka 6F. Pertahankan penyesuaian keamanan `shadcn` saat memperbarui.
+- [x] **Retry Penjualan.** [Migrasi tambahan](supabase/migrations/20261227010000_sale_retry.sql) menangani dua aturan unik Penjualan. [Uji terisolasi](web/tests/ACUAN.md#retry-penjualan-serentak): 63/300 pasangan gagal sebelum perbaikan, 1.000/1.000 lulus sesudahnya. Pemasangan dan audit 01/02 Cloud terverifikasi. Penerimaan transaksi dua sesi di Cloud tetap terbuka pada Multi-Owner.
 - [ ] **Mode Host · Ditunda.** Rencanakan akses Host, identitas, check-in mandiri dan sesi live secara terpisah. Jangan menambahkan hak Host, gaji atau pengeluaran otomatis pada 6C.
-- [ ] **6D · Pemasukan & Pengeluaran.** Hubungkan arus kas ke transaksi bisnis. Catat pembelian aset sekali pada tanggal beli. Perhitungkan penyusutan pada laba periode.
-- [ ] **6E · Dashboard dan rekonsiliasi laba.** Hubungkan Dashboard serta laba sidebar ke sumber bisnis yang sama. **Lulus bila** omzet, HPP, biaya, kas, penyusutan, dan laba per periode dapat direkonsiliasi. Tampilkan status belum lengkap selama sumber yang dibutuhkan belum tersedia.
-- [ ] **7 · Migrasi data dan rilis.** Simulasikan pemindahan data lama, uji pemulihan, lalu validasi deployment pratinjau Vercel pada bisnis uji di proyek Cloud yang sama. **Lulus bila** bagian 9 terpenuhi, selisih telah dijelaskan, dan pemilik menyetujui peralihan sebelum ada perubahan produksi.
-- [ ] **8 · Pengembangan lanjutan.** Pertimbangkan `business_members`, izin per peran, beberapa toko, API resmi, OAuth, webhook, dan antrean. Instagram serta WhatsApp menyusul sesuai prioritas pemilik. Fase ini di luar lingkup migrasi awal.
+- [x] **6D · Pemasukan & Pengeluaran — implementasi dan verifikasi sintetis.** [Laporan React](web/src/features/finance/) menggabungkan Penjualan, marketplace, Operasional dan Investasi. Saldo awal meneruskan mutasi sebelumnya dari Rp0. Pembelian aset keluar sekali; penyusutan hanya mengurangi laba. Sidebar dan notifikasi Keuangan mengikuti bisnis aktif. [Aturan laporan](web/README.md#pemasukan--pengeluaran--tahap-6d) dan [bukti otomatis](web/tests/ACUAN.md#tahap-6d--pemasukan--pengeluaran). Tidak perlu migrasi SQL untuk 6D.
+- [ ] **6D · Penerimaan Cloud.** Cocokkan laporan pada sesi Owner nyata. Jalankan [skenario transaksi](supabase/cloud/README.md#11-pemasukan--pengeluaran--tahap-6d) hanya di bisnis sintetis terpisah yang disetujui. Pengguna mengizinkan pengembangan 6E sambil menunggu.
+- [x] **6E · Dashboard dan rekonsiliasi laba — implementasi dan verifikasi sintetis.** [Dashboard](web/src/features/dashboard/) dan sidebar tujuh menu Owner berbagi [periode serta perhitungan Keuangan](web/src/features/finance/report.ts). Kartu **Laba Bersih** merinci omzet, HPP, biaya, penyusutan, laba dan kas. Ada peringatan saat data marketplace atau katalog belum lengkap. Jika laporan gagal dibaca, laba tampil `—`. Tidak perlu migrasi SQL untuk 6E. [Bukti otomatis](web/tests/ACUAN.md#tahap-6e--dashboard-dan-rekonsiliasi-laba).
+- [ ] **6E · Penerimaan Cloud.** Cocokkan tanggal, laba, arus kas dan rincian produk melalui [pemeriksaan baca-saja](supabase/cloud/README.md#12-dashboard-dan-rekonsiliasi-laba--tahap-6e). Pengujian transaksi, isolasi dan pencabutan akses menunggu bisnis uji terpisah.
+- [x] **6F · Penyempurnaan login dan bahasa antarmuka — implementasi dan verifikasi sintetis.** [Login](web/src/features/auth/) memiliki Wave, Bars dan Galaxy, sakelar Animasi, Auto, Jeda/Putar, navigasi keyboard dan dukungan pengurangan gerak. Tujuh menu Owner, formulir, notifikasi, pratinjau dan pesan pemulihan memakai bahasa sehari-hari. Smart Import, CSV, Undo dan Marketing menjelaskan tujuan penyimpanan dan dampaknya. [Bukti dan tinjauan antarmuka](web/tests/ACUAN.md#tahap-6f--login-dan-bahasa-antarmuka).
+- [ ] **Marketing · Integrasi ditunda.** Pertahankan Marketing Campaign, Ringkasan Marketing, editor dan ROAS dengan contoh lokal per akun. Nilai dari campaign tidak memengaruhi laporan bisnis. Beban iklan dari impor yang sudah dikonfirmasi tetap masuk melalui Operasional.
+- [ ] **7 · Persiapan Produksi dan Deployment.** Audit fitur dan keamanan, pisahkan demo dari produksi, verifikasi build, lalu uji deployment Vercel pada proyek Cloud yang sama. **Lulus bila** bagian 9 terpenuhi, selisih telah dijelaskan, pemilik menyetujui rilis dan pemeriksaan setelah deployment lulus.
+- [ ] **8 · Pengembangan lanjutan.** Pertimbangkan izin per peran selain Owner, beberapa toko, API resmi, OAuth, webhook, dan antrean. Instagram serta WhatsApp menyusul sesuai prioritas pemilik. Fase ini di luar lingkup migrasi awal.
 
-**Acuan 6B untuk 6D/6E.** Kartu **Depresiasi / Tahun** membuka laporan seluruh aset yang belum dihapus. Tujuh aset sintetis pada November 2026: nilai buku awal Rp44.440.747,59 + pembelian Rp0 − penyusutan Rp736.062,30 = nilai buku akhir Rp43.704.685,29. Fungsi Dashboard menghasilkan penyusutan yang sama dengan masukan tersebut. Status Nonaktif mengeluarkan aset dari KPI aktif; belum ada tanggal penghentian penyusutan. Lihat [aturan dan hasil verifikasi](web/README.md#investasi--aset--tahap-6b).
+**Bukti 6D · 27 Desember 2026.** Build produksi `.next-6d`, ESLint, TypeScript, 96/96 Vitest dan 217/217 Playwright lulus (144 HTML/demo, 12 Keuangan, 32 Operasional/Owner, 14 Investasi, 15 Absensi). `pnpm check:cloud` hanya melakukan GET: proyek sesuai, Auth tersedia dan 27/27 objek menolak anon. [Rincian perhitungan serta bukti visual](web/tests/ACUAN.md#tahap-6d--pemasukan--pengeluaran).
 
-### Pemindahan data dan pemulihan
+**Bukti 6E · 27 Desember 2026.** Build produksi `.next-6e`, ESLint, TypeScript, 100/100 Vitest dan 247/247 Playwright lulus (150 HTML/demo, 24 Dashboard, 12 Keuangan, 32 Operasional/Owner, 14 Investasi, 15 Absensi). [12/12 PNG Dashboard dan kartu laba](web/tests/ACUAN.md#tahap-6e--dashboard-dan-rekonsiliasi-laba) cocok dengan acuan HTML. Regresi lima menu lain mengecualikan kartu laba demo dan titik notifikasi lama; tes memeriksa nilai bisnis serta indikatornya secara terpisah. Halaman login mode Cloud lulus 6/6 kombinasi ukuran/tema tanpa autentikasi. `pnpm check:cloud` (GET) memverifikasi proyek dan Auth; 27/27 objek menolak anon dengan HTTP 401. Penerimaan sesi Owner dan transaksi Cloud tetap terbuka.
 
-- Buat salinan lokal per akun dari origin lama sebelum perpindahan. Browser memisahkan penyimpanan menurut protokol, host, dan port. Sediakan ekspor dan impor terkontrol jika perlu. Jangan masukkan data privat ke Git atau menyalin seluruh isi `localStorage` ke server.
-- Pisahkan demo, riwayat marketplace, transaksi nyata, dan mutasi yang sudah ada. Simulasikan pemetaan ID lokal ke UUID. Laporkan jumlah baris, duplikat, SKU tanpa pasangan, total uang, dan stok per bisnis. Hindari memotong ulang stok untuk transaksi lama. Minta keputusan pemilik jika status pemotongan tidak jelas.
-- Riwayat lama yang tidak bisa direkonstruksi dengan andal hanya boleh dibaca. Jangan menawarkan Undo lintas perangkat untuk data itu. Pertahankan salinan lama sampai rekonsiliasi selesai.
-- Gunakan satu sumber tulis per modul. Saat rilis, hentikan sementara penulisan modul terkait, ambil cadangan, jalankan perubahan yang sudah diuji, cocokkan hasil, lalu aktifkan penulisan. Jika ada selisih, tahan penulisan, kembali ke versi aplikasi yang kompatibel dan rekonsiliasi perubahan terbaru sebelum pemulihan. Jangan menghapus kolom lama pada rilis peralihan.
+**Acuan 6B untuk 6D/6E.** Kartu **Depresiasi / Tahun** membuka laporan seluruh aset yang belum dihapus. Tujuh aset sintetis pada November 2026: nilai buku awal Rp44.440.747,59 + pembelian Rp0 − penyusutan Rp736.062,30 = nilai buku akhir Rp43.704.685,29. Keuangan dan fungsi Dashboard menghasilkan penyusutan yang sama dengan masukan tersebut. Status Nonaktif mengeluarkan aset dari KPI aktif; belum ada tanggal penghentian penyusutan. Lihat [aturan dan hasil verifikasi](web/README.md#investasi--aset--tahap-6b).
+
+**Bukti 6F · 27 Desember 2026.** Build produksi `.next-6f`, ESLint, TypeScript, 102/102 Vitest dan 250/250 Playwright lulus (122 HTML/branding, 31 demo, 24 Dashboard, 12 Keuangan, 32 Operasional/Owner, 14 Investasi dan 15 Absensi). [73 PNG baru](web/tests/baselines/win32/branding/ui-6f/) terpisah dari pembanding sebelumnya. Login mode Cloud tanpa sesi lulus 8/8 kombinasi ukuran dan tema; GET `pnpm check:cloud` memverifikasi proyek dan Auth serta penolakan anonim 27/27 objek (401). Tidak ada penulisan Cloud atau migrasi SQL. Logout Owner utama, penerimaan 6D/6E dan uji transaksi Cloud tetap terbuka.
+
+### Tahap 7 · Persiapan Produksi dan Deployment
+
+1. **Audit fitur dan akses.** Tuntaskan penerimaan modul Owner, rekonsiliasi penjualan, stok dan keuangan, sesi, pencabutan dan isolasi lintas bisnis. Verifikasi RLS, hak eksekusi RPC dan penolakan anon. Uji tulis hanya pada bisnis sintetis yang disetujui.
+2. **Pisahkan demo dan produksi.** Sebelum rilis, sepakati perlakuan Marketing dengan pemilik. Selama 6E kedua bagian Marketing tetap menampilkan contoh lokal. Pastikan akun produksi tidak menerima data contoh, kontrol reset, pratinjau impor lokal atau nilai demo saat pembacaan gagal. Periksa keterangan mode di login, Penjualan, Smart Import dan CSV agar tujuan penyimpanan serta dampak stok jelas. Data dummy HTML tidak dimigrasikan atau dihapus. Jangan menjalankan seed, membuat ulang Owner, memetakan ulang ID, mengimpor XLSX contoh ke bisnis pemilik atau menghitung ulang stok lama.
+3. **Build produksi.** Dari `web/`, pasang dependensi dengan lockfile, jalankan pemeriksaan bagian 9 dan `pnpm build`. Periksa logo, aset, rute privat, cache, cookie, log dan bundle klien. Simpan revisi Git, daftar migrasi yang benar-benar terpasang serta cara kembali ke versi kompatibel.
+4. **Vercel.** Pengguna menyiapkan pratinjau dan produksi dengan root `web/`, `FLOCKTOW_MODE=supabase`, URL dan publishable key proyek Cloud lama, serta `FLOCKTOW_APP_URL` sesuai origin HTTPS persis untuk tiap lingkungan. Uji pratinjau sebelum persetujuan dan deployment produksi manual. Jangan sertakan secret atau `service_role` di klien.
+5. **Sesudah deployment.** Periksa login, refresh, logout, akses kedua Owner, semua menu, filter, ekspor, logo dan tema. Bandingkan inventaris dan angka laporan dengan acuan sebelum rilis. Ulangi skenario tulis pada bisnis uji saja. Jika ada regresi, hentikan operasi terdampak, pulihkan versi aplikasi kompatibel dan cocokkan transaksi terbaru tanpa menimpa data Cloud.
 
 ## 8. Dataset dan angka acuan
 
@@ -262,7 +281,7 @@ Rp980.115 masih sebelum biaya operasional dan penyusutan. Tarif dalam data uji a
 
 ## 9. Daftar uji penerimaan
 
-Kotak di bawah melacak pengujian ulang pada Next.js dan Supabase lokal. Tahap 5 telah memverifikasi impor dan Undo, termasuk data campuran, konflik, isolasi Owner, respons hilang, tab ditutup serta operasi serentak. Kesetaraan laporan lintas modul dan kesiapan rilis masih menunggu Tahap 6–7.
+Kotak di bawah melacak bukti otomatis pada data sintetis. Tahap 5 menggunakan klaster sekali pakai untuk impor dan Undo. Tahap 6D dan 6E menggunakan Vitest dan Playwright dengan fixture HTTP tanpa database. [Penerimaan Cloud](supabase/cloud/README.md#status-penerimaan) dan kesiapan rilis masih terbuka.
 
 - [x] Impor empat file sekaligus. Cocokkan jumlah dan nominal pada bagian 8. Stok fisik tetap.
 - [x] Impor ulang file identik. Tidak ada perubahan atau duplikasi.
@@ -271,18 +290,24 @@ Kotak di bawah melacak pengujian ulang pada Next.js dan Supabase lokal. Tahap 5 
 - [x] Campur dummy dengan transaksi lain dalam satu konfirmasi. Batalkan hanya data dummy. Periksa transaksi manual, penjualan lain, dan biaya iklan tetap utuh.
 - [x] Uji dua impor yang memperbarui pesanan sama, koreksi manual setelah impor, dan SKU baru yang sudah dipakai. Lindungi perubahan yang lebih baru.
 - [x] Uji Undo CSV setelah ada mutasi stok lain. Uji pergantian akun, data berubah di tab lain, dan kegagalan penyimpanan.
+- [x] **Keuangan 6D.** Empat XLSX bagian 8 menghasilkan 18 mutasi nonnol: Rp2.918.115 masuk − Rp2.000 keluar = Rp2.916.115 neto. Laba sebelum operasional dan penyusutan Rp980.115. Penyusutan tujuh aset pada November Rp736.062,30. Saldo lintas periode, piutang, biaya lunas/belum dibayar, pembelian aset, retur, koreksi HPP dan iklan sesuai hasil yang diharapkan.
+- [x] **Antarmuka 6D.** 18/18 PNG area laporan cocok pada tiga ukuran dan dua tema. Uji filter, ekspor semua halaman, penyegaran tab dan dua Owner sintetis, termasuk akses dicabut dan penolakan laporan parsial.
+- [ ] **Keuangan Cloud.** Periksa dua sesi Owner, rekonsiliasi dan ekspor sesuai [checklist 6D](supabase/cloud/README.md#11-pemasukan--pengeluaran--tahap-6d).
+- [x] **Dashboard 6E.** Empat XLSX menghasilkan 18 pesanan diakui, omzet Rp3.292.000, HPP Rp1.936.000, profit kotor Rp1.356.000, biaya efektif Rp375.885 dan laba Rp980.115 sebelum operasional serta penyusutan. Cocokkan nominal hingga sen di perhitungan Dashboard, Keuangan dan sidebar, serta nilai yang dibulatkan di KPI dan sidebar. Periksa pula bisnis kosong, retur, diskon, lintas periode dan perubahan campaign lokal.
+- [x] **Antarmuka 6E.** 12/12 PNG isi Dashboard dan laba sidebar cocok pada tiga ukuran dan dua tema. Periksa filter pengiriman/kanal, peringkat, detail stok, rekonsiliasi, dua Owner sintetis, kegagalan baca dan pergantian periode di tujuh menu.
+- [ ] **Dashboard Cloud.** Ulangi [checklist 6E](supabase/cloud/README.md#12-dashboard-dan-rekonsiliasi-laba--tahap-6e) dengan sesi Owner nyata.
 
 ### Pemeriksaan tambahan untuk implementasi baru
 
 - [x] **File dan volume.** Uji ID TikTok panjang dan SKU dengan nol di depan. Coba file tepat di batas 24 MB, file di atas batas, dan berkas rusak. Pastikan kegagalan bisa dipahami pengguna dan tidak menghasilkan transaksi.
 - [x] **Keamanan.** Uji tanpa login, Owner A dan Owner B. Tolak pembacaan, pembuatan, perubahan, atau Undo lintas bisnis melalui antarmuka, endpoint, dan pemanggilan RPC langsung. Cek juga tabel staging, riwayat, file privat bila digunakan, serta data yang tersisa di cache saat berganti akun. File asli tetap di browser; tidak ada arsip Storage privat pada tahap ini.
-- [x] **Ketahanan.** Simulasikan satu bagian unggahan hilang, pengiriman bagian ganda, tab ditutup, gagal di tengah transaksi, dan retry setelah timeout. Pastikan tidak ada penjualan parsial. Dua pengguna yang mengonfirmasi atau membatalkan impor yang sama tidak boleh menggandakan efek. Uji serentak memakai dua sesi Owner yang sama sesuai model akses saat ini.
+- [x] **Ketahanan.** Simulasikan satu bagian unggahan hilang, pengiriman bagian ganda, tab ditutup, gagal di tengah transaksi, dan retry setelah timeout. Pastikan tidak ada penjualan parsial. Dua pengguna yang mengonfirmasi atau membatalkan impor yang sama tidak boleh menggandakan efek. Uji serentak Tahap 5 memakai dua sesi akun Owner yang sama. Pengujian serentak dua UID berbeda masih menunggu bisnis uji Cloud.
 - [ ] **Kesetaraan hasil.** Ulangi perbandingan visual bagian 6 dan pastikan rincian pesanan, ringkasan dashboard, serta laporan keuangan memakai definisi yang sama. Uji data sintetis dahulu, lalu contoh ekspor asli yang telah disamarkan bila tersedia.
 - [ ] **Bukti rilis.** Catat revisi Git, versi migrasi, target lingkungan, hasil uji, gambar perbandingan, dan cara kembali ke versi sebelumnya. Jangan menandai pekerjaan selesai jika pengujiannya baru direncanakan.
 
 ### Perintah pemeriksaan untuk OpenCode
 
-Gunakan dari `web/` setelah dependensi dan Chromium tersedia. Agar terpisah dari server interaktif, tetapkan `$env:FLOCKTOW_BUILD_DIR='.next-branding'` di PowerShell sebelum build dan pertahankan nilainya selama pengujian. Jalankan ketiga suite fixture HTTP bergantian karena semuanya memakai port 3212 dan 54321. Unit test dan Playwright berikut tidak membutuhkan database lokal.
+Gunakan dari `web/` setelah dependensi dan Chromium tersedia. Agar terpisah dari server interaktif, tetapkan `$env:FLOCKTOW_BUILD_DIR='.next-6e'` di PowerShell sebelum build dan pertahankan nilainya selama pengujian. Jalankan kelima suite fixture HTTP bergantian karena semuanya memakai port 3212 dan 54321. Unit test dan Playwright berikut tidak membutuhkan database lokal.
 
 ```sh
 pnpm exec eslint .
@@ -293,14 +318,13 @@ pnpm exec playwright test
 pnpm test:expenses
 pnpm test:assets
 pnpm test:attendance
+pnpm test:finance
+pnpm test:dashboard
 pnpm check:cloud
 ```
 
 `check:cloud` hanya membaca Auth dan akses anon. Lanjutkan dengan [audit SQL Cloud](supabase/cloud/README.md). Perintah native `test:db`/`test:local` adalah arsip regresi Tahap 2–5 untuk klaster sekali pakai, bukan prasyarat development atau perintah untuk Cloud.
 
-Untuk menjaga server yang sedang dipakai, set `FLOCKTOW_BUILD_DIR=.next-branding`
-saat build, typecheck, regresi HTML/demo dan `pnpm test:expenses`. Suite biaya
-memakai aplikasi sementara 3212 dan fixture HTTP 54321 tanpa database.
 Lihat [cara menjalankan](web/README.md#tes-tanpa-database-lokal).
 
 Jika satu alat belum tersedia, laporkan tes yang belum berjalan dan selesaikan pemeriksaan lain yang tidak bergantung padanya. Pada akhir setiap sesi, catat tahap terakhir yang terbukti lulus, berkas yang berubah, hasil uji nyata, dan tugas terkecil yang dapat dilanjutkan.

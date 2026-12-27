@@ -61,7 +61,7 @@ describe("Riwayat Import", () => {
   it("membedakan nomor sama per toko dan mengenali grup dari hasil server", () => {
     expect(references(batch, [{ id, platform: "Shopee", name: "Pertama" }, { id: second, platform: "Shopee", name: "Kedua" }]))
       .toEqual(["SP-0001 · Pertama", "SP-0001 · Kedua"]);
-    expect(title(batch)).toBe("Data dummy Desember 2026");
+    expect(title(batch)).toBe("Data contoh Desember 2026");
     expect(title({ ...batch, sample: false })).toBe("Shopee + TikTok Shop");
     expect(title({ ...batch, sample: false, csv: true })).toBe("CSV Flocktow");
     expect(when(batch.committed_at)).toBe("19 Des 2026, 00.01");

@@ -1,23 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Heading, Kpi } from "@/components/panels";
+import { Shell } from "@/components/shell";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { BusinessAlert } from "@/features/auth/business-alert";
+import { reportRange } from "@/features/finance/report";
 import { ProductDetails } from "@/features/inventory/details";
 import { useWorkspace } from "@/components/workspace";
+import { notify } from "@/lib/notifications";
 import { dateFmt, money, number, percent } from "@/lib/format";
 import { navigate } from "@/lib/navigation";
 import { TrendChart } from "./chart";
-import { platforms, ranking, revenue, sum, trend, type Aggregation, type Product } from "./model";
+import { Marketing } from "./marketing";
+import { platforms, type Aggregation, type DashboardData } from "./model";
+import type { DashboardDataSource } from "./queries";
+import { Reconciliation } from "./reconciliation";
+import { dashboardMetrics, demoMetrics, type DashboardMetrics } from "./report";
 
 const colors = ["var(--accent)", "var(--purple)", "var(--green)", "var(--amber)", "#83b8ff"];
 
-function Shipment() {
-  const { stats: { orders } } = useWorkspace();
-  const groups = ["Dikirim", "Belum Dikirim"].map(status => ({
-    status, count: orders.filter(o => o.shipStatus === status).length,
-  }));
-  const total = sum(groups, group => group.count);
-  const sent = total ? groups[0].count / total * 100 : 0;
+function Shipment({ metrics: { count: total, sent: shipped } }: { metrics: DashboardMetrics }) {
+  const groups = [{ status: "Dikirim", count: shipped }, { status: "Belum Dikirim", count: total - shipped }];
+  const sent = total ? shipped / total * 100 : 0;
   return (
     <section className="card panel">
       <Heading title="Status Pengiriman" subtitle="Order selesai · pembatalan dan pembayaran dipisah" />
@@ -38,13 +45,12 @@ function Shipment() {
   );
 }
 
-function PlatformRevenue() {
-  const { stats: { orders, rev } } = useWorkspace();
+function PlatformRevenue({ metrics: { byPlatform, rev } }: { metrics: DashboardMetrics }) {
   return (
     <section className="card panel">
       <Heading title="Revenue per Platform" subtitle="Kontribusi omzet berdasarkan kanal transaksi" />
       {platforms.map((platform, i) => {
-        const value = sum(orders.filter(o => o.platform === platform), revenue);
+        const value = byPlatform[i];
         return (
           <button className="bar-button" key={platform} onClick={() => navigate("penjualan", { salesPlatform: platform })}>
             <div className="bar-item">
@@ -52,7 +58,7 @@ function PlatformRevenue() {
                 <b>{platform}</b><span>{`${money(value)} `}<span className="muted">{`(${percent(value, rev)})`}</span></span>
               </div>
               <div className="bar-track">
-                <div className="bar-fill" style={{ width: `${rev ? 100 * value / rev : 0}%`, background: colors[i] }} />
+                <div className="bar-fill" style={{ width: `${rev ? Math.min(100, Math.max(0, 100 * value / rev)) : 0}%`, background: colors[i] }} />
               </div>
             </div>
           </button>
@@ -62,15 +68,15 @@ function PlatformRevenue() {
   );
 }
 
-function BestSellers() {
-  const { stats, data, toast, demo } = useWorkspace();
+type Catalog = Pick<DashboardData, "products" | "movements">;
+function BestSellers({ metrics, data }: { metrics: DashboardMetrics; data: Catalog }) {
   const [rank, setRank] = useState<"unit" | "revenue">("unit");
-  const [selected, setSelected] = useState<Product>();
-  const rows = ranking(stats.orders, rank);
+  const [selectedId, setSelected] = useState<string>();
+  const selected = data.products.find(p => p.id === selectedId);
+  const rows = useMemo(() => metrics.top(rank), [metrics, rank]);
   function detail(id: string) {
-    const product = data.products.find(p => p.id === id);
-    if (product) setSelected(product);
-    else toast("Data tidak ditemukan.", true);
+    if (data.products.some(p => p.id === id)) setSelected(id);
+    else notify.warning("Detail produk belum tersedia di Data Stok.");
   }
   return (
     <section className="card panel">
@@ -92,23 +98,26 @@ function BestSellers() {
       ))}
       {!rows.length && <div className="empty">Belum ada produk terjual pada periode ini.</div>}
       {selected && <ProductDetails product={selected} movements={data.movements}
-        edit={() => demo ? navigate("stok", { edit: selected.id }) : navigate("stok")}
+        edit={() => navigate("stok", { edit: selected.id })}
         close={() => setSelected(undefined)} />}
     </section>
   );
 }
 
-export function Dashboard() {
-  const { stats: m } = useWorkspace();
+function Overview({ metrics: m, data }: { metrics: DashboardMetrics; data: Catalog }) {
   const [aggregation, setAggregation] = useState<Aggregation>("harian");
+  const [open, setOpen] = useState(false);
+  const points = useMemo(() => m.points(aggregation), [m, aggregation]);
+  const details = "reconciliation" in m ? m.reconciliation : undefined;
   const [start, end] = m.range;
   return (
     <>
       <div className="grid kpis">
         <Kpi title="Total Revenue" value={money(m.rev)} foot={`Margin tertimbang ${percent(m.gross, m.rev)}`} icon="trending-up" color="lime" />
         <Kpi title="Total Profit Kotor" value={money(m.gross)} foot="Revenue dikurangi HPP" icon="wallet" color="purple" />
-          <Kpi title="Total Transaksi" value={`${number(m.orders.length)} order`} foot="Berdasarkan nomor order unik" icon="shopping-bag" color="green" />
-          <Kpi title="Laba Bersih" value={money(m.net)} foot="Sebelum pajak · bukan saldo kas" icon="paid" color="amber"
+        <Kpi title="Total Transaksi" value={`${number(m.count)} order`} foot="Berdasarkan nomor order unik" icon="shopping-bag" color="green" />
+        <Kpi title="Laba Bersih" value={money(m.net)} foot="Sebelum pajak · bukan saldo kas" icon="paid" color="amber"
+          action={details ? { label: "Lihat rekonsiliasi laba dan kas", open: () => setOpen(true) } : undefined}
           hint="Profit kotor − biaya platform − beban operasional − depresiasi periode (belum termasuk pajak)" />
       </div>
       <div className="panels">
@@ -119,14 +128,47 @@ export function Dashboard() {
               <option value="harian">Harian</option><option value="mingguan">Mingguan</option><option value="bulanan">Bulanan</option>
             </select>
           </Heading>
-          <TrendChart points={trend(m.orders, aggregation, m.range)} />
+          <TrendChart points={points} />
         </section>
-        <Shipment />
+        <Shipment metrics={m} />
       </div>
       <div className="panels">
-        <PlatformRevenue />
-        <BestSellers />
+        <PlatformRevenue metrics={m} />
+        <BestSellers metrics={m} data={data} />
       </div>
+      {open && details && <Reconciliation {...details} range={m.range} close={() => setOpen(false)} />}
     </>
   );
+}
+
+function DashboardNotice({ message }: { message: string }) {
+  const router = useRouter();
+  const [busy, start] = useTransition();
+  return <Shell dashboard={{}}><section className="card panel">
+    <Heading title="Dashboard" subtitle="Laporan bisnis aktif belum tersedia" />
+    <BusinessAlert message={message} next="dashboard" />
+    <Button className="mt-4" disabled={busy} onClick={() => start(() => router.refresh())}>Coba lagi</Button>
+  </section></Shell>;
+}
+
+export function Dashboard({ source }: { source: DashboardDataSource }) {
+  const { data, demoStats, currentDay, period, custom } = useWorkspace();
+  const business = source.mode === "supabase" ? source : undefined;
+  const metrics = useMemo(() => {
+    if (business) return dashboardMetrics(business.book, reportRange(business.book, period, currentDay, custom));
+    if (demoStats) return demoMetrics(demoStats);
+  }, [business, period, currentDay, custom, demoStats]);
+  if (source.mode === "error") return <DashboardNotice message={source.message} />;
+  if (!metrics) return <DashboardNotice message="Masuk kembali dengan akun Owner." />;
+  const { net, range } = metrics;
+  return <Shell dashboard={{ profit: { net, range }, alerts: business?.alerts }}>
+    {business?.alerts.warning && <Alert role="status" className="mb-4">
+      Data marketplace belum lengkap. {business.alerts.warning} Periksa penghasilan di Penjualan.
+    </Alert>}
+    {business?.catalogIncomplete && <Alert role="status" className="mb-4">
+      Detail stok belum lengkap. Peringkat memakai rincian produk saat transaksi.
+    </Alert>}
+    <Overview metrics={metrics} data={business ?? data} />
+    <Marketing />
+  </Shell>;
 }

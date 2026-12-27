@@ -2,14 +2,18 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { businessChanged } from "@/components/business-refresh";
 import { Dialog } from "@/components/dialog";
 import { Icon } from "@/components/icon";
+import { Alert } from "@/components/ui/alert";
 import { useWorkspace } from "@/components/workspace";
+import { notify } from "@/lib/notifications";
 import type { StockProduct } from "../inventory/model";
 import { detect, type Sheet, type Worksheet } from "./detect";
 import { review, type Choices } from "./normalize";
 import { ImportResult, MatchProducts, Sheets } from "./preview";
 import { orderKey, type ImportData, type Store } from "./schema";
+import { ImportError } from "./error";
 import { upload } from "./upload";
 
 function simulation(sku: string, today: string, stores: Store[]) {
@@ -30,15 +34,15 @@ function simulation(sku: string, today: string, stores: Store[]) {
 
 export function readFile(worker: Worker, file: File) {
   return new Promise<Worksheet[]>((resolve, reject) => {
-    const timeout = setTimeout(() => reject(Error("Pembacaan terlalu lama. Perkecil periode ekspor.")), 45000);
+    const timeout = setTimeout(() => reject(new ImportError("Pembacaan terlalu lama. Perkecil periode ekspor.")), 45000);
     worker.onmessage = ({ data }) => {
       clearTimeout(timeout);
-      if (data.error) reject(Error(data.error));
+      if (data.error) reject(new ImportError(data.error));
       else resolve(data.sheets);
     };
     worker.onerror = () => {
       clearTimeout(timeout);
-      reject(Error("Gagal membaca file. Coba ekspor ulang."));
+      reject(new ImportError("Gagal membaca file. Coba ekspor ulang."));
     };
     worker.postMessage(file);
   });
@@ -50,11 +54,11 @@ function Help({ pending }: { pending: number }) {
       <p><b>Shopee</b> · Pesanan Saya → Semua dan Penghasilan Saya → Sudah Dilepas. Sertakan lembar Penyesuaian jika berisi nomor pesanan.</p>
       <p><b>TikTok Shop</b> · Kelola Pesanan → Semua dan Keuangan → Transaksi → Selesai. Pilih lembar Detail pesanan, lewati ringkasan. Pisahkan ekspor Tokopedia.</p>
       <p>Gunakan satu toko per lembar, tanggal DD/MM/YYYY atau YYYY-MM-DD, dan ID sebagai teks. Satu ekspor lengkap per pesanan. Impor ulang memperbarui pesanan, rincian keuangan dicocokkan per tanggal, jenis, dan ID transaksi. Baris identik dihitung satu kali.</p>
-      <p>Harga memakai subtotal sebelum diskon, lalu harga unit, lalu subtotal sesudah diskon. Untuk harga awal, petakan diskon seller per baris. Voucher dihitung sekali per pesanan. Pendapatan bersih dari Income diutamakan bila tersedia. Jika dana bersih dipetakan, biaya efektif dihitung dari selisih pendapatan dan dana bersih setelah koreksi iklan. Jika tidak, total biaya didahulukan atas rincian.</p>
+      <p>Harga memakai subtotal sebelum diskon, lalu harga unit, lalu subtotal sesudah diskon. Untuk harga awal, petakan diskon penjual per baris. Voucher dihitung sekali per pesanan. Pendapatan bersih dari Income diutamakan bila tersedia. Jika dana bersih dipetakan, biaya efektif dihitung dari selisih pendapatan dan dana bersih setelah koreksi iklan. Jika tidak, total biaya didahulukan atas rincian.</p>
       <p>Retur melengkapi riwayat, tanpa memotong refund lagi. Iklan opsional memerlukan tanggal, biaya, dan ID atau nama kampanye. Gunakan satu baris per iklan per hari. Hapus pemetaan kolom yang tidak sesuai.</p>
     </details>
-    <div className="note-box">Konfirmasi menyimpan data ke Supabase uji. Stok fisik tetap. Gunakan data sintetis tanpa informasi pembeli.
-      {" "}Untuk membatalkan impor, buka Riwayat Import. CSV Flocktow memotong stok saat penjualan disimpan.
+    <div className="note-box">Setelah Anda konfirmasi, laporan marketplace tersimpan dalam data bisnis Anda. Stok fisik tetap.
+      {" "}Untuk membatalkan impor, buka Riwayat Import. CSV Flocktow mengurangi stok untuk penjualan selesai.
       {pending > 0 && <><br />{pending} pesanan masih menunggu pasangan laporan.</>}
     </div>
   </>;
@@ -63,7 +67,7 @@ function Help({ pending }: { pending: number }) {
 export function SmartImport({ business, data, products, close, csv, done }: {
   business: string; data: ImportData; products: StockProduct[]; close: () => void; csv: () => void; done: () => void;
 }) {
-  const { currentDay, toast, setPeriod, setDates } = useWorkspace();
+  const { currentDay, setPeriod, setDates } = useWorkspace();
   const router = useRouter();
   const picker = useRef<HTMLInputElement>(null), worker = useRef<Worker | null>(null);
   const nextFile = useRef(1), session = useRef<string | null>(null), saving = useRef(false);
@@ -99,7 +103,7 @@ export function SmartImport({ business, data, products, close, csv, done }: {
   async function load(files: File[]) {
     if (busy || !files.length) return;
     const rows = sheets.filter(s => !s.sample);
-    if (files.length + new Set(rows.map(s => s.fileId)).size > 50) return toast("Pilih maksimal 50 file.", true);
+    if (files.length + new Set(rows.map(s => s.fileId)).size > 50) return setError("Pilih maksimal 50 file.");
     resetSession();
     if (sample) setChoices(new Map());
     const failed = problems.slice();
@@ -111,8 +115,8 @@ export function SmartImport({ business, data, products, close, csv, done }: {
         const id = nextFile.current++;
         for (const sh of result) rows.push(detect(sh, id, data.stores));
       } catch (e) {
-        if (!worker.current) return;
-        failed.push(`${file.name} — ${e instanceof Error ? e.message : "File tidak valid."}`);
+        if (!worker.current && e instanceof ImportError) return;
+        failed.push(`${file.name} — ${e instanceof ImportError ? e.message : "File tidak dapat dibaca. Ekspor ulang dan coba lagi."}`);
       } finally {
         worker.current?.terminate();
         worker.current = null;
@@ -128,9 +132,11 @@ export function SmartImport({ business, data, products, close, csv, done }: {
     setError("");
     session.current ??= crypto.randomUUID();
     const files = [...new Map(plan.active.map(s => [s.fileId, s.file])).values()];
+    const id = notify.loading("Sedang menyimpan Smart Import…");
     try {
       const { recovered } = await upload({ business, revision: data.revision, session: session.current }, files, plan.changes, setBusy);
       if (recovered) router.refresh();
+      businessChanged("sales");
       const days = plan.preview.map(p => p.order.date).sort();
       if (days.length) {
         setDates([days[0], days.at(-1)!]);
@@ -138,18 +144,19 @@ export function SmartImport({ business, data, products, close, csv, done }: {
         done();
       }
       close();
-      toast(`Impor berhasil · ${plan.created} baru, ${plan.updated} diperbarui, ${plan.pending} menunggu pesanan. Stok tetap.`);
+      notify.success(`Impor berhasil · ${plan.created} baru, ${plan.updated} diperbarui, ${plan.pending} menunggu pesanan. Stok tetap.`, { id });
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Periksa status penyimpanan impor.";
+      const message = err instanceof ImportError ? err.message : "Periksa Riwayat Import sebelum mencoba lagi.";
       setError(message);
-      toast(message, true);
+      notify.error("Penyimpanan Smart Import belum dapat dikonfirmasi.", { id });
     } finally {
       saving.current = false;
       setBusy("");
     }
   }
   return <Dialog wide title="Smart Import" close={dismiss} footer={<>
-    <span id="siFooter" className="muted" role="status">{busy || error || footer}</span>
+    {error ? <Alert id="siFooter" variant="destructive">{error}</Alert>
+      : <span id="siFooter" className="muted" role="status">{busy || footer}</span>}
     <button className="btn" onClick={dismiss}>Batal</button>
     <button className="btn primary" id="siConfirm" disabled={disabled} onClick={commit}><Icon name="check" size={15} /> Konfirmasi Impor</button>
   </>}>
@@ -167,9 +174,9 @@ export function SmartImport({ business, data, products, close, csv, done }: {
       </button>
       <div id="siBusy" role="status">{busy}</div>
       <div id="siFilesList">
-        {problems.map((problem,i) => <div key={i} className="siProblem">{problem}{" "}
+        {problems.map((problem,i) => <Alert key={i} className="siProblem" variant="destructive">{problem}{" "}
           <button className="btn" data-problem={i} onClick={() => setProblems(problems.filter((_,j) => i !== j))}>Hapus</button>
-        </div>)}
+        </Alert>)}
         <Sheets sheets={sheets} stores={data.stores} remove={id => update(sheets.filter(sh => sh.fileId !== id))}
           update={(i, change) => update(sheets.map((sh,j) => i === j ? { ...sh, ...change } : sh))} />
       </div>
@@ -178,7 +185,7 @@ export function SmartImport({ business, data, products, close, csv, done }: {
           <button className="btn ghost" data-sample="1" onClick={() => {
             const product = products.find(p => p.active);
             if (product) update(simulation(product.sku, currentDay, data.stores));
-            else toast("Simulasi memerlukan satu produk aktif.", true);
+            else notify.warning("Simulasi memerlukan satu produk aktif.");
           }}>Lihat simulasi impor <Icon name="arrow-right" size={14} /></button>
         </div> : <>
           <MatchProducts plan={plan} choices={choices} products={products}

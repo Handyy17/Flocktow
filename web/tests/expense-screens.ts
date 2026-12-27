@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { snapshot } from "./screens";
+import { snapshot, workspaceScreen } from "./screens";
 export { expenseExamples } from "./fixtures/expense-examples";
 
 export const expenseNote = "Pengeluaran yang belum dibayar memengaruhi laba rugi, namun belum menjadi arus kas keluar. Campaign iklan ditampilkan sebagai metrik marketing dan harus ditautkan ke pengeluaran bila hendak dicatat dalam beban.";
@@ -35,18 +35,17 @@ async function filteredScreen(page: Page, name: string, field: string) {
   });
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await page.screenshot({ fullPage: true, animations: "disabled" });
-  await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true });
+  await workspaceScreen(page, name, true);
 }
 
 export async function expenseScreens(page: Page, suffix: string) {
   await expect(page.locator(".topbar h1")).toHaveText("Operasional");
   await expect(page.locator(".metric")).toHaveText(["Rp8.575.000", "Gaji Karyawan", "10", "Rp875.000"]);
   // Rasterize the entire document first on BOTH sources. Chromium's first
-  // partial paint differs by one RGB level at rounded corners. No CSS changes,
-  // masks, colour tolerance or retries: compare the same completed paint.
+  // partial paint differs by one RGB level at rounded corners.
   await page.screenshot({ fullPage: true, animations: "disabled" });
   await snapshot(page, `operasional-${suffix}`);
-  await expect(page).toHaveScreenshot(`operasional-full-${suffix}.png`, { fullPage: true });
+  await workspaceScreen(page, `operasional-full-${suffix}`, true);
   await page.getByRole("button", { name: "Tambah Pengeluaran", exact: true }).first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await snapshot(page, `operasional-tambah-${suffix}`);

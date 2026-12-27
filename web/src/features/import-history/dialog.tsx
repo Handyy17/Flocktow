@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Dialog } from "@/components/dialog";
 import { Icon } from "@/components/icon";
 import { Pager } from "@/components/table";
-import { useWorkspace } from "@/components/workspace";
+import { Alert } from "@/components/ui/alert";
+import { notify } from "@/lib/notifications";
 import type { Store } from "../smart-import/schema";
 import { confirmUndo, loadHistory, previewUndo } from "./actions";
 import {
@@ -55,7 +56,7 @@ function Undo({ batch: b, stores, plan }: { batch: Batch; stores: Store[]; plan:
     <div className="siTop"><div><b>{title(b)}</b>
       <small>{[when(b.committed_at), b.sample ? source(b) : "", period(b)].filter(Boolean).join(" · ")}</small>
     </div></div>
-    {error ? <div className="siProblem advice" role="alert">{error}</div> : <p>Periksa dampaknya sebelum mengonfirmasi.</p>}
+    {error ? <Alert className="siProblem advice" variant="destructive">{error}</Alert> : <p>Periksa dampaknya sebelum mengonfirmasi.</p>}
     <section className="siSheet">
       <ul className="ihImpact">{impact(b, plan).map(text => <li key={text}>{text}</li>)}</ul>
       <Refs batch={b} stores={stores} />
@@ -70,7 +71,6 @@ const offline = "Tidak dapat memeriksa status. Buka kembali Riwayat Import.";
 export function ImportHistory({ business, stores, close, smart, done }: {
   business: string; stores: Store[]; close: () => void; smart: () => void; done: (batch: Batch) => void;
 }) {
-  const { toast } = useWorkspace();
   const [page, setPage] = useState(1);
   const [list, setList] = useState<HistoryPage | { error: string }>();
   const [pending, setPending] = useState<{ batch: Batch; plan: Outcome }>();
@@ -112,7 +112,8 @@ export function ImportHistory({ business, stores, close, smart, done }: {
     setBusy(false);
     if ("error" in result) return setPending({ batch, plan: { error: result.error } });
     done(batch);
-    toast(result.already ? "Impor ini sudah dibatalkan." : `Undo berhasil · ${receipt(batch)}`);
+    if (result.already) notify.info("Impor ini sudah dibatalkan.");
+    else notify.success(`Undo berhasil · ${receipt(batch)}`);
   }
 
   if (pending) {
@@ -129,8 +130,8 @@ export function ImportHistory({ business, stores, close, smart, done }: {
   return <Dialog key={page} title="Riwayat Import" close={dismiss}
     footer={<button className="btn" onClick={dismiss} disabled={busy}>Tutup</button>}>
     <div id="si" aria-busy={!list || busy}>
-      {!list ? <p role="status">Memuat riwayat…</p> : "error" in list ? <div className="siProblem" role="alert">{list.error}</div> : <>
-        <div className="siTop"><div><b>{`${list.active} impor aktif`}</b><p>Semua periode · Akun ini di Supabase uji</p></div>
+      {!list ? <p role="status">Memuat riwayat…</p> : "error" in list ? <Alert className="siProblem" variant="destructive">{list.error}</Alert> : <>
+        <div className="siTop"><div><b>{`${list.active} impor aktif`}</b><p>Semua periode · Bisnis ini</p></div>
           <button className="btn" onClick={smart} disabled={busy}><Icon name="upload" size={14} /> Smart Import</button>
         </div>
         {list.batches.map(b => <Card key={`${b.id}-${b.sample}`} batch={b} busy={busy} stores={stores} check={() => check(b)} />)}
@@ -138,7 +139,7 @@ export function ImportHistory({ business, stores, close, smart, done }: {
           <b>Belum ada riwayat import</b><p>Impor yang berhasil disimpan akan muncul di sini.</p>
         </div>}
         {list.total > pageSize && <Pager total={list.total} page={page} onPage={back} />}
-        <p>Data dummy Flocktow yang cocok persis dicatat terpisah dari transaksi lain. Daftar file sumber mencakup semua kelompok dalam satu sesi impor.</p>
+        <p>Undo Import membatalkan kelompok yang Anda pilih. Data yang sama persis dengan contoh Flocktow dicatat terpisah dari transaksi lain. Daftar file mencakup semua kelompok yang diimpor bersamaan.</p>
       </>}
     </div>
   </Dialog>;

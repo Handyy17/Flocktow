@@ -10,6 +10,7 @@ export async function proxy(request: NextRequest) {
   const demoPath = request.nextUrl.pathname === "/penjualan" ? "/pratinjau-impor"
     : request.nextUrl.pathname === "/operasional" ? "/pratinjau-operasional"
     : request.nextUrl.pathname === "/investasi" ? "/pratinjau-investasi"
+    : request.nextUrl.pathname === "/keuangan" ? "/pratinjau-keuangan"
     : request.nextUrl.pathname === "/absensi" ? "/pratinjau-absensi" : undefined;
   if (settings.mode === "demo" && demoPath) {
     const preview = request.nextUrl.clone();

@@ -8,7 +8,9 @@ import { Shell } from "@/components/shell";
 import { useWorkspace } from "@/components/workspace";
 import { BusinessAlert } from "@/features/auth/business-alert";
 import { money, number } from "@/lib/format";
+import { notify } from "@/lib/notifications";
 import { sum } from "../dashboard/model";
+import type { SidebarData } from "../dashboard/report";
 import { ProductDetails } from "./details";
 import { Scanner, StockForm, type Selection } from "./forms";
 import type { Inventory, StockProduct, Movement } from "./model";
@@ -20,12 +22,12 @@ export function StockNotice({ loading, message, reload }: {
   return (
     <Shell stock={{ disabled: true, low: 0 }}>
       <section className="card panel">
-        <Heading title="Data Stok Supabase" subtitle="Produk, persediaan, dan riwayat mutasi tersimpan di database." />
-        {loading ? <div className="note-box" role="status">Sedang mengambil data dari Supabase...</div>
+        <Heading title="Data Stok" subtitle="Produk, persediaan, dan riwayat mutasi bisnis Anda." />
+        {loading ? <div className="note-box" role="status">Memuat data stok…</div>
           : <BusinessAlert message={message ?? "Data stok tidak tersedia."} next="stok" />}
         <div style={{ marginTop: 15 }}>
           <button className="btn primary" onClick={reload} disabled={loading}>
-            <Icon name="refresh-cw" size={15} /> Coba Refresh Supabase
+            <Icon name="refresh-cw" size={15} /> Coba lagi
           </button>
         </div>
       </section>
@@ -33,8 +35,8 @@ export function StockNotice({ loading, message, reload }: {
   );
 }
 
-export function Stock({ catalog, edit }: { catalog: Inventory; edit?: string }) {
-  const { data, toast } = useWorkspace();
+export function Stock({ catalog, edit, sidebar }: { catalog: Inventory; edit?: string; sidebar?: SidebarData }) {
+  const { data } = useWorkspace();
   const router = useRouter();
   const [loading, start] = useTransition();
   const requested = useRef(false);
@@ -45,9 +47,9 @@ export function Stock({ catalog, edit }: { catalog: Inventory; edit?: string }) 
   useEffect(() => {
     if (loading || !requested.current) return;
     requested.current = false;
-    if (catalog.mode === "error") toast(`Gagal sinkronisasi stok: ${catalog.message}`, true);
-    else if (catalog.mode === "supabase") toast("Data Stok berhasil disinkronkan dari Supabase.");
-  }, [catalog, loading, toast]);
+    if (catalog.mode === "error") notify.error(`Stok belum diperbarui: ${catalog.message}`);
+    else if (catalog.mode === "supabase") notify.success("Data stok sudah diperbarui.");
+  }, [catalog, loading]);
 
   if (catalog.mode === "error") {
     return <StockNotice loading={loading} message={catalog.message} reload={reload} />;
@@ -58,11 +60,13 @@ export function Stock({ catalog, edit }: { catalog: Inventory; edit?: string }) 
       .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
     return <Catalog products={products} movements={movements} edit={edit} reload={reload} loading={loading} />;
   }
-  return <Catalog key={catalog.businessId} {...catalog} reload={reload} loading={loading} />;
+  return <Catalog key={catalog.businessId} {...catalog} reload={reload} loading={loading} sidebar={sidebar}
+    edit={catalog.products.find(p => p.id === edit)?.id} />;
 }
 
-function Catalog({ businessId, products, movements, reload, loading, edit }: {
+function Catalog({ businessId, products, movements, reload, loading, edit, sidebar }: {
   businessId?: string; products: StockProduct[]; movements: Movement[];
+  sidebar?: SidebarData;
   reload: () => void; loading: boolean; edit?: string;
 }) {
   const [selection, setSelection] = useState<Selection | null>(edit ? { kind: "edit", id: edit } : null);
@@ -74,7 +78,7 @@ function Catalog({ businessId, products, movements, reload, loading, edit }: {
   const categories = [...new Set(products.map(p => p.category))];
   return (
     <>
-      <Shell stock={{ add: () => open({ kind: "create" }), disabled: loading, low }}>
+      <Shell sidebar={sidebar} stock={{ add: () => open({ kind: "create" }), disabled: loading, low }}>
         <div className="grid kpis">
           <Kpi title="Jumlah SKU Aktif" value={number(active.length)} foot="Produk dan varian terdaftar" icon="package" color="lime" />
           <Kpi title="Total Unit Stok" value={number(sum(active, p => p.stock))} foot="Stok tersedia saat ini" icon="shopping-cart" color="purple" />

@@ -1,9 +1,11 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Dialog } from "@/components/dialog";
 import { Icon } from "@/components/icon";
-import { useWorkspace } from "@/components/workspace";
+import { Alert } from "@/components/ui/alert";
 import { number } from "@/lib/format";
+import { notify } from "@/lib/notifications";
 import { saveInventory } from "./actions";
+import { businessChanged } from "@/components/business-refresh";
 import { commandSchema, movementKinds, type StockProduct } from "./model";
 
 export type Selection =
@@ -13,19 +15,18 @@ export type Selection =
 export function Scanner({ products, open, close }: {
   products: StockProduct[]; open: (target: Selection) => void; close: () => void;
 }) {
-  const { toast } = useWorkspace();
   const [value, setValue] = useState("");
   const [code, setCode] = useState<string>();
   const product = code ? products.find(p => p.barcode === code) : undefined;
   function simulate() {
     const first = products.find(p => p.barcode);
-    if (!first) return toast("Belum ada produk Supabase yang memiliki barcode.", true);
+    if (!first) return notify.warning("Belum ada produk yang memiliki barcode.");
     setValue(first.barcode);
     setCode(first.barcode);
   }
   return (
     <Dialog title="Scan Barcode — Simulasi" close={close}>
-      <div className="note-box">Demo mendukung scanner barcode USB yang mengetik kode lalu Enter. Kamera tidak terhubung.</div>
+      <div className="note-box">Gunakan pemindai barcode atau ketik kode lalu tekan Enter. Kamera tidak digunakan.</div>
       <form onSubmit={e => { e.preventDefault(); setCode(value.trim()); }}>
         <div className="form-group" style={{ margin: "14px 0" }}>
           <label htmlFor="barcodeInput">Kode Barcode</label>
@@ -100,7 +101,7 @@ function MasterFields({ product: p, categories }: { product?: StockProduct; cate
         <Field label="Harga Jual (Rp)" name="price" value={p?.price ?? 0} />
         <Field label="Status Produk" name="active" value={p && !p.active ? "Nonaktif" : "Aktif"} options={["Aktif", "Nonaktif"]} />
       </div>
-      <p className="note" style={{ marginTop: 13 }}>Data master disimpan di Supabase. Ubah stok hanya melalui Mutasi Stok agar histori tercatat.</p>
+      <p className="note" style={{ marginTop: 13 }}>Gunakan Mutasi Stok untuk mengubah jumlah stok agar setiap perubahan tercatat.</p>
     </>
   );
 }
@@ -137,7 +138,7 @@ function command(data: FormData, product: StockProduct | undefined, adjusting: b
 export function StockForm({ product, categories, adjusting, businessId, close }: {
   product?: StockProduct; categories: string[]; adjusting: boolean; businessId?: string; close: () => void;
 }) {
-  const { toast } = useWorkspace();
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
   const form = adjusting ? "adjustForm" : "productForm";
@@ -146,24 +147,27 @@ export function StockForm({ product, categories, adjusting, businessId, close }:
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (locked.current) return;
-    if (!businessId) return toast("Data Stok hanya dapat ditinjau dalam demo lokal.", true);
+    setError("");
+    if (!businessId) return setError("Stok contoh hanya dapat dilihat.");
     const data = new FormData(event.currentTarget);
     if (!adjusting && !product && data.get("active") !== "Aktif") {
-      return toast("Buat produk sebagai Aktif terlebih dahulu; status dapat diubah setelahnya.", true);
+      return setError("Buat produk sebagai Aktif terlebih dahulu; status dapat diubah setelahnya.");
     }
     const parsed = commandSchema.safeParse(command(data, product, adjusting));
     if (!parsed.success) {
-      return toast(adjusting ? "Qty harus bilangan bulat positif dan alasan wajib diisi."
-        : "Periksa kembali SKU, nama, lokasi, stok dan harga produk.", true);
+      return setError(adjusting ? "Qty harus bilangan bulat positif dan alasan wajib diisi."
+        : "Periksa kembali SKU, nama, lokasi, stok dan harga produk.");
     }
     locked.current = true;
     setBusy(true);
     try {
       const result = await saveInventory(businessId, parsed.data);
-      if (result.ok) close();
-      toast(result.message, !result.ok);
+      if (!result.ok) return setError(result.message);
+      close();
+      businessChanged("stock");
+      notify.success(result.message);
     } catch {
-      toast("Penyimpanan belum dapat dikonfirmasi. Refresh Supabase dan periksa riwayat sebelum mengulang.", true);
+      setError("Penyimpanan belum dapat dikonfirmasi. Muat ulang Data Stok dan periksa riwayat sebelum mencoba lagi.");
     } finally {
       locked.current = false;
       setBusy(false);
@@ -174,11 +178,12 @@ export function StockForm({ product, categories, adjusting, businessId, close }:
       <>
         <button className="btn" type="button" onClick={cancel} disabled={busy}>Batal</button>
         <button className="btn primary" type="submit" form={form} disabled={busy}>
-          {busy ? "Menyimpan ke Supabase..." : <><Icon name="check" size={15} /> Simpan</>}
+          {busy ? "Menyimpan…" : <><Icon name="check" size={15} /> Simpan</>}
         </button>
       </>
     }>
-      <form id={form} onSubmit={submit}>
+      <form id={form} onSubmit={submit} onChange={() => { if (error) setError(""); }}>
+        {error && <Alert variant="destructive" style={{ marginBottom: 12 }}>{error}</Alert>}
         {adjusting && product ? <AdjustmentFields product={product} /> : <MasterFields product={product} categories={categories} />}
       </form>
     </Dialog>

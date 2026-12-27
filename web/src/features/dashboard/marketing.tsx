@@ -7,6 +7,8 @@ import {
 import { Detail, DetailActions, Dialog } from "@/components/dialog";
 import { Icon } from "@/components/icon";
 import { useWorkspace } from "@/components/workspace";
+import { useConfirmation } from "@/components/confirm-dialog";
+import { notify } from "@/lib/notifications";
 import { dateFmt, money, number } from "@/lib/format";
 import { CampaignForm } from "./campaign-form";
 import { adPlatforms, campaignStates, sum, type Campaign } from "./model";
@@ -27,7 +29,7 @@ function Insights({ campaigns }: { campaigns: Campaign[] }) {
         const attributed = sum(items, c => c.attributedRevenue);
         return (
           <div key={platform} className="insight">
-            <div className="between"><b>{platform}</b><span className="badge neutral">Demo</span></div>
+            <div className="between"><b>{platform}</b><span className="badge neutral">Contoh</span></div>
             <p>{`Spend ${money(spend)} · Clicks ${number(sum(items, c => c.clicks))}`}</p>
             <p>{`Conversions ${number(sum(items, c => c.conversions))} · Revenue ${money(attributed)}`}</p>
             <div className="between" style={{ marginTop: 8 }}>
@@ -56,18 +58,26 @@ type Selection = { mode: "detail" | "edit" | "metrics"; campaign: Campaign } | {
 
 function CampaignTable({ select }: { select: (selection: Selection) => void }) {
   "use no memo"; // TanStack Table v8 mutates the table instance when filters change.
-  const { stats, data, saveCampaigns, toast } = useWorkspace();
+  const { campaigns, saveCampaigns } = useWorkspace();
+  const confirm = useConfirmation();
   // eslint-disable-next-line react-hooks/incompatible-library -- Table stays in this non-memoized component.
   const table = useReactTable({
-    data: stats.campaigns, columns, getRowId: c => c.id,
+    data: campaigns, columns, getRowId: c => c.id,
     getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(), enableSortingRemoval: false, sortDescFirst: false,
   });
   const rows = table.getRowModel().rows;
-  function remove(id: string) {
-    if (confirm("Hapus campaign ini?") && saveCampaigns(data.campaigns.filter(c => c.id !== id))) {
-      toast("Data berhasil dihapus.");
-    }
+  function remove(campaign: Campaign) {
+    confirm({
+      title: "Hapus campaign?",
+      description: `Campaign ${campaign.name} dan metriknya akan dihapus dari data contoh di browser ini.`,
+      actionLabel: "Hapus Campaign", destructive: true,
+      run: () => {
+        if (saveCampaigns(current => current.filter(c => c.id !== campaign.id))) {
+          notify.success("Campaign berhasil dihapus.");
+        }
+      },
+    });
   }
   function filter(id: string, first: string, options: readonly string[]) {
     const column = table.getColumn(id);
@@ -95,7 +105,6 @@ function CampaignTable({ select }: { select: (selection: Selection) => void }) {
                 const sort = () => {
                   if (rows.length < 2) return;
                   column.toggleSorting();
-                  toast(`Tabel diurutkan berdasarkan ${label}`);
                 };
                 return (
                   <th key={column.id} className={i >= 4 ? "right" : ""} onClick={sort} tabIndex={0}
@@ -124,7 +133,7 @@ function CampaignTable({ select }: { select: (selection: Selection) => void }) {
                   <div className="actions">
                     <button className="action" title="Detail" onClick={() => select({ mode: "detail", campaign: c })}><Icon name="eye" size={13} /></button>
                     <button className="action" title="Edit" onClick={() => select({ mode: "edit", campaign: c })}><Icon name="edit" size={13} /></button>
-                    <button className="action" title="Hapus" onClick={() => remove(c.id)}><Icon name="trash" size={13} /></button>
+                     <button className="action" title="Hapus" onClick={() => remove(c)}><Icon name="trash" size={13} /></button>
                   </div>
                 </td>
               </tr>
@@ -156,36 +165,36 @@ function CampaignDetails({ campaign: c, edit, close }: { campaign: Campaign; edi
       <Detail label="Attributed Revenue">{money(c.attributedRevenue)}</Detail>
       <Detail label="ROAS">{roas(c.attributedRevenue, c.spend)}</Detail>
       <Detail label="Referensi Pengeluaran">{c.expenseId || "Tidak terhubung"}</Detail>
-      <div className="note-box" style={{ marginTop: 14 }}>Platform iklan adalah sumber belanja iklan; tidak harus sama dengan kanal penjualan. Attributed revenue bukan tambahan omzet.</div>
+      <div className="note-box" style={{ marginTop: 14 }}>Ini Campaign contoh. Platform iklan bisa berbeda dari tempat penjualan. Attributed Revenue dipakai untuk menghitung ROAS dan tidak menambah omzet bisnis.</div>
       <DetailActions edit={edit} close={close} />
     </Dialog>
   );
 }
 
 export function Marketing() {
-  const { stats, data, toast } = useWorkspace();
+  const { campaigns, data } = useWorkspace();
   const [selected, select] = useState<Selection>();
   const close = () => select(undefined);
   function inputMetrics() {
     const first = data.campaigns[0];
     if (first) select({ mode: "metrics", campaign: first });
-    else toast("Buat campaign dahulu.", true);
+    else notify.warning("Buat campaign dahulu.");
   }
   return (
     <section className="card panel" style={{ marginBottom: 18 }}>
-      <div className="panel-head">
-        <div>
+      <div className="panel-head wrap">
+        <div style={{ flex: "1 1 320px" }}>
           <h2>Ringkasan Marketing</h2>
-          <p>Metrik input manual · platform iklan tidak harus sama dengan platform penjualan <span title="Attributed revenue hanya untuk menghitung ROAS, tidak menambah omzet bisnis">ⓘ</span></p>
+          <p>Marketing Campaign menggunakan data contoh. Perubahan hanya tersimpan di browser ini dan tidak memengaruhi laporan bisnis.</p>
         </div>
         <div className="flex wrap">
           <button className="btn" onClick={inputMetrics}>Input Metrik</button>
           <button className="btn primary" onClick={() => select({ mode: "new" })}><Icon name="plus" size={15} /> Tambah Campaign</button>
         </div>
       </div>
-      <Insights campaigns={stats.campaigns} />
+      <Insights campaigns={campaigns} />
       <CampaignTable select={select} />
-      <div className="summary-strip">* ROAS = attributed revenue ÷ spend. Belanja iklan yang sudah masuk pengeluaran operasional tidak dihitung ulang.</div>
+      <div className="summary-strip">* ROAS = Attributed Revenue ÷ Spend. Attributed Revenue tidak menambah omzet bisnis.</div>
       {selected && (selected.mode === "detail"
         ? <CampaignDetails campaign={selected.campaign} close={close} edit={() => select({ ...selected, mode: "edit" })} />
         : <CampaignForm campaign={selected.mode === "new" ? undefined : selected.campaign} metricsOnly={selected.mode === "metrics"} close={close} />

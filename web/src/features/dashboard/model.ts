@@ -101,22 +101,27 @@ export function notifications(data: DashboardData, today: string) {
 }
 
 export function trend(orders: Order[], aggregation: Aggregation, [start, end]: Range) {
+  return trendPoints(orders.map(o => ({ date: o.date, revenue: revenue(o), hpp: cost(o) })), aggregation, [start, end], 1);
+}
+
+export function trendPoints(orders: { date: string; revenue: number; hpp: number }[], aggregation: Aggregation,
+  [start, end]: Range, scale: 1 | 100) {
   const grouped = new Map<string, { revenue: number; profit: number }>();
   for (const order of orders) {
     let key = order.date;
     if (aggregation === "mingguan") key = daysAfter(key, -((new Date(key).getUTCDay() + 6) % 7));
     if (aggregation === "bulanan") key = key.slice(0, 7);
     const point = grouped.get(key) ?? { revenue: 0, profit: 0 };
-    point.revenue += revenue(order);
-    point.profit += revenue(order) - cost(order);
+    point.revenue += order.revenue;
+    point.profit += order.revenue - order.hpp;
     grouped.set(key, point);
   }
   // Keep the daily reference's flat line for empty weekly/monthly ranges too.
   const keys = grouped.size ? [...grouped.keys()].sort() : [start, end];
   return keys.map(key => ({
     label: aggregation === "bulanan" ? `${key.slice(5, 7)}/${key.slice(2, 4)}` : key.slice(5),
-    revenue: grouped.get(key)?.revenue ?? 0,
-    profit: grouped.get(key)?.profit ?? 0,
+    revenue: (grouped.get(key)?.revenue ?? 0) / scale,
+    profit: (grouped.get(key)?.profit ?? 0) / scale,
   }));
 }
 

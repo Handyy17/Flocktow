@@ -1,9 +1,9 @@
 import { Stock } from "@/features/inventory/stock";
 import { inventory } from "@/features/inventory/queries";
+import { withSidebar } from "@/features/dashboard/queries";
 
 export default async function StockPage({ searchParams }: PageProps<"/stok">) {
-  const [catalog, params] = await Promise.all([inventory(), searchParams]);
-  // Only the stage 1 preview can open an edit form from a demo dashboard ID.
-  const edit = catalog.mode === "demo" && typeof params.edit === "string" ? params.edit : undefined;
-  return <Stock catalog={catalog} edit={edit} />;
+  const [{ data: catalog, sidebar }, params] = await Promise.all([withSidebar("stok", inventory()), searchParams]);
+  const edit = typeof params.edit === "string" ? params.edit : undefined;
+  return <Stock catalog={catalog} sidebar={sidebar} edit={edit} />;
 }

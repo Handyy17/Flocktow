@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { applicationOrigin, configuration } from "@/lib/supabase/config";
 import { serverClient } from "@/lib/supabase/server";
+import type { Menu } from "@/lib/navigation";
 
 // A local UI fixture only. This cookie must never authorize any database access.
 export const demoEmail = "owner@example.invalid";
@@ -30,7 +31,7 @@ export const currentSession = cache(async () => {
   return { account: { id: user.id, email: user.email }, client };
 });
 
-export async function requireSession(next?: "stok" | "penjualan" | "operasional" | "investasi" | "absensi") {
+export async function requireSession(next?: Menu) {
   const session = await currentSession();
   if (!session) redirect(next ? `/login?next=${next}` : "/login");
   return session;

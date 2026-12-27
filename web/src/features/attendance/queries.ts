@@ -1,18 +1,18 @@
 import "server-only";
 import { requireSession } from "@/features/auth/session";
-import { allRows, ownerBusiness } from "@/features/inventory/queries";
+import { allRows, ownerBusiness, readBusiness } from "@/features/inventory/queries";
 import { hostRow, recordRow, type AttendanceData } from "./model";
 
-export async function attendanceOwner() {
+export async function attendanceOwner(lookup = ownerBusiness) {
   const { account, client } = await requireSession("absensi");
-  if (!client) return { error: "Absensi memerlukan sesi Owner." } as const;
-  const owner = await ownerBusiness(client, account.id);
+  if (!client) return { error: "Masuk dengan akun Owner untuk melihat data bisnis." } as const;
+  const owner = await lookup(client, account.id);
   if (!owner.business) return { error: owner.error } as const;
   return { client, businessId: owner.business.id, actor: account.id } as const;
 }
 
 export async function attendanceData(): Promise<AttendanceData | { error: string }> {
-  const owner = await attendanceOwner();
+  const owner = await attendanceOwner(readBusiness);
   if (!owner.client) return { error: owner.error };
   try {
     const { businessId, client } = owner;
@@ -45,6 +45,6 @@ export async function attendanceData(): Promise<AttendanceData | { error: string
     return { businessId, hosts, records, serverTime: Date.now() };
   } catch (error) {
     return { error: error instanceof RangeError ? "Jumlah data melebihi batas 10.000 baris."
-      : "Data absensi tidak dapat dimuat. Periksa koneksi, RLS dan migrasi Tahap 6C." };
+      : "Data absensi tidak dapat dimuat. Periksa koneksi internet dan coba lagi. Jika masih bermasalah, hubungi pengelola Flocktow." };
   }
 }

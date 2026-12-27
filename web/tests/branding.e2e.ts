@@ -11,17 +11,17 @@ async function logo(page: Page, selector: string) {
   return url;
 }
 
-test("Logo login berpindah ke formulir pada lebar 850 px dan tetap sama di sidebar seluler", async ({ page, baseURL }) => {
+test("Logo tetap di panel animasi dan sama dengan logo sidebar seluler", async ({ page, baseURL }) => {
   await page.goto("/login");
   await expect(page.locator('head link[rel="icon"]')).toHaveAttribute("href", /^\/favicon\.ico(?:\?|$)/);
   const favicon = await page.request.get("/favicon.ico");
   expect(favicon.ok()).toBe(true);
   expect(favicon.headers()["content-type"]).toMatch(/^image\//);
   const desktop = await logo(page, ".auth-hero .auth-mark");
-  for (const width of [851, 850, 390]) {
+  for (const width of [841, 840, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     await expect(page.locator(".auth-mark:visible")).toHaveCount(1);
-    expect(await logo(page, width > 850 ? ".auth-hero .auth-mark" : ".auth-card .auth-mark")).toBe(desktop);
+    expect(await logo(page, ".auth-hero .auth-mark")).toBe(desktop);
   }
   await demoSession(page, baseURL!);
   await page.goto("/dashboard");
@@ -39,6 +39,8 @@ test("Logo dan Material Symbols konsisten pada halaman React dan lima pratinjau 
   let first: string | undefined;
   for (const [slug] of menus) {
     const response = await page.goto(`/${slug}`);
+    await expect(page.locator(".navlabel")).toHaveText("Menu utama");
+    await expect(page.locator("body")).not.toContainText(/Supabase|Authentication|localStorage|database|frontend|\bRLS\b|data dummy/i);
     const icon = page.locator('head link[rel="icon"]');
     if (slug !== "dashboard" && slug !== "stok") {
       expect(response?.headers()["content-security-policy"]).toContain("img-src blob: data:; connect-src 'none'");
@@ -51,7 +53,7 @@ test("Logo dan Material Symbols konsisten pada halaman React dan lima pratinjau 
     expect(mark).toBe(first);
     const paths = await page.locator(".navitem svg[aria-hidden=true] path").evaluateAll(nodes => nodes.map(n => n.getAttribute("d")));
     expect(paths).toEqual(menus.map(([, , key]) => symbols[key]));
-    await expect(page.locator('.profile [aria-label="Logout"] path')).toHaveAttribute("d", symbols.logout);
+    await expect(page.locator('.profile [aria-label="Keluar"] path')).toHaveAttribute("d", symbols.logout);
     expect(await page.locator("svg:not(.chart-svg)").evaluateAll(nodes => nodes.every(svg => {
       const path = svg.querySelector("path");
       return svg.getAttribute("fill") === "currentColor" && path && path.getTotalLength() > 0;

@@ -1,42 +1,42 @@
 import { redirect } from "next/navigation";
+import localFont from "next/font/local";
+import { LoginVisual } from "@/features/auth/login-visual";
 import { Icon } from "@/components/icon";
 import { currentSession } from "@/features/auth/session";
 import { LoginForm } from "@/features/auth/login-form";
 import { menuFrom } from "@/lib/navigation";
 import { configuration } from "@/lib/supabase/config";
+import "@/styles/login.css";
+
+const inter = localFont({ src: "../../../features/auth/inter.woff2", weight: "100 900", display: "swap" });
 
 export default async function Login({ searchParams }: PageProps<"/login">) {
   if (await currentSession()) redirect("/dashboard");
   const settings = configuration();
-  const cloud = settings.mode === "supabase" && settings.target === "cloud";
   const params = await searchParams;
   const destination = typeof params.next === "string" ? menuFrom(params.next) : undefined;
   return (
-    <section id="auth-screen" className="auth-screen" aria-label="Login Flocktow">
+    <section id="auth-screen" className={`auth-screen ${inter.className}`} aria-label="Masuk ke Flocktow">
       <aside className="auth-hero">
         <div className="auth-brand">
           <span className="auth-mark" aria-hidden="true" />
           <div>Flocktow.<small>Business Dashboard</small></div>
         </div>
-        <div>
+        <div className="auth-copy">
           <h2>Bisnis lebih terarah.<br /><em>Keputusan lebih cerdas.</em></h2>
-          <p>Kelola penjualan, persediaan, operasional, keuangan, hingga aktivitas host dalam satu dashboard bisnis.</p>
-          <div className="auth-sparkline" aria-hidden="true" />
+          <p>Pantau penjualan, stok, pengeluaran, keuangan, dan aktivitas host dalam satu tempat.</p>
         </div>
-        <div className="auth-foot"><span className="auth-dot" /> Workspace privat · Login menggunakan Supabase Auth</div>
+        <LoginVisual />
       </aside>
       <main className="auth-panel">
         <div className="auth-card">
-          <span className="auth-mark" aria-hidden="true" />
           <div className="auth-eyebrow">Selamat datang kembali</div>
           <h1>Masuk ke Flocktow</h1>
-          <p className="auth-desc">Gunakan email dan password akun yang telah dibuat oleh administrator di Supabase.</p>
-          <LoginForm loggedOut={params.logout === "1"} destination={destination} />
-          <p className="auth-note">Tidak ada pendaftaran publik. Hubungi administrator jika belum memiliki akun. {cloud
-            ? <>Data Stok memakai Supabase Cloud. Dashboard dan modul pendukung masih <strong>Mode Demo lokal</strong>.</>
-            : <>Data transaksi masih <strong>Mode Demo lokal</strong>, bukan database Supabase.</>}</p>
+          <p className="auth-desc">Gunakan email dan kata sandi akun Anda.</p>
+          <LoginForm loggedOut={params.logout === "1"} destination={destination} demo={settings.mode === "demo"} />
+          <p className="auth-note">Belum memiliki akun? Hubungi pengelola Flocktow.</p>
           <div className="auth-support">
-            <Icon name="lock" /> Akses akun diverifikasi oleh Supabase Authentication.
+            <Icon name="lock" /> Jangan bagikan kata sandi Anda kepada siapa pun.
           </div>
         </div>
       </main>

@@ -19,6 +19,11 @@ begin
     and lower(email)='flocktow-dev@example.invalid' and email_confirmed_at is not null) then
     raise exception 'Isi UUID akun uji terkonfirmasi flocktow-dev@example.invalid.';
   end if;
+  if to_regclass('public.business_members') is not null then
+    if exists(select from public.business_members where user_id=test_owner and revoked_at is null) then
+      raise exception 'Akun ini sudah menjadi Owner tambahan. Gunakan akun uji terpisah.';
+    end if;
+  end if;
   select id,name into business,title from public.businesses where owner_id=test_owner for update;
   if business is not null and title<>'Flocktow Development (sintetis)' then
     raise exception 'Akun uji sudah memiliki bisnis berbeda. Tidak ada perubahan.';

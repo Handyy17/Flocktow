@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { test } from "./browser";
 import { prepare, sizes, themes, type Theme } from "./screens";
 import { assetScreens } from "./asset-screens";
+import { confirmation, toastMessage } from "./feedback";
 
 const api = "http://127.0.0.1:54321/test/";
 test.beforeEach(async ({ request }) => { await request.post(`${api}reset`); });
@@ -50,7 +51,7 @@ test("Validasi, tambah, detail pecahan tahun, ubah status dan konfirmasi hapus",
   await newAsset(page);
   await page.getByLabel("Nilai Residu").fill("2000000");
   await submit(page).click();
-  await expect(page.locator(".toast.err")).toContainText("residu tidak boleh melebihi");
+  await expect(toastMessage(page, "error")).toContainText("residu tidak boleh melebihi");
   expect((await (await request.get(`${api}state`)).json()).commands).toHaveLength(0);
   await page.getByLabel("Nilai Residu").fill("50000");
   await submit(page).dblclick();
@@ -69,11 +70,11 @@ test("Validasi, tambah, detail pecahan tahun, ubah status dan konfirmasi hapus",
   await expect(row).toContainText("Nonaktif");
   await expect(page.locator(".metric").first()).toHaveText("Rp47.400.000");
   await page.locator("[data-filter=assetStatus]").selectOption("Nonaktif");
-  page.once("dialog", d => d.dismiss());
   await row.getByTitle("Hapus").click();
+  await confirmation(page).getByRole("button", { name: "Batal", exact: true }).click();
   await expect(row).toBeVisible();
-  page.once("dialog", d => d.accept());
   await row.getByTitle("Hapus").click();
+  await confirmation(page).getByRole("button", { name: "Hapus Aset", exact: true }).click();
   await expect(page.locator(".empty")).toBeVisible();
   const { assets, commands } = await (await request.get(`${api}state`)).json();
   expect(assets).toHaveLength(7);
@@ -133,7 +134,7 @@ test("Respons hilang: formulir mempertahankan UUID dan satu aset", async ({ page
   await newAsset(page);
   await request.post(`${api}control`, { data: { responseLost: true } });
   await submit(page).click();
-  await expect(page.locator(".toast.err")).toContainText("belum dapat dikonfirmasi");
+  await expect(toastMessage(page, "error")).toContainText("belum dapat dikonfirmasi");
   await submit(page).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const { commands, assets } = await (await request.get(`${api}state`)).json();
@@ -149,10 +150,10 @@ test("Respons edit hilang: percobaan ulang dengan nominal berbeda harus ditolak"
   await cost.fill("1500000.25");
   await request.post(`${api}control`, { data: { responseLost: true } });
   await submit(page).click();
-  await expect(page.locator(".toast.err")).toContainText("belum dapat dikonfirmasi");
+  await expect(toastMessage(page, "error")).toContainText("belum dapat dikonfirmasi");
   await cost.fill("1700000");
   await submit(page).click();
-  await expect(page.locator(".toast.err").last()).toContainText("disimpan dengan data berbeda");
+  await expect(toastMessage(page, "error").filter({ hasText: "disimpan dengan data berbeda" })).toBeVisible();
   await cost.fill("1500000.25");
   await submit(page).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -167,7 +168,7 @@ test("Bisnis berubah: formulir lama tidak mengirim RPC ke bisnis lain", async ({
   await newAsset(page);
   await request.post(`${api}control`, { data: { changedOwner: true } });
   await submit(page).click();
-  await expect(page.locator(".toast.err")).toContainText("Akun atau bisnis berubah");
+  await expect(toastMessage(page, "error")).toContainText("Akun atau bisnis berubah");
   expect((await (await request.get(`${api}state`)).json()).commands).toHaveLength(0);
 });
 
@@ -177,7 +178,7 @@ test("Gagal baca, respons rusak, dan jumlah berlebih mengunci halaman; kosong sa
   await request.post(`${api}control`, { data: { failing: true } });
   await submit(page).click();
   const alert = page.getByRole("main").getByRole("alert");
-  await expect(alert).toContainText("migrasi Tahap 6B");
+  await expect(alert).toContainText("Periksa koneksi internet dan coba lagi.");
   expect((await (await request.get(`${api}state`)).json()).commands).toHaveLength(0);
   for (const data of [{ malformed: true }, { duplicate: true }, { foreignAsset: true }, { oversized: true }]) {
     await request.post(`${api}control`, { data });
@@ -188,7 +189,7 @@ test("Gagal baca, respons rusak, dan jumlah berlebih mengunci halaman; kosong sa
   }
   await expect(alert).toContainText("10.000");
   await request.post(`${api}control`, { data: { empty: true } });
-  await page.getByRole("button", { name: "Coba Refresh Supabase" }).click();
+  await page.getByRole("button", { name: "Coba lagi" }).click();
   await expect(page.locator(".metric")).toHaveText(["Rp0", "Rp0", "0", "Rp0"]);
   await expect(page.getByRole("button", { name: "Tambah Aset" }).first()).toBeEnabled();
   expect((await page.request.get("/pratinjau-investasi")).status()).toBe(404);
@@ -206,7 +207,7 @@ test("Dua tab: konflik versi mempertahankan masukan dan menyegarkan tabel", asyn
   await submit(page).click();
   await expect(other.locator("tbody")).toContainText("Perubahan pertama");
   await submit(other).click();
-  await expect(other.locator(".toast.err")).toContainText("berubah di sesi lain");
+  await expect(toastMessage(other, "error")).toContainText("sudah diubah");
   await expect(other.getByLabel("Nama Aset")).toHaveValue("Perubahan kedua");
   await other.close();
 });

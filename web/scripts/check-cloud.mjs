@@ -27,6 +27,7 @@ if (settings.mode !== "supabase" || settings.target !== "cloud") {
       "operating_expenses", "operating_expense_changes", "operating_expense_entries",
       "assets", "asset_changes",
       "hosts", "host_shifts", "host_attendance", "host_attendance_changes",
+      "business_members",
     ];
     async function check(path) {
       try {
