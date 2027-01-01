@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { csv } from "../../lib/csv";
 import type { Range } from "../dashboard/model";
-import { fitsShift, isLate, overlaps, weekday, workHours } from "./time";
+import { fitsShift, isLate, needsCorrection, overlaps, weekday, workHours } from "./time";
 
 export const platforms = ["TikTok", "Shopee", "Instagram"] as const;
 export const statuses = ["Belum Hadir", "Sedang Bekerja", "Selesai", "Izin", "Tidak Hadir"] as const;
@@ -85,11 +85,29 @@ export type HostAccount = {
 };
 // Not ready: the server has no secret key, so logins cannot be created or reset.
 export type AccountState = { error?: string; ready?: boolean; account?: HostAccount };
+export const screenRow = z.object({
+  screen_id: z.uuid(), name: z.string().min(1).max(60), user_id: z.uuid(), email: z.email(),
+  created_at: z.iso.datetime({ offset: true }), last_sign_in_at: instant,
+});
+export const screenName = z.string().trim().min(1).max(60);
+export type StudioScreen = { id: string; name: string; email: string; createdAt: string; lastSignInAt: string | null };
+export type ScreenList = { error?: string; ready?: boolean; screens?: StudioScreen[] };
 export type AttendanceData = { businessId: string; hosts: Host[]; records: Attendance[]; serverTime: number };
 export type Correction = Omit<z.infer<typeof auditRow>, "actor"> & { by: string };
 
-export function filterRecords(records: Attendance[], [start, end]: Range, hostId: string, status: string) {
-  return records.filter(a => a.date >= start && a.date <= end && (!hostId || a.hostId === hostId) && (!status || a.status === status));
+// Shown instead of "Sedang Bekerja" for records the Host can no longer close.
+export const unfinished = "Perlu Koreksi";
+
+export function unfinishedRecords(records: Attendance[], now: number) {
+  const latest = new Map<string, number>();
+  for (const a of records) if (a.checkIn) latest.set(a.hostId, Math.max(latest.get(a.hostId) ?? 0, Date.parse(a.checkIn)));
+  return new Set(records.filter(a => needsCorrection(a, latest.get(a.hostId) ?? 0, now)).map(a => a.id));
+}
+
+export function filterRecords(records: Attendance[], [start, end]: Range, hostId: string, status: string, stale = new Set<string>()) {
+  // Records waiting for the Owner are listed whatever the period, as the count above them is.
+  return records.filter(a => (status === unfinished || (a.date >= start && a.date <= end)) && (!hostId || a.hostId === hostId)
+    && (!status || (stale.has(a.id) ? unfinished : a.status) === status));
 }
 
 export function shiftsOn(host: Host, dow: number) {
@@ -102,22 +120,25 @@ export function shiftChoices(host: Host, records: Attendance[], date: string) {
   return date ? shiftsOn(host, weekday(date)).map(s => ({ ...s, recorded: entries.some(a => overlaps(a, s)) })) : [];
 }
 
-export function summary(hosts: Host[], records: Attendance[], filtered: Attendance[], day: string, now: number) {
+export function summary(hosts: Host[], records: Attendance[], filtered: Attendance[], day: string, now: number,
+  stale = unfinishedRecords(records, now)) {
   const dow = weekday(day);
   const scheduled = hosts.filter(h => h.active).map(h => shiftsOn(h, dow).length).filter(Boolean);
   const late = records.filter(a => a.date === day && isLate(a));
   return {
     scheduled: scheduled.length,
     shifts: scheduled.reduce((total, count) => total + count, 0),
-    working: records.filter(a => a.status === "Sedang Bekerja").length,
+    working: records.filter(a => a.status === "Sedang Bekerja" && !stale.has(a.id)).length,
+    unfinished: stale.size,
     late: late.length,
     lateHosts: new Set(late.map(a => a.hostId)).size,
-    hours: filtered.reduce((result, a) => result + workHours(a, now), 0),
+    hours: filtered.reduce((result, a) => result + (stale.has(a.id) ? 0 : workHours(a, now)), 0),
   };
 }
 
-export function attendanceCsv(rows: Attendance[], names: Map<string, string>, now: number) {
+export function attendanceCsv(rows: Attendance[], names: Map<string, string>, now: number, stale = unfinishedRecords(rows, now)) {
   return csv([["Host", "Tanggal", "Shift", "Check In", "Check Out", "Durasi Jam", "Keterlambatan", "Status", "Lokasi"],
     ...rows.map(a => [names.get(a.hostId)!, a.date, `${a.shiftStart}-${a.shiftEnd}`, a.checkIn ? new Date(a.checkIn).toISOString() : "",
-      a.checkOut ? new Date(a.checkOut).toISOString() : "", workHours(a, now).toFixed(2), isLate(a) ? "Terlambat" : "Tidak", a.status, a.location ?? ""])]);
+      a.checkOut ? new Date(a.checkOut).toISOString() : "", (stale.has(a.id) ? 0 : workHours(a, now)).toFixed(2),
+      isLate(a) ? "Terlambat" : "Tidak", stale.has(a.id) ? unfinished : a.status, a.location ?? ""])]);
 }

@@ -54,16 +54,20 @@ export async function saveAttendance(expectedBusiness: string, input: unknown) {
 
 // Read only the corrections for the selected record. Never send raw requests,
 // actor identifiers or the business-wide audit log to a browser.
-export async function attendanceHistory(expectedBusiness: string, id: string): Promise<Correction[] | null> {
+export async function attendanceHistory(expectedBusiness: string, id: string, version: number): Promise<Correction[] | null> {
   const { client, businessId, actor } = await attendanceOwner();
   if (!client || businessId !== expectedBusiness || !z.uuid().safeParse(id).success) return null;
   try {
     const rows = await allRows(start => client.from("host_attendance_changes")
-      .select("business_id,attendance_id,actor,when:created_at,reason,before:before_data,after:after_data", { count: "exact" })
-      .eq("business_id", businessId).eq("attendance_id", id).eq("action", "correct")
+      .select("business_id,attendance_id,actor,action,when:created_at,reason,before:before_data,after:after_data", { count: "exact" })
+      .eq("business_id", businessId).eq("attendance_id", id).in("action", ["correct", "checkIn", "checkOut"]).not("before_data", "is", null)
       .order("created_at", { ascending: false }).order("request_id").range(start, start + 999));
-    return rows.map(row => {
+    // Every later version left one receipt. A missing one means the history is incomplete.
+    if (rows.length !== version - 1) return null;
+    return rows.filter(row => {
       if (row.business_id !== businessId || row.attendance_id !== id) throw Error("Riwayat tidak sesuai.");
+      return row.action === "correct";
+    }).map(row => {
       const { actor: user, ...event } = auditRow.parse(row);
       return { ...event, by: user === actor ? "Anda" : "Owner lain" };
     });

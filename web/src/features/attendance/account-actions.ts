@@ -7,7 +7,7 @@ import type { Client } from "@/features/inventory/queries";
 import { emailInput } from "@/lib/email";
 import { authAdmin } from "@/lib/supabase/admin";
 import { configuration } from "@/lib/supabase/config";
-import { accountRow, type AccountState } from "./model";
+import { accountRow, screenName, screenRow, type AccountState, type ScreenList } from "./model";
 import { temporaryPassword } from "./password";
 import { attendanceOwner } from "./queries";
 
@@ -26,6 +26,7 @@ const messages: Record<string, string> = {
 
 type Failure = { error: string };
 type Handover = { email: string; password: string };
+type Admin = NonNullable<ReturnType<typeof authAdmin>>;
 
 // Auth user IDs stay on the server and always come from the database, never
 // from the browser: whoever holds one could otherwise have it reset or deleted.
@@ -70,20 +71,12 @@ export async function hostAccount(expectedBusiness: string, hostId: string): Pro
   } };
 }
 
-export async function createHostAccount(expectedBusiness: string, hostId: string, input: string): Promise<Failure | Handover> {
-  const { error, client, businessId, account, admin } = await hostLogin(expectedBusiness, hostId);
-  if (error !== undefined) return { error };
-  const email = emailInput.safeParse(input).data;
-  if (!email) return { error: badEmail };
-  if (!admin) return { error: notReady };
-  if (account) return { error: messages["23505"] };
-  const host = await client.from("hosts").select("active").eq("business_id", businessId).eq("id", hostId).maybeSingle();
-  if (!host.data?.active) return { error: host.data ? messages["22023"] : unavailable };
-
+// A new confirmed login with a temporary password. The database links only one
+// that carries these marks. Just the secret key can write them, so an Owner can
+// never take over someone else's account.
+async function newLogin(client: Client, admin: Admin, businessId: string, email: string, subject: Record<string, string>) {
   const password = temporaryPassword();
-  // The database links only a login that carries these marks. Just the secret
-  // key can write them, so an Owner can never take over someone else's account.
-  const create = () => admin.createUser({ email, password, email_confirm: true, app_metadata: { flocktow_business: businessId, flocktow_host: hostId } });
+  const create = () => admin.createUser({ email, password, email_confirm: true, app_metadata: { flocktow_business: businessId, ...subject } });
   let created = await create();
   if (created.error?.code === "email_exists") {
     // Perhaps an earlier creation or revocation here stopped halfway.
@@ -97,12 +90,26 @@ export async function createHostAccount(expectedBusiness: string, hostId: string
     created = await create();
   }
   const { user } = created.data;
-  if (!user) return { error: authProblem(created.error) };
-  const problem = await save(client, businessId, "createAccount", hostId, user.id);
-  if (!problem) return { email, password };
+  return user ? { userId: user.id, password } : { error: authProblem(created.error) };
+}
+
+export async function createHostAccount(expectedBusiness: string, hostId: string, input: string): Promise<Failure | Handover> {
+  const { error, client, businessId, account, admin } = await hostLogin(expectedBusiness, hostId);
+  if (error !== undefined) return { error };
+  const email = emailInput.safeParse(input).data;
+  if (!email) return { error: badEmail };
+  if (!admin) return { error: notReady };
+  if (account) return { error: messages["23505"] };
+  const host = await client.from("hosts").select("active").eq("business_id", businessId).eq("id", hostId).maybeSingle();
+  if (!host.data?.active) return { error: host.data ? messages["22023"] : unavailable };
+
+  const login = await newLogin(client, admin, businessId, email, { flocktow_host: hostId });
+  if ("error" in login) return { error: login.error! };
+  const problem = await save(client, businessId, "createAccount", hostId, login.userId);
+  if (!problem) return { email, password: login.password };
   // Never leave an unused login behind. The database refuses this deletion if
   // the account was linked after all.
-  await admin.deleteUser(user.id);
+  await admin.deleteUser(login.userId);
   return { error: problem };
 }
 
@@ -135,5 +142,67 @@ export async function revokeHostAccount(expectedBusiness: string, hostId: string
   if (problem) return { error: problem };
   // The row stays for the audit, without its email and password.
   const deleted = await admin?.deleteUser(account.user_id, true);
+  return { removed: !!deleted && !deleted.error };
+}
+
+const screenNotReady = "Layar QR belum bisa dikelola di sini. Hubungi pengelola Flocktow.";
+const screenUnavailable = "Daftar layar tidak dapat dimuat. Periksa koneksi internet dan coba lagi.";
+const screenMessages: Record<string, string> = {
+  PGRST202: screenNotReady,
+  "22023": "Periksa nama layar.",
+  "23505": "Nama layar ini sudah dipakai. Gunakan nama lain.",
+  "54000": "Maksimal 10 layar aktif. Cabut layar yang tidak dipakai.",
+  "42501": "Akses ditolak. Periksa akun dan bisnis aktif.",
+};
+
+async function screenOwner(expectedBusiness: string) {
+  const { client, businessId } = await attendanceOwner();
+  if (!client || businessId !== expectedBusiness) return { error: "Akun atau bisnis berubah. Muat ulang Absensi Host." };
+  const { data, error } = await client.rpc("flocktow_studio_screens", { p_business_id: businessId });
+  if (error) return { error: screenMessages[error.code] ?? screenUnavailable };
+  const rows = screenRow.array().max(10).safeParse(data);
+  if (!rows.success) return { error: screenUnavailable };
+  const settings = configuration();
+  return { client, businessId, screens: rows.data, admin: settings.mode === "supabase" ? authAdmin(settings) : null };
+}
+
+export async function studioScreens(expectedBusiness: string): Promise<ScreenList> {
+  const { error, screens, admin } = await screenOwner(expectedBusiness);
+  if (error !== undefined) return { error };
+  return { ready: !!admin, screens: screens.map(s => ({
+    id: s.screen_id, name: s.name, email: s.email, createdAt: s.created_at, lastSignInAt: s.last_sign_in_at,
+  })) };
+}
+
+export async function createStudioScreen(expectedBusiness: string, title: string, input: string): Promise<Failure | Handover> {
+  const { error, client, businessId, admin } = await screenOwner(expectedBusiness);
+  if (error !== undefined) return { error };
+  const name = screenName.safeParse(title).data, email = emailInput.safeParse(input).data;
+  if (!name) return { error: screenMessages["22023"] };
+  if (!email) return { error: "Periksa alamat email layar." };
+  if (!admin) return { error: screenNotReady };
+
+  const screenId = randomUUID();
+  const login = await newLogin(client, admin, businessId, email, { flocktow_screen: screenId });
+  if ("error" in login) return { error: login.error! };
+  const request = { p_business_id: businessId, p_command: { kind: "createScreen", screenId, name, userId: login.userId } };
+  let result = await client.rpc("flocktow_save_studio_screen", request);
+  // The same command again returns the same screen when only the answer was lost.
+  if (result.error && !screenMessages[result.error.code]) result = await client.rpc("flocktow_save_studio_screen", request);
+  if (!result.error && result.data === screenId) return { email, password: login.password };
+  await admin.deleteUser(login.userId);
+  return { error: screenMessages[result.error?.code ?? ""] ?? unconfirmed };
+}
+
+export async function revokeStudioScreen(expectedBusiness: string, screenId: string): Promise<Failure | { removed: boolean }> {
+  const { error, client, businessId, screens, admin } = await screenOwner(expectedBusiness);
+  if (error !== undefined) return { error };
+  const screen = screens.find(s => s.screen_id === screenId);
+  if (!screen) return { error: "Layar ini sudah dicabut. Tutup dialog, lalu periksa kembali." };
+  // The screen stops at once, even when the secret key is not available.
+  const { data, error: refused } = await client.rpc("flocktow_save_studio_screen",
+    { p_business_id: businessId, p_command: { kind: "revokeScreen", screenId } });
+  if (refused || data !== screenId) return { error: screenMessages[refused?.code ?? ""] ?? unconfirmed };
+  const deleted = await admin?.deleteUser(screen.user_id, true);
   return { removed: !!deleted && !deleted.error };
 }

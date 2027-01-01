@@ -72,7 +72,9 @@ for (const size of sizes) for (const theme of themes) {
       await target.mouse.move(0, 0);
       await target.evaluate(() => document.fonts.ready.then(() => window.scrollTo(0, 0)));
       expect(await target.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      await expect(target).toHaveScreenshot(["ui-6g2", `${name}-${size.width}-${theme}.png`], { fullPage: name.startsWith("host-") });
+      // 6G.3 adds the punch state to the Host's schedule.
+      const folder = name === "host-jadwal" ? "ui-6g3" : "ui-6g2";
+      await expect(target).toHaveScreenshot([folder, `${name}-${size.width}-${theme}.png`], { fullPage: name.startsWith("host-") });
     };
     await control(request, { twoShifts: true });
     await page.setViewportSize(size);

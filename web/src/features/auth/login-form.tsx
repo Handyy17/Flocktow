@@ -12,7 +12,9 @@ function notifyTabs() {
   channel.close();
 }
 
-export function LoginForm({ loggedOut, destination, demo }: { loggedOut: boolean; destination?: Menu; demo: boolean }) {
+export function LoginForm({ loggedOut, destination, demo, code }: {
+  loggedOut: boolean; destination?: Menu; demo: boolean; code?: string;
+}) {
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
@@ -31,11 +33,13 @@ export function LoginForm({ loggedOut, destination, demo }: { loggedOut: boolean
     setBusy(true);
     setError("");
     try {
-      const { error, host } = await login(email, password);
+      const { error, role } = await login(email, password);
       if (!error) {
         notifyTabs();
         const target = menuFrom(window.location.hash) ?? destination ?? "dashboard";
-        window.location.replace(host ? "/host" : `/${target}?welcome=1`);
+        // A Host who scanned the studio QR keeps its code through the login.
+        window.location.replace(role === "host" ? code ? `/host?k=${code}` : "/host"
+          : role === "screen" ? "/layar" : `/${target}?welcome=1`);
         return;
       }
       setError(error);
@@ -68,7 +72,7 @@ export function LoginForm({ loggedOut, destination, demo }: { loggedOut: boolean
         </div>
       </div>
       <button className="auth-submit" type="submit" id="authSubmit" disabled={busy}>
-        {busy ? "Memeriksa akun…" : destination && destination !== "dashboard" ? "Masuk" : "Masuk ke Dashboard"}
+        {busy ? "Memeriksa akun…" : code || destination && destination !== "dashboard" ? "Masuk" : "Masuk ke Dashboard"}
       </button>
       {error ? <Alert id="authMessage" className="auth-message error" variant="destructive">{error}</Alert>
         : <div id="authMessage" className="auth-message" role="status">

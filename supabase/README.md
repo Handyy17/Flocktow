@@ -1,4 +1,4 @@
-# Supabase Cloud Flocktow · Tahap 6.0–6G.2 dan Multi-Owner
+# Supabase Cloud Flocktow · Tahap 6.0–6G.3 dan Multi-Owner
 
 Development dan deployment memakai proyek Supabase Cloud lama yang sudah
 terhubung ke HTML inventaris. Alur aktif **tanpa Docker/Supabase lokal** ada
@@ -12,8 +12,10 @@ migrasi, administrator memberi atau mencabut akses dengan
 
 Untuk [Akun Host 6G.2](cloud/README.md#14-akun-host--tahap-6g2), Owner membuat
 akun langsung dari dashboard Flocktow. Jangan gunakan skrip 05 untuk Host.
-Pengguna sudah memasang `multi_shift`; audit sesudah pemasangan dan migrasi
-`host_accounts` masih menunggu.
+`multi_shift` sudah terpasang dan auditnya sesuai. Tabel `host_accounts` (6G.2)
+sudah terlihat di API, audit SQL-nya menunggu.
+[`self_attendance` (6G.3)](cloud/README.md#15-absen-mandiri-dan-qr-studio--tahap-6g3)
+belum dipasang.
 
 Migrasi/fixture dan hasil lokal Tahap 2–5 di bawah dipertahankan sebagai
 rekam verifikasi. Fixture hanya untuk klaster sekali pakai, tidak untuk
@@ -117,6 +119,10 @@ pesanan yang diubah pada impor lama yang hanya berisi penghasilan.
   profil, shift dan absensinya sendiri setelah sandi sementara diganti.
   `flocktow_private.set_owner_access` dan [skrip 03](cloud/03_prepare_test_business.sql)
   menolak UID Host sebagai Owner, termasuk akun yang sudah dicabut.
+- [20270101020000_self_attendance.sql](migrations/20270101020000_self_attendance.sql)
+  menambah `studio_screens` (kunci QR tanpa izin baca), `host_accounts.screen_id`
+  dan absen mandiri Host. Migrasi berhenti bila empat definisi 6G.2 berbeda
+  atau pgcrypto tidak ada di skema `extensions`.
 - `seed.sql` khusus database uji kosong. Tujuh akun Auth sintetis dan lima
   bisnis. `owner@example.invalid` memiliki tiga SKU dan tiga mutasi acuan
   Tahap 2. `other@example.invalid` memiliki katalog kosong, sedangkan
@@ -169,6 +175,15 @@ pesanan yang diubah pada impor lama yang hanya berisi penghasilan.
   07. Pemasangan ulang dan perubahan definisi ditolak. Skrip 06 menghasilkan
   `UJI_OWNER_TRANSAKSI_OK` dan rollback. [Skrip 08](cloud/08_host_access_readonly.sql)
   juga diperiksa dengan sesi Supabase Auth asli pada data sintetis.
+- Sesudah 6G.3, 2 Januari 2027: **991/991 pgTAP** pada sepuluh berkas di
+  PostgreSQL 17.5 dalam memori, termasuk
+  [116 pemeriksaan absen mandiri](tests/self_attendance.sql): batas waktu
+  check-in dan check-out, kode QR, pengulangan permintaan, isolasi layar dan
+  Host, serta aturan Owner yang ikut berubah. Simulasi upgrade dari data yang
+  dibuat RPC 6G.2 mempertahankan semua baris lama pada delapan tabel, 15 nilai
+  02 dan seluruh hasil 07, juga dengan akhir baris Windows. Definisi yang
+  berubah, pgcrypto yang hilang dan pemasangan ulang ditolak tanpa perubahan.
+  Skrip 06 tetap menghasilkan `UJI_OWNER_TRANSAKSI_OK`.
 
 Pada 22 Desember 2026, `pnpm test:db --alternate` lulus 249/249 pemeriksaan
 pgTAP di PostgreSQL 16.10: 32 inventaris, 54 penjualan, 70 Smart Import dan
@@ -213,6 +228,28 @@ Owner aktif dan memakai UUID permintaan untuk mengulang operasi dengan aman.
 
 Lihat [bukti browser, Auth dan PostgREST](../web/tests/ACUAN.md#tahap-6g2--akun-host)
 dan [penerimaan Cloud](cloud/README.md#penerimaan-6g2-dan-audit-08).
+
+## Absen mandiri dan QR studio
+
+`flocktow_host_punch` menentukan Host dari `auth.uid()` dan sesi yang masih
+hidup. Ia mengunci bisnis seperti RPC Absensi, memakai waktu server dan
+menyimpan satu bukti per UUID permintaan di `host_attendance_changes`. Perintah
+yang diulang mengembalikan catatan yang sama. Dua perintah bersamaan diproses
+satu per satu, sehingga yang kedua ditolak (`QA004`).
+
+- **Kode QR.** 48 karakter berisi ID layar, nomor langkah 30 detik dan HMAC
+  terpotong dengan kunci acak 32 byte per layar. Diterima pada langkahnya dan
+  dua langkah sesudahnya (paling lama 90 detik). Kunci hanya dibaca fungsi
+  database. `studio_screens` tidak punya grant atau policy.
+- **Akun layar.** Satu baris `host_accounts` dengan `screen_id`, tanpa
+  `host_id`. Sesi layar hanya boleh memanggil `flocktow_studio_display()`.
+  Akun layar tidak bisa dijadikan Owner.
+- **Galat untuk aplikasi.** `QA001` kode tidak berlaku, `QA002` perlu QR,
+  `QA003` di luar waktu check-in, `QA004` sudah dicatat, `QA005` check-out
+  dulu, `QA006` terlalu cepat, `QA007` perlu koreksi Owner.
+
+[Perlu Koreksi](../web/README.md#perlu-koreksi) dihitung oleh aplikasi dari
+catatan yang ada dan tidak disimpan sebagai status baru.
 
 ## Transaksi manual
 

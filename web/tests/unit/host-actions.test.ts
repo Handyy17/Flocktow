@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createHostAccount, hostAccount, resetHostPassword, revokeHostAccount } from "@/features/attendance/account-actions";
-import { choosePassword } from "@/features/host/actions";
+import {
+  createHostAccount, createStudioScreen, hostAccount, resetHostPassword, revokeHostAccount, revokeStudioScreen, studioScreens,
+} from "@/features/attendance/account-actions";
+import { choosePassword, punch } from "@/features/host/actions";
 import { hostView } from "@/features/host/queries";
 
 const mock = vi.hoisted(() => ({
@@ -112,5 +114,86 @@ describe("Halaman pribadi Host", () => {
       expect(!!answer.error).toBe(after !== done);
     }
     expect(mock.refresh).toHaveBeenCalledTimes(3);
+  });
+  it("tidak menampilkan jadwal bila ada absensi milik Host lain", async () => {
+    const schedule = { host_id: host, version: 1, position: 1, days: [1], location: "Rumah", shiftStart: "09:00:00", shiftEnd: "12:00:00" };
+    const entry = { id: randomUUID(), hostId: host, version: 1, date: "2026-12-14", shiftStart: "09:00:00", shiftEnd: "12:00:00",
+      location: "Rumah", status: "Selesai", checkIn: "2026-12-14T02:00:00+00:00", checkOut: "2026-12-14T05:00:00+00:00" };
+    const tables: Record<string, unknown[]> = { hosts: [{ id: host, version: 1, name: "Sinta", platform: "TikTok", active: true }], host_shifts: [schedule] };
+    from.mockImplementation((table: string) => {
+      const query = { select: () => query, order: () => query, gte: () => query, then: (done: (value: unknown) => void) => done({ data: tables[table] }) };
+      return query;
+    });
+    for (const [row, kind] of [[entry, "home"], [{ ...entry, hostId: randomUUID() }, "failed"], [{ ...entry, checkOut: null }, "failed"]] as const) {
+      tables.host_attendance = [row];
+      rpc.mockResolvedValueOnce({ data: [{ ...profile, must_change_password: false }] });
+      expect((await hostView()).kind).toBe(kind);
+    }
+  });
+});
+
+describe("Check-in dan check-out Host", () => {
+  const command = { kind: "checkIn", request: randomUUID(), date: "2026-12-19", shiftStart: "09:00", code: null };
+
+  it("memeriksa bentuk perintah sebelum ke database", async () => {
+    for (const input of [null, { ...command, hostId: host }, { ...command, code: "pendek" }, { ...command, kind: "record" }]) {
+      await expect(punch(input)).resolves.toMatchObject({ error: expect.any(String), final: true });
+    }
+    expect(mock.host).toHaveBeenCalledTimes(4);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it("menjelaskan jawaban database dan menyimpan ID permintaan bila jawabannya tidak pasti", async () => {
+    rpc.mockResolvedValueOnce({ data: randomUUID() });
+    await expect(punch(command)).resolves.toEqual({ final: true });
+    expect(rpc).toHaveBeenLastCalledWith("flocktow_host_punch", { p_command: command });
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "QA001" } });
+    await expect(punch(command)).resolves.toEqual({ error: expect.stringContaining("Pindai lagi"), code: "QA001", final: true });
+    for (const failure of [{ error: { code: "PGRST000" } }, { error: { message: "fetch failed" } }, { data: null }]) {
+      rpc.mockResolvedValueOnce(failure);
+      await expect(punch(command)).resolves.toMatchObject({ error: expect.stringContaining("belum dapat dikonfirmasi"), final: false });
+    }
+    expect(mock.refresh).toHaveBeenCalledTimes(5);
+  });
+});
+
+describe("Akun layar QR", () => {
+  const screen = randomUUID();
+  const listed = { screen_id: screen, name: "Lantai 1", user_id: user, email: "layar@example.invalid",
+    created_at: "2026-12-01T02:00:00Z", last_sign_in_at: null };
+
+  it("tidak mengirim UID Auth ke dialog", async () => {
+    rpc.mockResolvedValueOnce({ data: [listed] });
+    expect(await studioScreens(business)).toEqual({ ready: true, screens: [
+      { id: screen, name: "Lantai 1", email: "layar@example.invalid", createdAt: listed.created_at, lastSignInAt: null },
+    ] });
+  });
+  it("menautkan akun baru ke satu layar dan menghapusnya bila database menolak", async () => {
+    admin.createUser.mockResolvedValue({ data: { user: { id: user } }, error: null });
+    rpc.mockResolvedValueOnce({ data: [] }).mockImplementationOnce(async (_name, args) => ({ data: args.p_command.screenId }));
+    const made = await createStudioScreen(business, " Lantai 1 ", " Layar@Example.invalid ");
+    expect(made).toEqual({ email: "layar@example.invalid", password: expect.any(String) });
+    const { app_metadata } = admin.createUser.mock.calls[0][0];
+    expect(rpc.mock.calls[1][1].p_command).toEqual({ kind: "createScreen", screenId: app_metadata.flocktow_screen, name: "Lantai 1", userId: user });
+    expect(app_metadata).toEqual({ flocktow_business: business, flocktow_screen: expect.any(String) });
+
+    rpc.mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({ data: null, error: { code: "23505" } });
+    await expect(createStudioScreen(business, "Lantai 1", "dua@example.invalid")).resolves.toEqual({ error: expect.stringContaining("sudah dipakai") });
+    expect(admin.deleteUser).toHaveBeenCalledWith(user);
+    rpc.mockResolvedValueOnce({ data: [] });
+    await expect(createStudioScreen(business, "  ", "tiga@example.invalid")).resolves.toEqual({ error: "Periksa nama layar." });
+    expect(admin.createUser).toHaveBeenCalledTimes(2);
+  });
+  it("mencabut layar di database lebih dahulu, lalu akun masuknya", async () => {
+    rpc.mockResolvedValueOnce({ data: [listed] });
+    await expect(revokeStudioScreen(business, randomUUID())).resolves.toHaveProperty("error");
+    rpc.mockResolvedValueOnce({ data: [listed] }).mockResolvedValueOnce({ data: null, error: { code: "42501" } });
+    await expect(revokeStudioScreen(business, screen)).resolves.toHaveProperty("error");
+    expect(admin.deleteUser).not.toHaveBeenCalled();
+    rpc.mockResolvedValueOnce({ data: [listed] }).mockResolvedValueOnce({ data: screen });
+    admin.deleteUser.mockResolvedValueOnce({ error: null });
+    await expect(revokeStudioScreen(business, screen)).resolves.toEqual({ removed: true });
+    expect(admin.deleteUser).toHaveBeenCalledWith(user, true);
+    expect(rpc).toHaveBeenLastCalledWith("flocktow_save_studio_screen",
+      { p_business_id: business, p_command: { kind: "revokeScreen", screenId: screen } });
   });
 });

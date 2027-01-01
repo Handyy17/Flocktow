@@ -18,7 +18,11 @@ import { AccountDialog } from "./account";
 import { saveAttendance } from "./actions";
 import { HostForm, RecordForm } from "./forms";
 import { HostTable } from "./host-table";
-import { attendanceCommand, attendanceCsv, filterRecords, shiftsOn, statuses, summary, type Attendance, type AttendanceData, type Host, type Shift } from "./model";
+import {
+  attendanceCommand, attendanceCsv, filterRecords, shiftsOn, statuses, summary, unfinished, unfinishedRecords,
+  type Attendance, type AttendanceData, type Host, type Shift,
+} from "./model";
+import { ScreensDialog } from "./screens";
 import { fitsShift, hhmm, isLate, weekday, weekOf, workHours } from "./time";
 import { useServerTime } from "./use-server-time";
 
@@ -34,7 +38,8 @@ export function AttendanceNotice({ message }: { message: string }) {
 
 // The record form keeps the schedule and entries it was opened with. A change
 // from another tab is rejected on save instead of silently moving to another shift.
-type Selection = { kind: "host"; host?: Host } | { kind: "account"; host: Host } | { kind: "entry"; hosts: Host[]; records: Attendance[]; record?: Attendance };
+type Selection = { kind: "host"; host?: Host } | { kind: "account"; host: Host } | { kind: "screens" }
+  | { kind: "entry"; hosts: Host[]; records: Attendance[]; record?: Attendance };
 const initial = { hostId: "", status: "" };
 const badge = { "Belum Hadir": "warn", "Sedang Bekerja": "success", Selesai: "success", Izin: "neutral", "Tidak Hadir": "danger" };
 
@@ -69,9 +74,11 @@ export function AttendancePage({ businessId, hosts, records, serverTime, sidebar
   const [busy, setBusy] = useState(false);
   const active = useMemo(() => hosts.filter(h => h.active), [hosts]);
   const names = useMemo(() => new Map(hosts.map(h => [h.id, h.name])), [hosts]);
+  const stale = useMemo(() => unfinishedRecords(records, now), [records, now]);
   const range = useMemo(() => getRange({ attendance: records }, period, day, custom), [records, period, day, custom]);
-  const rows = useMemo(() => filterRecords(records, range, filters.hostId, filters.status), [records, range, filters]);
-  const metrics = summary(hosts, records, rows, day, now);
+  const rows = useMemo(() => filterRecords(records, range, filters.hostId, filters.status, stale), [records, range, filters, stale]);
+  const metrics = summary(hosts, records, rows, day, now, stale);
+  const hoursOf = (a: Attendance) => stale.has(a.id) ? 0 : workHours(a, now);
   const key = range.join("/");
   const page = position.range === key ? Math.min(position.index, Math.max(1, Math.ceil(rows.length / 10))) : 1;
   const go = (index: number) => setPosition({ range: key, index });
@@ -116,10 +123,11 @@ export function AttendancePage({ businessId, hosts, records, serverTime, sidebar
       <>{`${a.shiftStart}–${a.shiftEnd}`}{a.location === "Rumah" && <>{" "}<span className="badge neutral">Rumah</span></>}</> },
     { label: "Check-in", value: a => hhmm(a.checkIn) },
     { label: "Check-out", value: a => hhmm(a.checkOut) },
-    { label: "Durasi", right: true, value: a => workHours(a, now), render: a => `${workHours(a, now).toFixed(2)} jam` },
+    { label: "Durasi", right: true, value: hoursOf, render: a => stale.has(a.id) ? "—" : `${hoursOf(a).toFixed(2)} jam` },
     { label: "Keterlambatan", value: a => a.checkIn ? Number(isLate(a)) : -1, render: a => !a.checkIn ? "—" : isLate(a)
       ? <span className="badge warn">Terlambat</span> : <span className="badge success">Tepat waktu</span> },
-    { label: "Status", value: a => a.status, render: a => <span className={`badge ${badge[a.status]}`}>{a.status}</span> },
+    { label: "Status", value: a => stale.has(a.id) ? unfinished : a.status, render: a => stale.has(a.id)
+      ? <span className="badge warn">{unfinished}</span> : <span className={`badge ${badge[a.status]}`}>{a.status}</span> },
     { label: "Aksi", value: () => "", render: a =>
       <button className="action" disabled={busy} onClick={() => open({ kind: "entry", hosts, records, record: a })}><Icon name="edit" size={13} /> Koreksi</button> },
   ];
@@ -134,14 +142,16 @@ export function AttendancePage({ businessId, hosts, records, serverTime, sidebar
       <div className="grid kpis">
         <Kpi title="Host Terjadwal" value={number(metrics.scheduled)} icon="users" color="lime"
           foot={metrics.shifts > metrics.scheduled ? `${number(metrics.shifts)} shift terjadwal hari ini` : "Shift terjadwal hari ini"} />
-        <Kpi title="Sedang Bekerja" value={number(metrics.working)} foot="Sudah check-in, belum check-out" icon="clock" color="green" />
+        <Kpi title="Sedang Bekerja" value={number(metrics.working)} icon="clock" color="green"
+          foot={metrics.unfinished ? `${number(metrics.unfinished)} catatan perlu dikoreksi` : "Sudah check-in, belum check-out"} />
         <Kpi title="Host Terlambat" value={number(metrics.lateHosts)} foot="Toleransi keterlambatan 5 menit" icon="activity" color="amber" />
         <Kpi title="Total Jam Kerja" value={`${metrics.hours.toFixed(1)} jam`} foot="Akumulasi catatan hasil filter" icon="calendar-check" color="purple" />
       </div>
       <section className="card panel" style={{ marginBottom: 16 }}>
-        <Heading title="Riwayat Absensi" subtitle="Kehadiran dipisahkan dari sesi live"><div className="flex wrap">
+        <Heading title="Riwayat Absensi" subtitle={filters.status === unfinished
+          ? "Menampilkan semua tanggal" : "Kehadiran dipisahkan dari sesi live"}><div className="flex wrap">
           <button className="btn" onClick={() => {
-            downloadCsv("flocktow_rekap_absensi.csv", attendanceCsv(rows, names, now));
+            downloadCsv("flocktow_rekap_absensi.csv", attendanceCsv(rows, names, now, stale));
             notify.info("CSV berhasil disiapkan untuk diunduh.");
           }}><Icon name="download" size={15} /> Ekspor Rekap</button>
         </div></Heading>
@@ -150,7 +160,7 @@ export function AttendancePage({ businessId, hosts, records, serverTime, sidebar
             <option value="">Semua host</option>{hosts.map(h => <option key={h.id} value={h.id}>{h.name}</option>)}
           </select>
           <select className="sel" aria-label="Semua status" data-filter="attStatus" value={filters.status} onChange={e => filter({ ...filters, status: e.target.value })}>
-            <option value="">Semua status</option>{statuses.map(s => <option key={s}>{s}</option>)}
+            <option value="">Semua status</option>{[...statuses, unfinished].map(s => <option key={s}>{s}</option>)}
           </select>
           <button className="btn ghost" onClick={reset}>Reset</button>
         </div>
@@ -161,8 +171,10 @@ export function AttendancePage({ businessId, hosts, records, serverTime, sidebar
       <div className="note-box">Jam kerja mengikuti WIB. Shift malam dihitung pada tanggal mulai. Koreksi absensi menyimpan alasan dan riwayat perubahan.</div>
     </Shell>
     {selection?.kind === "host" && <HostForm key={selection.host?.id ?? "new"} host={selection.host} hosts={hosts} busy={busy} save={save} close={close}
-      edit={host => open({ kind: "host", host })} account={host => open({ kind: "account", host })} />}
+      edit={host => open({ kind: "host", host })} account={host => open({ kind: "account", host })} screens={() => open({ kind: "screens" })} />}
     {selection?.kind === "account" && <AccountDialog businessId={businessId} host={selection.host} close={manage} />}
-    {selection?.kind === "entry" && <RecordForm businessId={businessId} hosts={selection.hosts} records={selection.records} record={selection.record} day={day} busy={busy} close={close} save={save} />}
+    {selection?.kind === "screens" && <ScreensDialog businessId={businessId} close={manage} />}
+    {selection?.kind === "entry" && <RecordForm businessId={businessId} hosts={selection.hosts} records={selection.records} record={selection.record}
+      unfinished={!!selection.record && stale.has(selection.record.id)} day={day} busy={busy} close={close} save={save} />}
   </>;
 }

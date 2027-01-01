@@ -869,3 +869,73 @@ sebelum 6G. [Pemilihan gambar](screens.ts) hanya berlaku untuk proyek `supabase`
 PNG lama tetap utuh, `threshold` dan `maxDiffPixels` tetap nol untuk tampilan
 tersebut. Tepi lengkung Stok 390 px masih bisa berbeda satu tingkat RGB
 antartangkapan pada build lama. Lihat [catatan 6G.1](#hasil-6g1).
+
+## Tahap 6G.3 · Absen mandiri dan QR studio
+
+2 Januari 2027, Chromium Windows, build produksi `.next-6f`.
+[36 PNG](baselines/win32/branding/ui-6g3/) memakai 1440 × 900, 1024 × 768 dan
+390 × 844, masing-masing dalam tema gelap dan terang. Jam server pada fixture:
+Sabtu 19 Desember 2026, pukul 12.00 WIB.
+
+| Nama | Isi | PNG |
+|---|---|---:|
+| `host-absen-*` | `/host` sesudah memindai QR, dengan shift Studio dan Rumah | 6 |
+| `host-jadwal-*` | Jadwal Host yang kini memuat keadaan absen | 6 |
+| `layar-qr-*` | Layar Studio | 6 |
+| `layar-kelola-*` | Dialog Owner **Layar QR Studio** | 6 |
+| `koreksi-absensi-*` | Absensi dengan filter **Perlu Koreksi** | 6 |
+| `koreksi-form-*` | Koreksi untuk check-out yang belum tercatat | 6 |
+
+`host-jadwal-*` menjadi pembanding baru karena halaman Host berubah. PNG 6G.2
+dengan nama yang sama tidak diubah.
+
+### Hasil 6G.3
+
+- Build, TypeScript, ESLint dan **145/145 Vitest** lulus.
+- **294/294 Playwright utama** lulus pada build tersebut: 122 HTML/branding,
+  34 demo, 24 Dashboard, 12 Keuangan, 32 Operasional/Owner, 14 Investasi,
+  23 Absensi dan 33 Akun Host. Suite terakhir berisi 21 skenario
+  [akun](accounts.spec.ts) dan 12 skenario
+  [absen mandiri](host-punch.spec.ts). Jalankan dengan `pnpm test:accounts`.
+- **54/54 Playwright arsip** dan **991/991 pgTAP** lulus lewat
+  `scripts/native-supabase.py test --alternate`. Percobaan pertama berhenti
+  sesudah pgTAP karena PostgREST tidak menyala; percobaan ulang lulus penuh.
+
+**Tes yang pernah gagal sekali:** `Dua Owner mengatur ulang bersamaan`. Owner
+tetap di halaman login dengan isian kosong. Tes ini lulus 10/10 saat diulang
+terpisah dan lulus lagi pada putaran penuh berikutnya. Dugaan: tombol diklik
+sebelum halaman siap. Penyebabnya belum dibuktikan.
+
+### Pemeriksaan 6G.3 dengan layanan asli pada data sintetis
+
+Susunannya sama dengan 6G.2: PostgreSQL 16.10, Supabase Auth v2.200.0,
+PostgREST v16.8 dan build produksi, semuanya di loopback. Terpisah dari 294
+skenario di atas.
+
+1. Owner membuat layar dari dashboard. QR di `/layar` sama dengan kode yang
+   dihitung database. Akun layar tidak bisa membaca data atau menjalankan RPC
+   Owner dan Host. [Skrip 09](../../supabase/cloud/09_screen_access_readonly.sql)
+   memberi `LAYAR_QR_OK`.
+2. Dua sesi Host yang sama menekan **Check-in** bersamaan: satu catatan dan
+   satu baris audit. Sesi lainnya mendapat **Shift ini sudah dicatat.**
+3. Check-out ditolak tanpa kode, dengan kode bisnis lain, kode yang tampil
+   96 detik sebelumnya, kode dari tiga pergantian lalu, kode masa depan dan
+   kode yang diubah. QR di layar sudah berganti.
+4. Jawaban check-out yang hilang diulang. Hasilnya sama, dengan satu baris
+   audit.
+5. Shift Rumah tanpa kode: lima permintaan serentak menghasilkan satu catatan.
+6. Check-out yang terlupa tampil bagi Host, muncul sebagai **Perlu Koreksi**
+   bagi Owner, lalu dilengkapi.
+7. Pencabutan layar menutup kode, sesi dan halamannya. Skrip 09 memberi
+   `AKSES_DICABUT_OK`, dan login Auth dihapus lunak.
+
+Pemeriksaan ini menemukan satu bug. KPI menghitung catatan lama yang perlu
+dikoreksi, tetapi filter **Perlu Koreksi** kosong karena dibatasi periode.
+Filter tersebut kini menampilkan semua tanggal, dijaga
+[unit test](unit/attendance.test.ts). Kunci server hanya dipakai untuk
+permintaan Auth Admin.
+
+[pgTAP dan simulasi upgrade](../../supabase/README.md#isi-skema-dan-data-uji)
+dicatat terpisah. **Belum diuji:** pemindaian dengan kamera ponsel. Tes membaca
+QR dari gambar di halaman, sedangkan ponsel memerlukan origin HTTPS (6G.5).
+Pemeriksaan Cloud hanya GET; migrasi 6G.3 belum dipasang.

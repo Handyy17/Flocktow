@@ -89,17 +89,42 @@
     margin-top: 0;
 }
 
+.host-card {
+    display: grid;
+    gap: 10px;
+}
+
+.host-card + .host-card {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+}
+
+.host-card > .btn {
+    width: 100%;
+    justify-content: center;
+}
+
+.host-card .btn[aria-disabled="true"] {
+    opacity: .6;
+}
+
+.host-state {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.host .panel > [data-slot="alert"],
+.host .panel > .note-box {
+    margin: 0 0 14px;
+}
+
 .host-shift {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-}
-
-.host-shift + .host-shift {
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid var(--line);
 }
 
 .host-shift strong {

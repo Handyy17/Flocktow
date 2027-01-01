@@ -913,6 +913,22 @@ export type Database = {
         Args: { p_business_id: string; p_command: Json };
         Returns: string | null;
       };
+      flocktow_host_punch: {
+        Args: { p_command: Json };
+        Returns: string;
+      };
+      flocktow_studio_display: {
+        Args: never;
+        Returns: { screen_name: string; business_name: string; code: string; server_time: string }[];
+      };
+      flocktow_studio_screens: {
+        Args: { p_business_id: string };
+        Returns: { screen_id: string; name: string; user_id: string; email: string; created_at: string; last_sign_in_at: string | null }[];
+      };
+      flocktow_save_studio_screen: {
+        Args: { p_business_id: string; p_command: Json };
+        Returns: string;
+      };
       flocktow_save_attendance: {
         Args: { p_business_id: string; p_command: Json };
         Returns: string;

@@ -4,6 +4,7 @@ import { LoginVisual } from "@/features/auth/login-visual";
 import { Icon } from "@/components/icon";
 import { currentSession, home } from "@/features/auth/session";
 import { LoginForm } from "@/features/auth/login-form";
+import { qrCode } from "@/features/host/model";
 import { menuFrom } from "@/lib/navigation";
 import { configuration } from "@/lib/supabase/config";
 import "@/styles/login.css";
@@ -12,9 +13,10 @@ const inter = localFont({ src: "../../../features/auth/inter.woff2", weight: "10
 
 export default async function Login({ searchParams }: PageProps<"/login">) {
   const session = await currentSession();
-  if (session) redirect(home(session));
-  const settings = configuration();
   const params = await searchParams;
+  const code = qrCode(params.k);
+  if (session) redirect(code && session.role === "host" ? `/host?k=${code}` : home(session));
+  const settings = configuration();
   const destination = typeof params.next === "string" ? menuFrom(params.next) : undefined;
   return (
     <section id="auth-screen" className={`auth-screen ${inter.className}`} aria-label="Masuk ke Flocktow">
@@ -34,7 +36,7 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
           <div className="auth-eyebrow">Selamat datang kembali</div>
           <h1>Masuk ke Flocktow</h1>
           <p className="auth-desc">Gunakan email dan kata sandi akun Anda.</p>
-          <LoginForm loggedOut={params.logout === "1"} destination={destination} demo={settings.mode === "demo"} />
+          <LoginForm loggedOut={params.logout === "1"} destination={destination} demo={settings.mode === "demo"} code={code} />
           <p className="auth-note">Belum memiliki akun? Hubungi pengelola Flocktow.</p>
           <div className="auth-support">
             <Icon name="lock" /> Jangan bagikan kata sandi Anda kepada siapa pun.

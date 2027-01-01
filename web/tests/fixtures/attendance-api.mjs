@@ -21,6 +21,10 @@ export function attendanceFixture(business) {
         hosts[0].shifts = structuredClone(twoShifts);
         records.push(...structuredClone(twoShiftRecords));
       }
+      if (value.shifts) hosts[0].shifts = structuredClone(value.shifts);
+      // Yesterday's studio shift without a check-out.
+      if (value.forgotten) records.push({ id: "65000000-0000-4000-8000-000000000200", hostId: hosts[0].id, date: "2026-12-18", version: 1,
+        status: "Sedang Bekerja", shiftStart: "09:00", shiftEnd: "17:00", location: "Studio", checkIn: "2026-12-18T09:00:00+07:00", checkOut: null });
     },
     read(url, respond) {
       const filter = url.searchParams;
@@ -44,7 +48,9 @@ export function attendanceFixture(business) {
         host_shifts: hosts.flatMap(h => h.shifts.map(({ shiftStart, shiftEnd, days, location }, i) => ({ host_id: h.id, position: i + 1,
           days, location, version: h.version, shiftStart: `${shiftStart}:00`, shiftEnd: `${shiftEnd}:00` }))),
         host_attendance: [...records].sort((a, b) => b.date.localeCompare(a.date)),
-        host_attendance_changes: changes.filter(c => filter.get("attendance_id") === `eq.${c.attendance_id}` && filter.get("action") === "eq.correct"),
+        // A first check-in has nothing from before and adds no version.
+        host_attendance_changes: changes.filter(c => filter.get("attendance_id") === `eq.${c.attendance_id}` && c.before
+          && filter.get("action") === "in.(correct,checkIn,checkOut)" && filter.get("before_data") === "not.is.null"),
       }[table].map(row => ({ ...row, business_id: business }));
       if (control.foreign && data.length) data[0].business_id = randomUUID();
       if (table === "host_shifts" && control.stale) data[0].version++;
@@ -83,7 +89,7 @@ export function attendanceFixture(business) {
         const snapshot = () => ({ status: entry.status, check_in: entry.checkIn, check_out: entry.checkOut });
         const before = snapshot();
         Object.assign(entry, { status, checkIn, checkOut, version: entry.version + 1 });
-        changes.unshift({ attendance_id: id, when: "2026-12-19T05:00:00Z", actor, reason: cmd.reason, before, after: snapshot() });
+        changes.unshift({ attendance_id: id, action: "correct", when: "2026-12-19T05:00:00Z", actor, reason: cmd.reason, before, after: snapshot() });
       }
       receipts.set(cmd.request, { id, cmd, actor });
       if (control.responseLost) { control.responseLost = false; return send({ code: "503" }, 503); }

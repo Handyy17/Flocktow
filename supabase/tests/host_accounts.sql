@@ -159,13 +159,14 @@ select throws_ok(format('update %s',c),'42501',null,'Host cannot change '||c) fr
 select throws_ok(format('delete from %I',t),'42501',null,'Host cannot delete from '||t) from unnest(array['hosts','host_shifts','host_attendance','host_attendance_changes']) t;
 select is_empty('update products set name=''X'' returning id','Host cannot edit products');
 -- Every function PostgREST would expose, called with this Host token for the
--- business and product of their Owner. Only their own profile answers.
+-- business and product of their Owner. Only their own profile answers. Their
+-- own check-in is the one write a Host has; self_attendance.sql covers it.
 select throws_ok(format('select * from %s(%s)',p.oid::regproc,(select string_agg(format('%L::%s',case when p.proargnames[n]='p_product_id' then current_setting('test.product')
       when p.proargnames[n]='p_kind' then 'adjustment'
       when t='uuid'::regtype then pg_temp.k(11)::text when t='jsonb'::regtype then '{"kind":"createHost","request":"74000000-0000-4000-8000-000000000060"}'
       when t='boolean'::regtype then 'false' when t='integer[]'::regtype then '{1}' else '1' end,format_type(t,null)),',' order by n)
     from unnest(p.proargtypes::oid[]) with ordinality a(t,n))),'42501',null,'Host is refused by '||p.proname)
-  from pg_proc p where p.pronamespace='public'::regnamespace and p.proname like 'flocktow\_%' and p.prorettype<>'trigger'::regtype and p.proname<>'flocktow_host_profile';
+  from pg_proc p where p.pronamespace='public'::regnamespace and p.proname like 'flocktow\_%' and p.prorettype<>'trigger'::regtype and p.proname not in ('flocktow_host_profile','flocktow_host_punch');
 select throws_ok('select * from flocktow_host_accounts(null)','42501',null,'No business is not a business');
 select throws_ok('select * from flocktow_host_leftover(null,null)','42501',null,'No business is not a business either');
 select throws_ok('select flocktow_private.host_account()','42501',null,'Private function is not callable by name');

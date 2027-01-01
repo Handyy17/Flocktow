@@ -5,12 +5,12 @@ import { z } from "zod";
 import { emailInput } from "@/lib/email";
 import { configuration } from "@/lib/supabase/config";
 import { serverClient } from "@/lib/supabase/server";
-import { demoCookie, demoEmail, isHost, requireAppHost } from "./session";
+import { demoCookie, demoEmail, requireAppHost, roleOf, type Role } from "./session";
 
 const credentials = z.object({ email: emailInput, password: z.string().min(1).max(4096) });
 const invalid = { error: "Email atau kata sandi salah. Periksa kembali dan coba lagi." };
 
-export async function login(email: string, password: string): Promise<{ error?: string; host?: boolean }> {
+export async function login(email: string, password: string): Promise<{ error?: string; role?: Role }> {
   await requireAppHost();
   const settings = configuration();
   if (settings.mode === "invalid") return { error: "Layanan masuk belum tersedia. Hubungi pengelola Flocktow." };
@@ -29,7 +29,7 @@ export async function login(email: string, password: string): Promise<{ error?: 
     return error?.code === "invalid_credentials" ? invalid : { error: "Belum bisa masuk. Periksa akun dan koneksi internet, lalu coba lagi." };
   }
   (await cookies()).delete(demoCookie);
-  return { host: isHost(data.user) };
+  return { role: roleOf(data.user) };
 }
 
 export async function logout() {

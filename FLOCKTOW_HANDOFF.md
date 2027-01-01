@@ -18,7 +18,7 @@
 
 **Pembaruan 6F.** [Login dan bahasa antarmuka](web/README.md#login-dan-bahasa-antarmuka--tahap-6f) mengikuti dua mockup login. Wave, Bars dan Galaxy memakai Canvas lokal. Marketing Campaign dan Ringkasan Marketing menyebutkan penyimpanan data contoh di browser. Alur transaksi, akses Owner dan skema Cloud tetap sama. Tahap 7 menunggu arahan pengguna.
 
-**Pembaruan 6G · 1 Januari 2027.** Pengguna menyetujui [aturan dan urutan Mode Host](#tahap-6g--mode-host), memasang [6G.1](web/README.md#beberapa-shift-per-host--tahap-6g1) dan mengisi `SUPABASE_SECRET_KEY` di `web/.env.local`. Jangan mengulang `multi_shift` atau meminta kunci lewat chat. [Akun Host 6G.2](web/README.md#akun-host--tahap-6g2) lulus uji sintetis, termasuk isolasi lewat API langsung. **Migrasi 6G.2 belum dipasang di Cloud.** Ekspor 01 yang tersedia masih berisi 274 kolom dan definisi RPC sebelum 6G.1. Cocokkan hasil 01, 02 dan 07 terbaru sebelum pengguna mengikuti [panduan 6G.2](supabase/cloud/README.md#14-akun-host--tahap-6g2). Pekerjaan aplikasi berikutnya: 6G.3.
+**Pembaruan 6G · 2 Januari 2027.** Pengguna menyetujui [aturan dan urutan Mode Host](#tahap-6g--mode-host), memasang [6G.1](web/README.md#beberapa-shift-per-host--tahap-6g1) dan mengisi `SUPABASE_SECRET_KEY` di `web/.env.local`. Jangan mengulang `multi_shift` atau meminta kunci lewat chat. Audit sesudah 6G.1 sesuai: 277 kolom, definisi RPC `d8e3b02b…`, 07 belum berisi data Host dan 02 tanpa selisih saldo. [Akun Host 6G.2](web/README.md#akun-host--tahap-6g2) dan [absen mandiri 6G.3](web/README.md#absen-mandiri-dan-qr-studio--tahap-6g3) lulus uji sintetis. Pada 2 Januari, `host_accounts` sudah menolak anon di API, jadi tabel 6G.2 ada di Cloud; audit SQL sesudah pemasangannya belum diterima, dan jangan mengulang migrasinya. **Migrasi 6G.3 belum dipasang.** Cocokkan [audit 6G.2](supabase/cloud/README.md#14-akun-host--tahap-6g2), lalu pengguna memasang [6G.3](supabase/cloud/README.md#15-absen-mandiri-dan-qr-studio--tahap-6g3). Pekerjaan aplikasi berikutnya: 6G.4.
 
 ## 1. Mulai di OpenCode
 
@@ -266,10 +266,11 @@ Host bekerja di studio dan di rumah, dan bisa punya beberapa shift sehari. Atura
 | Gaji | Belum dihitung atau dibukukan. Skemanya menunggu informasi dari pengguna. |
 
 - [x] **6G.1 · Beberapa shift per Host — implementasi dan verifikasi sintetis.** [Migrasi](supabase/migrations/20270101000000_multi_shift.sql) menambah urutan dan lokasi shift, serta satu catatan per shift per tanggal. [Kelola Host, Catat Absensi, jadwal, KPI dan CSV](web/README.md#beberapa-shift-per-host--tahap-6g1) mengikutinya. [Bukti otomatis](web/tests/ACUAN.md#tahap-6g1--beberapa-shift-per-host).
-- [ ] **6G.1 · Penerimaan Cloud.** Pengguna sudah memasang migrasi. Lanjutkan dari [pemeriksaan sesudah pemasangan](supabase/cloud/README.md#pemasangan-6g1-satu-kali). **Lulus bila** audit sesuai, hasil 02 dan 07 identik, serta dua shift sehari tercatat terpisah di bisnis uji.
+- [ ] **6G.1 · Penerimaan Cloud.** Pengguna sudah memasang migrasi dan [audit 01 sesudahnya sesuai](supabase/cloud/README.md#1-pemeriksaan-yang-sudah-dilakukan). **Lulus bila** audit sesuai, hasil 02 dan 07 identik, serta dua shift sehari tercatat terpisah di bisnis uji.
 - [x] **6G.2 · Akun Host — implementasi dan verifikasi sintetis.** Owner membuat akun, mengatur ulang kata sandi dan mencabut akses dari **Kelola Host → Daftar Host → Akun**. Setelah wajib ganti kata sandi, `/host` menampilkan shift hari ini dan jadwal mingguan. [Pengujian langsung](web/tests/ACUAN.md#tahap-6g2--akun-host) memastikan Host tidak dapat membaca data Owner atau Host lain melalui API.
 - [ ] **6G.2 · Penerimaan Cloud.** Setelah [migrasi akun](supabase/migrations/20270101010000_host_accounts.sql), periksa 01/02/07 dan 28 objek di API. Uji pengelolaan akun, isolasi dan [audit 08](supabase/cloud/README.md#penerimaan-6g2-dan-audit-08) di bisnis sintetis yang disetujui.
-- [ ] **6G.3 · Absensi mandiri.** Lengkapi `/host` dengan cara absen, akun layar dan QR studio (`studio_screens`), serta status **Perlu Koreksi**. **Lulus bila** kode kedaluwarsa ditolak dan dua HP yang mengirim bersamaan menghasilkan satu catatan.
+- [x] **6G.3 · Absensi mandiri — implementasi dan verifikasi sintetis.** Check-in dan check-out di `/host`, layar studio di `/layar` dengan [QR yang berganti](web/README.md#absen-mandiri-dan-qr-studio--tahap-6g3), dan status **Perlu Koreksi**. [Pengujian langsung](web/tests/ACUAN.md#tahap-6g3--absen-mandiri-dan-qr-studio): kode kedaluwarsa ditolak dan dua sesi Host yang mengirim bersamaan menghasilkan satu catatan.
+- [ ] **6G.3 · Penerimaan Cloud.** Setelah [migrasi absen mandiri](supabase/migrations/20270101020000_self_attendance.sql), periksa 01/02/07 dan 29 objek di API, lalu jalankan [penerimaan 6G.3 dan audit 09](supabase/cloud/README.md#penerimaan-6g3-dan-audit-09) di bisnis sintetis yang disetujui.
 - [ ] **6G.4 · Sesi live, riwayat pribadi dan pantauan Owner.** **Lulus bila** sesi live selalu berada di dalam jam kerja, termasuk setelah koreksi.
 - [ ] **6G.5 · Uji nyata.** Pindai QR dari HP pada proyek Cloud. Memerlukan bisnis uji terpisah dan pratinjau Vercel, karena aplikasi hanya menerima HTTPS atau localhost. **Lulus bila** semua alur berhasil di bisnis uji tersebut.
 
@@ -280,6 +281,10 @@ Host bekerja di studio dan di rumah, dan bisa punya beberapa shift sehari. Atura
 **Regresi arsip.** [54/54 Playwright tambahan](web/tests/ACUAN.md#regresi-arsip-tahap-25) lulus pada klaster sekali pakai. Pembanding Stok, Riwayat Import, CSV dan Undo yang berbeda sejak 6F dipisahkan untuk suite ini setelah diperiksa dengan build `1747f5c`. PNG lama dan ambang perbandingan dipertahankan.
 
 **Cloud 6G.2.** GET `pnpm check:cloud` mengonfirmasi proyek lama, pendaftaran mandiri nonaktif dan kunci Auth Admin diterima. Ke-27 objek lama menolak anon; `host_accounts` masih 404, sehingga pemeriksaan keluar dengan kode 1. Hak baca `auth.sessions` dan perilaku akun di proyek lama masih harus dibuktikan. Tidak ada penulisan Cloud oleh agen.
+
+**Bukti 6G.3 · 2 Januari 2027.** Build produksi `.next-6f`, TypeScript, ESLint, 145/145 Vitest dan 294/294 Playwright utama lulus, termasuk 12 skenario absen mandiri dan [36 PNG baru](web/tests/baselines/win32/branding/ui-6g3/). [991/991 pgTAP](supabase/README.md#isi-skema-dan-data-uji) lulus, termasuk 116 untuk absen mandiri, dan regresi arsip 54/54 lulus. Simulasi upgrade 6G.2 → 6G.3 mempertahankan baris lama serta hasil 02 dan 07. Dengan Supabase Auth, PostgREST dan PostgreSQL sekali pakai, dua sesi yang mengirim bersamaan menghasilkan satu catatan, kode kedaluwarsa atau dari bisnis lain ditolak, dan pencabutan layar menutup sesinya. Pemindaian dengan kamera ponsel belum diuji. [Hasil dan batas pengujian](web/tests/ACUAN.md#tahap-6g3--absen-mandiri-dan-qr-studio).
+
+**Cloud 6G.3.** GET `pnpm check:cloud` mengonfirmasi proyek lama, pendaftaran mandiri nonaktif dan kunci Auth Admin diterima. 28 objek menolak anon, termasuk `host_accounts`; `studio_screens` masih 404, sehingga pemeriksaan keluar dengan kode 1. Migrasi 6G.3 belum dipasang. Tidak ada penulisan Cloud oleh agen.
 
 **Pembanding audit.** Simpan salinan 01/02/07 milik pengguna sebelum menerima ekspor baru. Hasil 02 di ruang kerja sudah berbeda dari salinan `1747f5c`: satu mutasi tambahan, saldo stok dan buku mutasi sama-sama berkurang satu unit, tanpa selisih antarkeduanya. Kedua berkas tersebut tidak membuktikan waktu perubahan terhadap pemasangan 6G.1. Konfirmasikan rentang audit dan gunakan pasangan hasil tepat sebelum dan sesudah migrasi. Simpan ekspor terpisah dari commit aplikasi.
 
@@ -337,6 +342,8 @@ Kotak di bawah melacak bukti otomatis pada data sintetis. Tahap 5 menggunakan kl
 - [ ] **Absensi Cloud.** Cocokkan hasil sesudah pemasangan sesuai [penerimaan 6G.1](supabase/cloud/README.md#penerimaan-6g1).
 - [x] **Akun Host 6G.2.** Periksa pembuatan, ganti sandi wajib, sesi lama, reset, pencabutan dan pemulihan. Data Owner dan Host lain tetap tertutup lewat API langsung.
 - [ ] **Akun Host Cloud.** Ikuti [pemeriksaan 6G.2](supabase/cloud/README.md#penerimaan-6g2-dan-audit-08) dengan akun uji terpisah.
+- [x] **Absen mandiri 6G.3.** Periksa batas waktu, QR kedaluwarsa dan dari bisnis lain, dua sesi bersamaan, jawaban yang hilang, lupa check-out dan pencabutan layar. Akun layar tidak membuka data bisnis.
+- [ ] **Absen mandiri Cloud.** Ikuti [pemeriksaan 6G.3](supabase/cloud/README.md#penerimaan-6g3-dan-audit-09) dengan akun uji terpisah.
 
 ### Pemeriksaan tambahan untuk implementasi baru
 

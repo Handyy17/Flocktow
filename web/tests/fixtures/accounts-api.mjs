@@ -1,13 +1,16 @@
-// Supabase Auth administration and the functions of 6G.2, as HTTP contracts.
-// Links, password marks and isolation are proven against real RLS in
-// supabase/tests/host_accounts.sql, never here.
+// Supabase Auth administration and the functions of 6G.2 and 6G.3, as HTTP
+// contracts. Links, password marks, QR codes, punch rules and isolation are
+// proven against real RLS in supabase/tests/, never here.
 import { randomUUID } from "node:crypto";
 
 const secret = "sb_secret_fixture";
 const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+// The frozen time of the application server, and codes that start with this are accepted.
+const today = "2026-12-19";
+const valid = "Studio";
 
-export function accountsFixture(business, hosts) {
-  const users = [], links = [], sessions = [], receipts = new Map(), calls = [];
+export function accountsFixture(business, { hosts, records, changes }) {
+  const users = [], links = [], screens = [], sessions = [], receipts = new Map(), punches = new Map(), calls = [], punchCalls = [];
   let control = {};
   const active = user => links.find(l => l.user === user && !l.revoked);
   const temporary = link => link.password === link.user.password;
@@ -27,14 +30,61 @@ export function accountsFixture(business, hosts) {
     send({ message: "Synthetic interruption" }, 503);
     return true;
   }
+  // The few punch rules that the browser tests rely on.
+  function punch(host, user, cmd, answer, refuse) {
+    const body = JSON.stringify(cmd), done = punches.get(cmd.request);
+    if (done) return done.body === body && done.user === user ? answer(done.id) : refuse("23505");
+    const out = cmd.kind === "checkOut";
+    let entry = records.find(r => r.hostId === host.id
+      && (out ? r.id === cmd.id : r.date === cmd.date && r.shiftStart === cmd.shiftStart));
+    if (out ? !entry?.checkIn || entry.checkOut : entry && entry.status !== "Belum Hadir") return refuse("QA004");
+    const shift = out ? entry : host.shifts.find(s => s.shiftStart === cmd.shiftStart);
+    if (!shift) return refuse("22023");
+    if (shift.location !== "Rumah") {
+      if (!cmd.code) return refuse("QA002");
+      if (!cmd.code.startsWith(valid)) return refuse("QA001");
+    }
+    const stored = () => ({ status: entry.status, check_in: entry.checkIn, check_out: entry.checkOut });
+    const before = entry ? stored() : null;
+    if (out) Object.assign(entry, { checkOut: `${today}T12:00:00+07:00`, status: "Selesai", version: entry.version + 1 });
+    else {
+      entry = { id: randomUUID(), hostId: host.id, date: cmd.date, version: 1, status: "Sedang Bekerja", shiftStart: shift.shiftStart,
+        shiftEnd: shift.shiftEnd, location: shift.location, checkIn: `${today}T11:59:00+07:00`, checkOut: null };
+      records.push(entry);
+    }
+    changes.unshift({ attendance_id: entry.id, action: cmd.kind, when: `${today}T05:00:00Z`, actor: user.id, reason: null, before, after: stored() });
+    punches.set(cmd.request, { id: entry.id, body, user });
+    return answer(entry.id);
+  }
+  function saveScreen(cmd, answer, send) {
+    const existing = screens.find(s => s.id === cmd.screenId);
+    if (cmd.kind === "revokeScreen") {
+      if (!existing) return send({ code: "42501" }, 403);
+      existing.revoked = true;
+      for (const link of links) if (link.screen === existing.id) link.revoked = true;
+      return answer(existing.id);
+    }
+    const user = users.find(u => u.id === cmd.userId);
+    if (existing) return links.some(l => l.screen === existing.id && l.user === user && !l.revoked) ? answer(existing.id) : send({ code: "23505" }, 409);
+    if (user?.app_metadata.flocktow_business !== business || user.app_metadata.flocktow_screen !== cmd.screenId) return send({ code: "42501" }, 403);
+    if (screens.some(s => !s.revoked && s.name.toLowerCase() === cmd.name.toLowerCase())) return send({ code: "23505" }, 409);
+    screens.push({ id: cmd.screenId, name: cmd.name, created_at: "2026-12-19T02:00:00Z", revoked: false });
+    links.push({ user, screen: cmd.screenId, password: "", revoked: false });
+    return answer(cmd.screenId);
+  }
   return {
-    state: { calls, get activeAccounts() { return links.filter(l => !l.revoked).length; },
+    state: { calls, punchCalls, get activeAccounts() { return links.filter(l => !l.revoked).length; },
       get authAccounts() { return users.filter(u => !u.deleted).length; } },
     control(value) {
       control = structuredClone(value);
       for (const { host = 0, email, password = "rahasia-host", changed = true, linked = true, revoked = false, business: owner = business } of value.accounts ?? []) {
         const user = add(email, password, linked === null ? {} : { flocktow_business: owner, flocktow_host: hosts[host].id });
         if (linked) links.push({ user, host: hosts[host].id, password: changed ? "" : password, revoked, revision: randomUUID() });
+      }
+      if (value.screen) {
+        const { name, email, password } = value.screen, id = randomUUID();
+        screens.push({ id, name, created_at: "2026-12-01T02:00:00Z", revoked: false });
+        links.push({ user: add(email, password, { flocktow_business: business, flocktow_screen: id }), screen: id, password: "", revoked: false });
       }
       if (value.inactiveHost) hosts[0].active = false;
       if (value.reactivateHost) hosts[0].active = true;
@@ -84,9 +134,15 @@ export function accountsFixture(business, hosts) {
       if (p_business_id !== business) return send({ code: "42501" }, 403);
       if (name === "flocktow_host_accounts") {
         const host = url.searchParams.get("host_id")?.slice(3);
-        return send(links.filter(l => !l.revoked && (!host || l.host === host)).map(l => ({ host_id: control.foreignAccount ? randomUUID() : l.host,
+        return send(links.filter(l => l.host && !l.revoked && (!host || l.host === host)).map(l => ({ host_id: control.foreignAccount ? randomUUID() : l.host,
           user_id: l.user.id, email: l.user.email, revision: l.revision, reset_pending: !!l.pending,
           created_at: l.user.created_at, last_sign_in_at: l.user.last_sign_in_at, must_change_password: temporary(l) })));
+      }
+      if (name === "flocktow_studio_screens") {
+        return send(screens.filter(s => !s.revoked).map(s => {
+          const { user } = links.find(l => l.screen === s.id && !l.revoked);
+          return { screen_id: s.id, name: s.name, user_id: user.id, email: user.email, created_at: s.created_at, last_sign_in_at: user.last_sign_in_at };
+        }));
       }
       if (name === "flocktow_host_leftover") {
         const user = users.find(u => u.email === p_email && u.app_metadata.flocktow_business === business && !active(u));
@@ -94,6 +150,7 @@ export function accountsFixture(business, hosts) {
       }
       if (interrupted("before", { method: "POST" }, url, send)) return;
       const answer = value => interrupted("after", { method: "POST" }, url, send) || send(value);
+      if (name === "flocktow_save_studio_screen") return saveScreen(cmd, answer, send);
       const body = JSON.stringify({ actor, ...cmd });
       if (receipts.has(cmd.request)) return receipts.get(cmd.request) === body ? answer(cmd.userId) : send({ code: "23505" }, 409);
       const user = users.find(u => u.id === cmd.userId), host = hosts.find(h => h.id === cmd.hostId);
@@ -122,7 +179,7 @@ export function accountsFixture(business, hosts) {
       return answer(cmd.userId);
     },
     session: authorization => sessions.find(s => authorization === `Bearer ${s.access_token}`),
-    // Everything a signed-in Host can reach. Other tables are empty through RLS.
+    // Everything a signed-in Host or screen can reach. Other tables are empty through RLS.
     host(session, request, url, input, send) {
       const { user } = session, link = active(user);
       const host = hosts.find(h => h.id === link?.host && (!user.app_metadata.flocktow_reset || user.app_metadata.flocktow_reset === link.revision));
@@ -140,11 +197,27 @@ export function accountsFixture(business, hosts) {
       if (url.pathname === "/rest/v1/rpc/flocktow_host_profile") {
         return send(host ? [{ host_id: host.id, name: host.name, active: host.active, must_change_password: temporary(link) }] : []);
       }
+      if (url.pathname === "/rest/v1/rpc/flocktow_studio_display") {
+        const screen = screens.find(s => s.id === link?.screen && !s.revoked);
+        return screen ? send([{ screen_name: screen.name, business_name: "Sintetis", code: valid.repeat(8), server_time: `${today}T05:00:00+00:00` }])
+          : send({ code: "42501" }, 403);
+      }
+      if (url.pathname === "/rest/v1/rpc/flocktow_host_punch") {
+        punchCalls.push(input.p_command);
+        if (!host?.active || temporary(link)) return send({ code: "42501" }, 403);
+        if (interrupted("before", request, url, send)) return;
+        const answer = value => interrupted("after", request, url, send) || send(value);
+        return punch(host, user, input.p_command, answer, code => send({ code }, 400));
+      }
       if (url.pathname.startsWith("/rest/v1/rpc/") || request.method !== "GET") return send({ code: "42501" }, 403);
       const open = host?.active && !temporary(link) ? control.leak ? hosts : [host] : [];
       if (url.pathname === "/rest/v1/hosts") return send(open.map(({ id, version, name, platform, active }) => ({ id, version, name, platform, active })));
       if (url.pathname === "/rest/v1/host_shifts") return send(open.flatMap(h => h.shifts.map(({ shiftStart, shiftEnd, days, location }, i) => ({
         host_id: h.id, version: h.version, position: i + 1, days, location, shiftStart: `${shiftStart}:00`, shiftEnd: `${shiftEnd}:00` }))));
+      if (url.pathname === "/rest/v1/host_attendance") {
+        const from = url.searchParams.get("work_date")?.replace("gte.", "") ?? "";
+        return send(records.filter(r => r.date >= from && open.some(h => h.id === r.hostId)));
+      }
       return send([]);
     },
   };

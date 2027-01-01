@@ -1,4 +1,4 @@
-# Flocktow · Supabase Cloud · Tahap 6G.2
+# Flocktow · Supabase Cloud · Tahap 6G.3
 
 Next.js 16 App Router dan TypeScript strict. Development dan deployment
 menggunakan **proyek Supabase Cloud yang sudah dipakai HTML inventaris**.
@@ -15,9 +15,11 @@ di browser.** Integrasi Marketing ditunda. Lihat
 [login dan bahasa antarmuka 6F](#login-dan-bahasa-antarmuka--tahap-6f).
 
 Pengguna sudah memasang migrasi [beberapa shift per Host (6G.1)](#beberapa-shift-per-host--tahap-6g1).
-Audit setelah pemasangan masih ditunggu. [Akun Host (6G.2)](#akun-host--tahap-6g2)
-memerlukan [migrasi berikutnya](../supabase/cloud/README.md#14-akun-host--tahap-6g2),
-yang belum dipasang di Cloud. Selama menunggu, Owner tetap bisa memakai Absensi.
+Tabel [Akun Host (6G.2)](#akun-host--tahap-6g2) sudah terlihat di API, sedangkan
+audit SQL-nya menunggu. [Absen mandiri dengan QR studio
+(6G.3)](#absen-mandiri-dan-qr-studio--tahap-6g3) memerlukan
+[migrasi berikutnya](../supabase/cloud/README.md#15-absen-mandiri-dan-qr-studio--tahap-6g3),
+yang belum dipasang. Selama menunggu, Owner tetap bisa memakai Absensi.
 
 ## Menjalankan
 
@@ -49,7 +51,7 @@ pnpm dev
 
 Buka `http://127.0.0.1:3000/login?next=stok`. Gunakan akun Owner melalui
 form login. `check:cloud` hanya mengirim GET: pengaturan Auth, verifikasi
-kunci server pada UID kosong dan uji akses anonim ke 28 objek dengan `limit=0`.
+kunci server pada UID kosong dan uji akses anonim ke 29 objek dengan `limit=0`.
 Perintah keluar dengan kode 1 bila pendaftaran mandiri masih aktif, kunci
 belum terverifikasi, akses anonim terbuka atau skema belum tersedia.
 Ikuti [audit dan upgrade Cloud](../supabase/cloud/README.md) sebelum
@@ -148,8 +150,9 @@ Jangan menjalankan fixture atau seed lama di Cloud.
 Jalankan `pnpm test:expenses`, `pnpm test:assets`, `pnpm test:attendance`,
 `pnpm test:accounts`, `pnpm test:finance` dan `pnpm test:dashboard` **bergantian**. Tetapkan
 `FLOCKTOW_BUILD_DIR` sebelum build dan pertahankan nilainya selama tes
-(`.next-6f` pada verifikasi 6G.2). Tanpa variabel ini keenam suite fixture
-memakai `.next-6a` untuk kompatibilitas.
+(`.next-6f` pada verifikasi 6G.3). Tanpa variabel ini keenam suite fixture
+memakai `.next-6a` untuk kompatibilitas. `pnpm test:accounts` mencakup akun
+Host, absen mandiri dan Layar QR.
 Setiap suite menjalankan aplikasi sementara di port **3212**
 dan fixture HTTP di **54321**, lalu menutupnya setelah tes. `test:accounts`
 juga memakai **3213** untuk menguji kondisi tanpa kunci server. Port terkait harus
@@ -783,11 +786,61 @@ WIB dari waktu server, termasuk shift kemarin yang belum selesai melewati
 tengah malam. **Jadwal Mingguan** menampilkan jam dan lokasi setiap shift.
 Halaman membaca ulang status dan jadwal saat tab kembali aktif.
 
-QR, check-in, check-out dan **Perlu Koreksi** dijadwalkan untuk 6G.3. Sesi
-live dan riwayat pribadi menyusul pada 6G.4. Belum ada perhitungan gaji.
+Check-in dan check-out ada di [tahap 6G.3](#absen-mandiri-dan-qr-studio--tahap-6g3).
+Sesi live dan riwayat pribadi menyusul pada 6G.4. Belum ada perhitungan gaji.
 
 [Pengujian 6G.2](tests/ACUAN.md#tahap-6g2--akun-host) ·
 [Pemasangan dan pemeriksaan akses di Cloud](../supabase/cloud/README.md#14-akun-host--tahap-6g2)
+
+## Absen mandiri dan QR studio · Tahap 6G.3
+
+Host check-in dan check-out sendiri di `/host`. Shift **Studio** memerlukan
+pindaian QR dari layar studio, sedangkan shift **Rumah** cukup tombol. Tidak
+ada GPS atau selfie.
+
+### Layar studio (Owner)
+
+1. Buka **Absensi Host → Kelola Host → Kelola Layar QR**. Isi **Nama Layar**
+   (misalnya *Studio lantai 1*) dan email yang belum dipakai akun lain, lalu
+   **Buat Layar**.
+2. Di perangkat studio (tablet, komputer atau ponsel lama), masuk dengan email
+   dan kata sandi dari **Data Masuk Layar**. Kata sandi hanya tampil sekali.
+3. Biarkan halaman **Layar Studio** terbuka. Akun ini hanya menampilkan QR dan
+   tidak bisa membuka data bisnis. Maksimal 10 layar aktif per bisnis.
+4. Jika perangkat hilang atau kata sandi lupa, pilih **Cabut**, lalu buat
+   layar baru.
+
+QR berganti setiap 30 detik dan diterima paling lama 90 detik. Jika koneksi
+perangkat layar terputus, kode lama disembunyikan sampai tersambung lagi.
+Alamat di dalam QR mengikuti `FLOCKTOW_APP_URL`. Di `localhost`, ponsel tidak
+bisa membukanya. Uji dengan ponsel memerlukan origin HTTPS.
+
+### Check-in dan check-out (Host)
+
+- **Studio:** pindai QR dengan kamera bawaan ponsel, buka tautannya, masuk bila
+  diminta, lalu tekan **Check-in** atau **Check-out**. Satu pindaian untuk satu
+  tindakan.
+- **Rumah:** buka `/host` lalu tekan tombol.
+- Check-in dibuka 30 menit sebelum shift sampai shift selesai. Lebih dari 5
+  menit setelah shift mulai ditandai terlambat. Jam dicatat dengan waktu server.
+- Shift sesudah tengah malam muncul begitu check-in-nya dibuka, dengan tanda
+  **Dimulai esok hari**.
+
+### Perlu Koreksi
+
+Check-out diterima sampai **2 jam** setelah shift selesai. Jika Host sudah
+check-in di shift berikutnya, catatan lama tidak bisa ditutup lagi sesudah
+shiftnya selesai. Catatan seperti itu berstatus **Perlu Koreksi**: jamnya tidak
+dihitung, Host diberi tahu, dan shift berikutnya tetap bisa dimulai. Owner
+mengisi jam yang benar lewat **Koreksi** beserta alasannya. Filter status
+**Perlu Koreksi** menampilkan semua catatan seperti itu tanpa dibatasi periode.
+
+Pencatatan oleh Owner mengikuti aturan yang sama: jam masuk boleh 30 menit
+sebelum shift, juga sebelum tengah malam, dan catatan terbuka yang shiftnya
+sudah selesai tidak menghalangi shift berikutnya.
+
+[Pengujian 6G.3](tests/ACUAN.md#tahap-6g3--absen-mandiri-dan-qr-studio) ·
+[Pemasangan dan pemeriksaan akses di Cloud](../supabase/cloud/README.md#15-absen-mandiri-dan-qr-studio--tahap-6g3)
 
 ## Cakupan dan berkas
 
@@ -841,8 +894,10 @@ live dan riwayat pribadi menyusul pada 6G.4. Belum ada perhitungan gaji.
 - `src/features/expenses/`, `src/features/assets/`, `src/features/attendance/`: kueri bisnis Owner,
   Server Actions, validasi, pencatatan, laporan dan CSV per modul.
 - `src/features/attendance/account-actions.ts`, `src/lib/supabase/admin.ts`:
-  pengelolaan akun dengan JWT Owner untuk database dan Auth Admin khusus server.
-  `src/app/host/`, `src/features/host/`: penggantian kata sandi dan jadwal pribadi.
+  pengelolaan akun Host dan layar dengan JWT Owner untuk database dan Auth Admin
+  khusus server. `src/app/host/`, `src/features/host/`: penggantian kata sandi,
+  jadwal pribadi dan absen mandiri. `src/app/layar/`, `src/features/screen/`:
+  halaman Layar Studio dan kode QR yang digambar di server.
 - `src/app/(dashboard)/keuangan/`, `src/features/finance/`: pembacaan bisnis
   aktif, penyusunan mutasi dan laba, dua tab laporan, filter dan ekspor.
   `src/components/line-chart.tsx` dipakai bersama Dashboard.

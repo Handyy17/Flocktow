@@ -1,4 +1,4 @@
--- Sesudah 6G.2, isi UID Auth Host uji di SQL Editor (jangan gunakan email).
+-- Sesudah 6G.2 atau 6G.3, isi UID Auth Host uji di SQL Editor (jangan gunakan email).
 -- Hanya mengembalikan satu kode status. Tidak membuat sesi atau mengubah data.
 begin transaction isolation level repeatable read read only;
 set local statement_timeout = '20s';
@@ -57,6 +57,20 @@ begin
   bisnis := current_setting('flocktow.expected_business')::uuid;
   perform set_config('flocktow.host_check','ISOLASI_GAGAL',true);
   if has_any_column_privilege('public.host_accounts','SELECT') then return; end if;
+  -- Sejak 6G.3: kunci QR tidak terbaca dan Host tidak bisa memakai fungsi layar.
+  if to_regclass('public.studio_screens') is not null then
+    if has_any_column_privilege('public.studio_screens','SELECT') then return; end if;
+    begin
+      perform * from public.flocktow_studio_display();
+      return;
+    exception when insufficient_privilege then null;
+    end;
+    begin
+      perform * from public.flocktow_studio_screens(bisnis);
+      return;
+    exception when insufficient_privilege then null;
+    end;
+  end if;
   foreach tabel in array array[
     'businesses','business_members','products','stock_movements','sales_orders','sales_order_items',
     'import_settings','marketplace_stores','marketplace_reports','import_sessions','import_staging',

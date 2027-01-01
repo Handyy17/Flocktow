@@ -3,19 +3,20 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useBusinessRefresh } from "@/components/business-refresh";
+import { useConfirmation } from "@/components/confirm-dialog";
 import { Icon } from "@/components/icon";
 import { Heading } from "@/components/panels";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Alert } from "@/components/ui/alert";
-import { dayNames, shiftsOn, type Host, type Shift } from "@/features/attendance/model";
-import { weekday, weekOf } from "@/features/attendance/time";
+import { dayNames, shiftsOn, type Attendance, type Host, type Shift } from "@/features/attendance/model";
+import { earlyCheckIn, hhmm, shiftStartAt, weekday, weekOf } from "@/features/attendance/time";
 import { useServerTime } from "@/features/attendance/use-server-time";
 import { useLogout } from "@/features/auth/use-logout";
 import { useSessionSync } from "@/features/auth/use-session-sync";
-import { dateFmt, today } from "@/lib/format";
+import { dateFmt } from "@/lib/format";
 import { notify } from "@/lib/notifications";
-import { choosePassword } from "./actions";
-import { currentShifts, newPassword } from "./model";
+import { choosePassword, punch } from "./actions";
+import { newPassword, punchCards, type Card } from "./model";
 import type { HostView } from "./queries";
 
 function PasswordForm({ email }: { email: string }) {
@@ -58,21 +59,101 @@ function PasswordForm({ email }: { email: string }) {
   </section>;
 }
 
-const hours = (s: Shift) => `${s.shiftStart} - ${s.shiftEnd}`;
-const overnight = (s: Shift) => s.shiftEnd < s.shiftStart;
+const hours = (s: Pick<Shift, "shiftStart" | "shiftEnd">) => `${s.shiftStart} - ${s.shiftEnd}`;
+const overnight = (s: Pick<Shift, "shiftStart" | "shiftEnd">) => s.shiftEnd < s.shiftStart;
+const offline = { error: "Belum ada jawaban dari server. Periksa koneksi internet, lalu coba lagi.", code: undefined, final: false };
+const checking = (card: Card) => card.state === "checkIn" || card.state === "open";
 
-function Schedule({ host, now: serverTime }: { host: Host; now: number }) {
+function cardText(card: Card) {
+  const { record, state } = card;
+  if (state === "open") return `Sedang bekerja sejak ${hhmm(record!.checkIn)}`;
+  if (state === "done") return `Selesai \u00b7 ${hhmm(record!.checkIn)} - ${hhmm(record!.checkOut)}`;
+  if (state === "absent") return `Dicatat Owner: ${record!.status}`;
+  if (state === "early") return `Check-in dibuka pukul ${hhmm(new Date(shiftStartAt(card.date, card) - earlyCheckIn).toISOString())}`;
+  if (state === "checkIn") return "Check-in sudah dibuka";
+  if (state === "waiting") return "Check-out shift sebelumnya terlebih dahulu.";
+  if (state === "missed") return "Shift selesai tanpa check-in. Jika Anda hadir, hubungi Owner.";
+  if (state === "unfinished") return "Check-out belum tercatat. Minta Owner mengoreksinya.";
+  return "Jam ini sudah dicatat. Jika keliru, hubungi Owner.";
+}
+
+function Schedule({ host, records, now: serverTime, code: scanned }: { host: Host; records: Attendance[]; now: number; code?: string }) {
   const now = useServerTime(serverTime);
-  const day = today(new Date(now));
-  const shifts = currentShifts(host, now);
+  const confirm = useConfirmation();
+  const [code, setCode] = useState(scanned);
+  const [pending, setPending] = useState<string>();
+  const [problem, setProblem] = useState("");
+  // A retry after a lost answer repeats the same request instead of writing twice.
+  const requests = useRef(new Map<string, string>());
+  const { cards, forgotten, today: day } = punchCards(host, records, now);
+  const needsCode = (card: Card) => card.location === "Studio" && !code;
+
+  async function send(card: Card) {
+    const kind = card.state === "open" ? "checkOut" : "checkIn";
+    const key = `${kind}/${card.date}/${card.shiftStart}`;
+    const request = requests.current.get(key) ?? crypto.randomUUID();
+    requests.current.set(key, request);
+    setProblem("");
+    const studio = card.location === "Studio" ? code ?? null : null;
+    const result = await punch(kind === "checkOut" ? { kind, request, id: card.record!.id, code: studio }
+      : { kind, request, date: card.date, shiftStart: card.shiftStart, code: studio }).catch(() => offline);
+    if (result.final) requests.current.delete(key);
+    // Each scan is used once. An expired code must be scanned again.
+    if (!result.error || result.code === "QA001") {
+      setCode(undefined);
+      window.history.replaceState(null, "", "/host");
+    }
+    if (!result.error) notify.success(kind === "checkIn" ? "Check-in tercatat." : "Check-out tercatat.");
+    return result.error;
+  }
+
+  async function checkIn(card: Card, element: HTMLElement | null) {
+    if (pending) return;
+    setPending(`${card.date}/${card.shiftStart}`);
+    const error = await send(card);
+    setPending(undefined);
+    if (error) setProblem(error);
+    else element?.focus({ preventScroll: true });
+  }
+  const checkOut = (card: Card) => confirm({
+    title: "Check-out sekarang?",
+    description: "Jam selesai dicatat dengan waktu server. Sesudah itu hanya Owner yang dapat mengubahnya.",
+    actionLabel: "Check-out",
+    async run() {
+      const error = await send(card);
+      if (error) throw Error(error);
+    },
+  });
+
   return <>
     <section className="card panel">
       <Heading title="Shift Hari Ini" subtitle={`${dayNames[weekday(day) - 1]}, ${dateFmt(day)}`} />
-      {shifts.length ? shifts.map(s => <div className="host-shift" key={s.date + s.shiftStart}>
-        <div><strong className="num">{hours(s)}</strong>
-          {(s.date !== day || overnight(s)) && <span>{s.date !== day ? "Dimulai kemarin" : "Selesai esok hari"}</span>}</div>
-        <span className="badge neutral">{s.location}</span>
-      </div>) : <p className="muted">Tidak ada shift hari ini.</p>}
+      {problem && <Alert variant="destructive">{problem}</Alert>}
+      {code && cards.some(c => checking(c) && c.location === "Studio") &&
+        <p className="note-box" role="status">QR studio terbaca. Tekan tombol sekarang, sebelum kode kedaluwarsa.</p>}
+      {forgotten.map(a => <p className="note-box" key={a.id}>
+        {`Check-out ${dateFmt(a.date)} (${hours(a)}) belum tercatat. Minta Owner mengoreksinya.`}</p>)}
+      {cards.length ? cards.map(card => {
+        const key = `${card.date}/${card.shiftStart}`;
+        const action = card.state === "open" ? "Check-out" : "Check-in";
+        const hint = card.date < day ? "Dimulai kemarin" : card.date > day ? "Dimulai esok hari" : overnight(card) ? "Selesai esok hari" : "";
+        // At night the same hours can be listed twice, so the day is part of the name.
+        return <div className="host-card" key={key} tabIndex={-1} role="group"
+          aria-label={`Shift ${hours(card)}${hint && `, ${hint.toLowerCase()}`}`}>
+          <div className="host-shift">
+            <div><strong className="num">{hours(card)}</strong>
+              {hint && <span>{hint}</span>}</div>
+            <span className="badge neutral">{card.location}</span>
+          </div>
+          <p className="host-state">{cardText(card)}</p>
+          {checking(card) && (needsCode(card)
+            ? <p className="note-box">{`Pindai QR di layar studio dengan kamera ponsel untuk ${action.toLowerCase()}.`}</p>
+            : <button type="button" className="btn primary" aria-disabled={!!pending} onClick={event => {
+              if (card.state === "open") checkOut(card);
+              else void checkIn(card, event.currentTarget.parentElement);
+            }}>{pending === key ? "Menyimpan." : action}</button>)}
+        </div>;
+      }) : <p className="muted">Tidak ada shift hari ini.</p>}
     </section>
     <section className="card panel">
       <Heading title="Jadwal Mingguan" subtitle="Berulang setiap pekan" />
@@ -82,11 +163,12 @@ function Schedule({ host, now: serverTime }: { host: Host; now: number }) {
           {!shiftsOn(host, i + 1).length && <span className="muted">Tidak ada shift</span>}</b>
       </div>)}
     </section>
-    <p className="note-box">Semua jam dalam WIB. Kehadiran Anda masih dicatat oleh Owner, dan absen mandiri belum tersedia di halaman ini.</p>
+    <p className="note-box">Semua jam dalam WIB. Shift studio memakai QR di layar studio, shift rumah cukup tombol.
+      Check-in dibuka 30 menit sebelum shift.</p>
   </>;
 }
 
-export function HostPage({ email, view }: { email: string; view: HostView }) {
+export function HostPage({ email, view, code }: { email: string; view: HostView; code?: string }) {
   const router = useRouter();
   const logout = useLogout();
   const title = useRef<HTMLHeadingElement>(null);
@@ -117,7 +199,7 @@ export function HostPage({ email, view }: { email: string; view: HostView }) {
         <h1 tabIndex={-1} ref={title}>{name ? `Halo, ${name}` : "Halaman Host"}</h1>
         <p className="muted">{email}</p>
       </div>
-      {view.kind === "home" ? <Schedule host={view.host} now={view.now} />
+      {view.kind === "home" ? <Schedule host={view.host} records={view.records} now={view.now} code={code} />
         : view.kind === "password" ? <PasswordForm email={email} />
         : <section className="card panel">
           <Alert variant="destructive">{view.message}</Alert>

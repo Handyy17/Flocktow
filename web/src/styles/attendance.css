@@ -36,3 +36,20 @@
     font: 700 16px/1.4 ui-monospace, Consolas, monospace;
     user-select: all;
 }
+
+.host-account .screen-row {
+    align-items: center;
+}
+
+.screen-row > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.screen-row > span > b {
+    color: var(--text);
+}
+
+.screen-row > .btn {
+    flex: none;
+}

@@ -120,7 +120,8 @@ select is((select location from host_attendance),'Studio','Location copied from 
 select throws_ok($$select pg_temp.save(pg_temp.record_cmd(10))$$,'23505',null,'Duplicate work date');
 select throws_ok($$select pg_temp.save(pg_temp.record_cmd(10)||'{"date":"2024-03-01","checkIn":"2024-03-01T02:00:00+07:00"}')$$,'23P01',null,'Overlapping work');
 select lives_ok($$select pg_temp.save(pg_temp.record_cmd(11)||'{"date":"2024-03-01","checkIn":"2024-03-02T00:05:00+07:00","checkOut":null,"status":"Sedang Bekerja"}')$$,'Late arrival after midnight');
-select throws_ok($$select pg_temp.save(pg_temp.record_cmd(12)||'{"date":"2024-03-02","checkIn":"2024-03-02T19:00:00+07:00","checkOut":null,"status":"Sedang Bekerja"}')$$,'23P01',null,'Two open shifts rejected');
+-- Since 6G.3 a forgotten check-out ends with its shift for overlap purposes.
+select throws_ok($$select pg_temp.save(pg_temp.record_cmd(12)||'{"date":"2024-03-02","checkIn":"2024-03-02T02:00:00+07:00","checkOut":null,"status":"Sedang Bekerja"}')$$,'23P01',null,'No work inside a forgotten shift');
 select lives_ok($$select pg_temp.save(pg_temp.record_cmd(13)||'{"date":"2024-02-28","checkIn":null,"checkOut":null,"status":"Belum Hadir"}')$$,'Not arrived');
 select lives_ok($$select pg_temp.save(pg_temp.record_cmd(14)||'{"date":"2024-02-27","checkIn":null,"checkOut":null,"status":"Tidak Hadir"}')$$,'Absent');
 
@@ -135,8 +136,6 @@ select throws_ok('select pg_temp.save(pg_temp.edit_cmd(15))','40001',null,'Stale
 select throws_ok($$select pg_temp.save(pg_temp.record_cmd(16)||'{"hostVersion":2}')$$,'22023',null,'Inactive host cannot be scheduled');
 select throws_ok($$select pg_temp.save(pg_temp.correct_cmd(4)||'{"reason":"  "}')$$,'22023',null,'Blank reason');
 select throws_ok($$select pg_temp.save(pg_temp.correct_cmd(4)||'{"date":"2024-03-01"}')$$,'22023',null,'Cannot move history');
-select throws_ok($$select pg_temp.save(pg_temp.correct_cmd(4)||'{"status":"Sedang Bekerja","checkIn":"2024-02-29T19:05:00+07:00"}')$$,
-  '23P01',null,'Correction may not overlap a different open shift');
 select lives_ok('select pg_temp.save(pg_temp.correct_cmd(4))','Correction for inactive host');
 select is(pg_temp.save(pg_temp.correct_cmd(4)),current_setting('test.att')::uuid,'Correction retry');
 select is((select shift_start from host_attendance where id=current_setting('test.att')::uuid),time '19:00','Original shift kept');
@@ -184,8 +183,10 @@ select lives_ok($$select pg_temp.save(pg_temp.pair_record(34,'09:00','09:00','10
 select is((select location from host_attendance where host_id=current_setting('test.pair')::uuid and work_date='2024-02-24'),'Rumah','Weekday selects the shift and its location');
 select lives_ok($$select pg_temp.save(pg_temp.pair_record(35,'09:00','09:00','10:00')||'{"date":"2024-03-01","status":"Sedang Bekerja","checkIn":"2024-03-01T09:00:00+07:00","checkOut":null}')$$,
   'Friday shift left open');
-select throws_ok($$select pg_temp.save(pg_temp.pair_record(36,'09:00','09:00','10:00')||'{"date":"2024-03-02","checkIn":"2024-03-02T09:00:00+07:00","checkOut":"2024-03-02T10:00:00+07:00"}')$$,
-  '23P01',null,'Open shift blocks the next one');
+select lives_ok($$select pg_temp.save(pg_temp.pair_record(36,'09:00','09:00','10:00')||'{"date":"2024-03-02","checkIn":"2024-03-02T09:00:00+07:00","checkOut":"2024-03-02T10:00:00+07:00"}')$$,
+  'A forgotten shift does not block the next one');
+select throws_ok($$select pg_temp.save(pg_temp.correct_cmd(37)||jsonb_build_object('id',current_setting('test.noon'),'status','Selesai',
+  'checkIn','2024-02-29T12:00:00+07:00','checkOut','2024-03-01T09:30:00+07:00'))$$,'23P01',null,'Correction may not reach into a forgotten shift');
 select throws_ok($$select pg_temp.save(pg_temp.correct_cmd(37)||jsonb_build_object('id',current_setting('test.noon'),'status','Selesai',
   'checkIn','2024-02-29T11:59:00+07:00','checkOut','2024-02-29T15:00:00+07:00'))$$,'23P01',null,'Correction may not overlap the other shift');
 select lives_ok($$select pg_temp.save(pg_temp.correct_cmd(37)||jsonb_build_object('id',current_setting('test.noon'),'status','Selesai',
@@ -204,7 +205,7 @@ select lives_ok($$select pg_temp.save(pg_temp.pair_edit(38,1,pg_temp.shifts(
 select results_eq($$select position::int,shift_start,version from host_shifts where host_id=current_setting('test.pair')::uuid order by position$$,
   $$values (1,time '10:00',2),(2,time '19:00',2)$$,'Removed shifts are gone, version follows the host');
 select is((select jsonb_array_length(before_data->'shifts') from host_attendance_changes where request_id='64000000-0000-4000-8000-000000000038'),5,'Audit keeps the removed shifts');
-select is((select count(*) from host_attendance where host_id=current_setting('test.pair')::uuid),4::bigint,'Attendance survives removed shifts');
+select is((select count(*) from host_attendance where host_id=current_setting('test.pair')::uuid),5::bigint,'Attendance survives removed shifts');
 select throws_ok($$select pg_temp.save(pg_temp.pair_record(39,'10:00','15:00','16:00')||'{"hostVersion":2}')$$,'23505',null,'Changed shift cannot duplicate recorded hours');
 select lives_ok($$select pg_temp.save(pg_temp.pair_record(39,'19:00','19:00','23:00')||'{"hostVersion":2}')$$,'New evening shift on the same date');
 select throws_ok($$select pg_temp.save(pg_temp.pair_record(40,'19:00','19:00','23:00'))$$,'40001',null,'Stale schedule');

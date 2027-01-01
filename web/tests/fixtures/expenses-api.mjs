@@ -26,7 +26,7 @@ let createIds = new Map();
 let assets = structuredClone(assetExamples), lastNumber = assets.length;
 let foreignAsset = false, duplicate = false;
 const assetRequests = new Map();
-let attendance = attendanceFixture(business), accounts = accountsFixture(business, attendance.state.hosts);
+let attendance = attendanceFixture(business), accounts = accountsFixture(business, attendance.state);
 let businessAccess, membership;
 let sale;
 let market = [], revision = 3, changingImport = false;
@@ -50,7 +50,7 @@ const server = createServer(async (request, response) => {
     rows = structuredClone(expenseExamples); commands = [];
     assets = structuredClone(assetExamples); lastNumber = assets.length; assetRequests.clear();
     attendance = attendanceFixture(business);
-    accounts = accountsFixture(business, attendance.state.hosts);
+    accounts = accountsFixture(business, attendance.state);
     businessAccess = membership = undefined;
     sale = undefined;
     stock = {};
@@ -190,7 +190,7 @@ const server = createServer(async (request, response) => {
     return send(list, 200, { "content-range": `0-${list.length - 1}/${list.length}` });
   }
   if (/^\/rest\/v1\/(hosts|host_shifts|host_attendance|host_attendance_changes)$/.test(url.pathname)) return attendance.read(url, send);
-  const accountCall = url.pathname.match(/^\/rest\/v1\/rpc\/(flocktow_(?:save_)?host_\w+)$/)?.[1];
+  const accountCall = url.pathname.match(/^\/rest\/v1\/rpc\/(flocktow_(?:save_)?(?:host_\w+|studio_screens?))$/)?.[1];
   if (accountCall) return accounts.owner(accountCall, url, input, send, actor);
   if (url.pathname === "/rest/v1/rpc/flocktow_save_attendance") {
     return attendance.write(input, send, actor);

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { attendanceCommand, attendanceCsv, auditRow, filterRecords, recordRow, shiftChoices, summary, toHost } from "../../src/features/attendance/model";
-import { fitsShift, hhmm, isLate, overlaps, weekday, weekOf, wibInput, wibInstant, workHours } from "../../src/features/attendance/time";
+import {
+  attendanceCommand, attendanceCsv, auditRow, filterRecords, recordRow, shiftChoices, summary, toHost, unfinishedRecords,
+} from "../../src/features/attendance/model";
+import { fitsShift, hhmm, isLate, needsCorrection, overlaps, weekday, weekOf, wibInput, wibInstant, workHours } from "../../src/features/attendance/time";
 import { getRange, notifications, type Range } from "../../src/features/dashboard/model";
 import { demoData } from "../../src/features/dashboard/demo";
 import { attendanceExamples, hostExamples, twoShiftRecords, twoShifts } from "../fixtures/attendance-examples";
@@ -148,7 +150,9 @@ describe("Absensi Owner · rekap", () => {
   it("host aktif sesuai hari dan shift terbuka lintas tengah malam tetap terlihat", () => {
     const ongoing = { ...records[3], date: "2026-12-18", checkIn: wibInstant("2026-12-18T19:15"), checkOut: null, status: "Sedang Bekerja" as const };
     const scheduled = [host, { ...hosts[1], shifts: [{ ...hosts[1].shifts[0], days: [1, 2] }] }, { ...hosts[2], active: false }];
-    expect(summary(scheduled, [ongoing], [], date, now)).toEqual({ scheduled: 1, shifts: 1, working: 1, late: 0, lateHosts: 0, hours: 0 });
+    const morning = Date.parse("2026-12-19T04:00:00+07:00");
+    expect(summary(scheduled, [ongoing], [], date, morning)).toEqual({ scheduled: 1, shifts: 1, working: 1, unfinished: 0, late: 0, lateHosts: 0, hours: 0 });
+    expect(summary(scheduled, [ongoing], [ongoing], date, now)).toMatchObject({ working: 0, unfinished: 1, hours: 0 });
   });
   it("dua shift sehari: host dihitung sekali, jam dan catatan terlambat dijumlahkan", () => {
     const late = twiceRecords.map(a => a.date === "2026-12-18" ? { ...a, checkIn: wibInstant(`${a.date}T${a.shiftStart}`.replace(":00", ":10")) } : a);
@@ -183,5 +187,56 @@ describe("Absensi Owner · rekap", () => {
     const home = attendanceCsv(twiceRecords, new Map([[host.id, "Nabila"]]), now).split("\r\n");
     expect(home[2]).toContain('"2026-12-18","19:00-22:00"');
     expect(home[2]).toMatch(/"Terlambat","Selesai","Rumah"$/);
+  });
+});
+
+describe("Absensi Owner · absen mandiri Host", () => {
+  const studio = { ...records[0], date, shiftStart: "09:00", shiftEnd: "12:00", checkOut: null, status: "Sedang Bekerja" as const };
+  const open = (checkIn: string, patch: object = {}) => ({ ...studio, checkIn: wibInstant(checkIn), ...patch });
+  const at = (time: string, day = date) => Date.parse(`${day}T${time}:00+07:00`);
+
+  it("menerima check-in sampai 30 menit sebelum shift, juga sebelum tengah malam", () => {
+    const midnight = { shiftStart: "00:10", shiftEnd: "02:00" };
+    const arrive = (time: string) => fitsShift(date, midnight, { checkIn: wibInstant(time), checkOut: null });
+    expect(["2026-12-18T23:40", "2026-12-18T23:59", "2026-12-19T00:00", "2026-12-19T01:59"].map(arrive)).toEqual([true, true, true, true]);
+    expect(["2026-12-18T23:39", "2026-12-20T00:00"].map(arrive)).toEqual([false, false]);
+    // Other shifts still start on the work date.
+    expect(fitsShift(date, studio, { checkIn: wibInstant("2026-12-18T23:59"), checkOut: null })).toBe(false);
+  });
+  it("menandai lupa check-out dua jam setelah shift, atau segera setelah check-in berikutnya", () => {
+    const entry = open("2026-12-19T08:55");
+    for (const [time, latest, expected] of [
+      ["11:59", 0, false], ["11:59", at("11:00"), false], ["12:00", 0, false], ["13:59", 0, false], ["14:00", 0, true],
+      ["12:00", at("11:00"), true], ["12:00", at("08:55"), false], ["12:00", at("08:00"), false],
+    ] as const) expect([time, latest, needsCorrection(entry, latest, at(time))]).toEqual([time, latest, expected]);
+    expect(needsCorrection({ ...entry, checkOut: wibInstant("2026-12-19T12:00") }, 0, at("23:00"))).toBe(false);
+    expect(needsCorrection({ ...entry, checkIn: null }, 0, at("23:00"))).toBe(false);
+    // The database also stops at 24 hours and after the next day.
+    const night = { ...entry, shiftStart: "22:00", shiftEnd: "21:00" };
+    expect(needsCorrection({ ...night, checkIn: wibInstant("2026-12-19T21:30") }, 0, at("21:30", "2026-12-20"))).toBe(false);
+    expect(needsCorrection({ ...night, checkIn: wibInstant("2026-12-19T21:30") }, 0, at("21:31", "2026-12-20"))).toBe(true);
+    expect(needsCorrection({ ...night, checkIn: wibInstant("2026-12-19T23:30") }, 0, at("00:00", "2026-12-21"))).toBe(true);
+  });
+  it("memisahkan catatan Perlu Koreksi dari Sedang Bekerja tanpa menghitung jamnya", () => {
+    const forgotten = open("2026-12-18T09:00", { date: "2026-12-18", id: records[1].id });
+    const running = open("2026-12-19T11:00", { shiftStart: "11:00", shiftEnd: "15:00", id: records[2].id });
+    const entries = [forgotten, running];
+    const stale = unfinishedRecords(entries, now);
+    expect([...stale]).toEqual([forgotten.id]);
+    const all: Range = ["2026-12-01", "2026-12-31"];
+    expect(filterRecords(entries, all, "", "Sedang Bekerja", stale)).toEqual([running]);
+    expect(filterRecords(entries, all, "", "Perlu Koreksi", stale)).toEqual([forgotten]);
+    expect(filterRecords(entries, all, "", "", stale)).toEqual(entries);
+    // The KPI counts every forgotten record, so its filter lists them outside the period too.
+    const today: Range = [date, date];
+    expect(filterRecords(entries, today, "", "", stale)).toEqual([running]);
+    expect(filterRecords(entries, today, "", "Perlu Koreksi", stale)).toEqual([forgotten]);
+    expect(filterRecords(entries, today, "lain", "Perlu Koreksi", stale)).toEqual([]);
+    expect(summary([host], entries, entries, date, now)).toMatchObject({ working: 1, unfinished: 1, hours: 1 });
+    const lines = attendanceCsv(entries, new Map([[host.id, "Nabila"]]), now).split("\r\n");
+    expect(lines[1]).toContain('"0.00","Tidak","Perlu Koreksi"');
+    expect(lines[2]).toContain('"1.00","Tidak","Sedang Bekerja"');
+    // A later check-in of another Host says nothing about this one.
+    expect(unfinishedRecords([open("2026-12-19T08:55"), open("2026-12-19T11:00", { hostId: hosts[1].id })], at("12:30")).size).toBe(0);
   });
 });

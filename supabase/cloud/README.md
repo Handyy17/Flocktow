@@ -1,4 +1,4 @@
-# Tahap 6.0–6G.2 dan Multi-Owner · Supabase Cloud Flocktow
+# Tahap 6.0–6G.3 dan Multi-Owner · Supabase Cloud Flocktow
 
 Development Next.js di localhost dan deployment menggunakan **proyek Cloud
 yang sama** dengan HTML inventaris. Docker, WSL, Supabase lokal dan PostgreSQL
@@ -17,10 +17,11 @@ Pertahankan akses keduanya. Uji 06 khusus bisnis sintetis.
 [Dashboard 6E](#12-dashboard-dan-rekonsiliasi-laba--tahap-6e)
 menggunakan skema yang sudah ada.
 
-**Langkah berikutnya:** pengguna sudah memasang [6G.1](#13-beberapa-shift-per-host--tahap-6g1).
-Jangan mengulanginya. Cocokkan audit 01, 02 dan 07 setelah pemasangan,
-lalu ikuti [panduan Akun Host 6G.2](#14-akun-host--tahap-6g2). Migrasi akun
-belum dipasang di Cloud.
+**Langkah berikutnya:** [6G.1](#13-beberapa-shift-per-host--tahap-6g1) sudah
+terpasang dan auditnya sesuai. Tabel [6G.2](#14-akun-host--tahap-6g2) sudah
+terlihat lewat API, tetapi audit SQL sesudah pemasangan belum diterima. Jangan
+mengulang keduanya. Cocokkan 6G.2 dahulu, lalu pasang
+[absen mandiri 6G.3](#15-absen-mandiri-dan-qr-studio--tahap-6g3).
 
 ## 1. Pemeriksaan yang sudah dilakukan
 
@@ -114,6 +115,18 @@ pendaftaran mandiri nonaktif dan kunci Auth Admin diterima. 27 objek lama
 menolak anonim (401); `host_accounts` masih 404. Kode keluar 1 sesuai keadaan
 sebelum migrasi akun. Pemeriksaan GET ini tidak membaca isi tabel bisnis.
 
+**Sesudah 6G.1, 1 Januari 2027 (PostgreSQL 17.12).** Audit 01 yang baru cocok
+dengan [target 6G.1](#pemasangan-6g1-satu-kali): 27 tabel/view, 22 dengan RLS,
+23 policy, 14 RPC, 277 kolom, 159 constraint, 62 indeks dan definisi
+`flocktow_save_attendance` `d8e3b02b…`. Hasil 07 belum berisi data Host. Hasil
+02 tanpa selisih saldo atau mutasi lintas bisnis.
+
+**2 Januari 2027.** `pnpm check:cloud` versi 6G.3: proyek sama, Auth aktif,
+pendaftaran mandiri nonaktif dan kunci Auth Admin diterima. 28 objek menolak
+anon, termasuk `host_accounts` yang sebelumnya 404. Jadi tabel 6G.2 sudah ada
+di API. `studio_screens` masih 404 sehingga kode keluarnya 1. GET tidak
+memeriksa fungsi, policy atau izin. Audit 01 sesudah 6G.2 belum diterima.
+
 ## 2. Audit baca-saja di SQL Editor
 
 1. Jalankan seluruh [01_audit_readonly.sql](01_audit_readonly.sql). Hasil JSON
@@ -154,6 +167,7 @@ fungsi/kebijakan yang tidak dikenal secara otomatis.
 | Multi-Owner lengkap | Jangan mengulang migrasi. Lanjutkan pengujian dan pemberian akses dengan skrip 05 |
 | `sale_retry` terpasang, `host_shifts` belum memiliki kolom `position` | Tinjau [prasyarat 6G.1](#13-beberapa-shift-per-host--tahap-6g1) |
 | 6G.1 terverifikasi, `host_accounts` dan seluruh fungsi baru belum ada | Tinjau [prasyarat 6G.2](#14-akun-host--tahap-6g2) |
+| 6G.2 terverifikasi, `studio_screens` belum ada | Tinjau [prasyarat 6G.3](#15-absen-mandiri-dan-qr-studio--tahap-6g3) |
 | Sebagian objek ada, tipe/constraint/RPC berbeda | Susun migrasi tambahan khusus berdasarkan selisih aktual |
 
 Migrasi tambahan yang sudah tersedia:
@@ -172,9 +186,11 @@ Migrasi tambahan yang sudah tersedia:
 - [20261227010000_sale_retry.sql](../migrations/20261227010000_sale_retry.sql)
   — retry Penjualan, terverifikasi di Cloud pada audit 27 Desember.
 - [20270101000000_multi_shift.sql](../migrations/20270101000000_multi_shift.sql)
-  — 6G.1, pengguna sudah memasang; audit ulang masih ditunggu.
+  — 6G.1, terverifikasi di Cloud pada audit 1 Januari 2027.
 - [20270101010000_host_accounts.sql](../migrations/20270101010000_host_accounts.sql)
-  — 6G.2, membutuhkan 6G.1. **Belum dipasang.**
+  — 6G.2, membutuhkan 6G.1. Tabelnya sudah terlihat di API; audit menunggu.
+- [20270101020000_self_attendance.sql](../migrations/20270101020000_self_attendance.sql)
+  — 6G.3, membutuhkan 6G.2. **Belum dipasang.**
 
 Transaksi inventaris Tahap 2 di repo identik dengan arsip HTML. Itu tidak
 membuktikan kondisi Cloud; jangan mengulang baseline/`02_bootstrap_owner.sql`
@@ -674,7 +690,8 @@ lokal memakai database yang sama, jadi urutan ini juga berlaku untuk `pnpm dev`.
 5. Sebelum mengubah jadwal atau absensi, ulangi 01, 02, 07 dan
    `pnpm check:cloud` dari `web/`. Cocokkan dengan tabel di bawah. Hasil 02
    dan 07 harus identik dengan langkah 1, dan 27/27 objek lama menolak anon.
-   Versi 6G.2 juga mencari `host_accounts`, yang masih 404 pada tahap ini.
+   Versi terbaru juga mencari `host_accounts` dan `studio_screens`, yang masih
+   404 pada tahap ini.
 6. Buka **Absensi Host → Kelola Host**. Jadwal lama tampil sebagai Shift 1
    dengan lokasi **Studio**. Ubah ke **Rumah** untuk host yang bekerja dari rumah.
 
@@ -749,6 +766,10 @@ mengubah tabel `auth` secara manual. Migrasi tidak membuat akun Auth.
 
 ### Pemasangan 6G.2 satu kali
 
+**Pada proyek lama, langsung ke langkah 2.** `host_accounts` sudah terlihat di
+API pada 2 Januari 2027. Bandingkan hasil 02 dan 07 dengan ekspor sebelum
+pemasangan.
+
 1. Setelah audit sesuai dan ada persetujuan, pengguna menjalankan **hanya**
    [20270101010000_host_accounts.sql](../migrations/20270101010000_host_accounts.sql)
    **utuh, sekali** di SQL Editor. Skrip memeriksa ketiga definisi, akses ke
@@ -759,9 +780,10 @@ mengubah tabel `auth` secara manual. Migrasi tidak membuat akun Auth.
    01 dengan tabel berikut; hasil 02 dan 07 harus identik dengan hasil tepat
    sebelum pemasangan. Setelah akun dibuat, 07 akan mencatat audit tambahan.
 3. Jalankan `pnpm check:cloud` dari `web/`. Target: Auth dan kunci diterima,
-   pendaftaran mandiri nonaktif, 28/28 objek menolak anonim (`42501`), kode
-   keluar 0. Jika `host_accounts` masih 404, periksa 01 dan cache skema API.
-   Jangan memasang migrasi kedua kali.
+   pendaftaran mandiri nonaktif, ke-28 objek hingga 6G.2 menolak anonim
+   (`42501`). Versi terbaru juga mencari `studio_screens`, yang masih 404
+   sebelum 6G.3, sehingga kode keluarnya 1. Jika `host_accounts` masih 404,
+   periksa 01 dan cache skema API. Jangan memasang migrasi kedua kali.
 
 | Audit 01 · hasil simulasi PostgreSQL 17.5 | 6G.1 | 6G.2 |
 |---|---:|---:|
@@ -823,3 +845,114 @@ Data API hanya dengan sesi Host uji. Jangan membagikan token atau kata sandi.
 setelah satu menit dan ulangi reset jika perlu. `AUTH_DITUTUP_OK` menunjukkan
 akun Auth diblokir atau dihapus. Bila muncul `ISOLASI_GAGAL`, `PERIKSA_IZIN_SELECT`,
 galat SQL atau status tak terduga, hentikan penerimaan dan tinjau audit 01.
+
+## 15. Absen mandiri dan QR studio · Tahap 6G.3
+
+Host check-in dan check-out di `/host`. Shift studio memerlukan QR yang
+ditampilkan akun layar di `/layar`. [Panduan penggunaan](../../web/README.md#absen-mandiri-dan-qr-studio--tahap-6g3).
+
+[Migrasi 6G.3](../migrations/20270101020000_self_attendance.sql):
+
+- menambah tabel `studio_screens`, dengan kunci QR yang tidak bisa dibaca
+  lewat API;
+- menambah `host_accounts.screen_id`, sehingga satu akun adalah akun Host
+  **atau** akun layar;
+- memperbarui `flocktow_save_attendance`, `flocktow_host_accounts`,
+  `flocktow_host_leftover` dan `set_owner_access`;
+- menambah RPC `flocktow_host_punch`, `flocktow_studio_display`,
+  `flocktow_studio_screens` dan `flocktow_save_studio_screen`.
+
+Tabel absensi tidak mendapat kolom baru dan baris lama tidak diubah.
+
+### Sebelum pemasangan 6G.3
+
+1. Pastikan [6G.2](#14-akun-host--tahap-6g2) terpasang dan cocokkan auditnya.
+   Audit 01 versi 6G.3 menandai objek 6G.3 `present=false`, jadi hitungan
+   `present=true` tetap sama dengan kolom 6G.2.
+2. Siapkan cadangan, lalu simpan hasil 01, 02 dan 07 tepat sebelum pemasangan
+   di luar Git. Pada hasil 01, `pgcrypto` harus `true`, `studio_screens` belum
+   ada, dan `definition_lf` berikut cocok:
+   - `public.flocktow_save_attendance(uuid,jsonb)` → `d8e3b02b198e3772aaf51e6ce89db7e5`
+   - `public.flocktow_host_accounts(uuid)` → `b237cc20948e72cf6875ab7df9de4b42`
+   - `public.flocktow_host_leftover(uuid,text)` → `9b41cbb6e84a9efec9a0f61ed248dd10`
+   - `flocktow_private.set_owner_access(uuid,uuid,text)` → `188d48637dd1b0f20da4c6f738d50f9b`
+
+Migrasi memeriksa sendiri keempat definisi dan pgcrypto, lalu berhenti tanpa
+mengubah apa pun bila ada yang berbeda.
+
+### Pemasangan 6G.3 satu kali
+
+Development dan deployment memakai database yang sama.
+
+| Keadaan | Akibat |
+|---|---|
+| Migrasi terpasang, kode 6G.2 masih berjalan | Fitur 6G.2 tetap bekerja. Absen mandiri dan Layar QR belum tersedia |
+| Kode 6G.3 berjalan, migrasi belum terpasang | Fitur sebelumnya tetap bekerja. Tombol absen Host dan **Kelola Layar QR** menampilkan pesan belum tersedia |
+
+1. Setelah persetujuan pemilik, jalankan **hanya**
+   [20270101020000_self_attendance.sql](../migrations/20270101020000_self_attendance.sql)
+   utuh, sekali, di SQL Editor.
+2. Sebelum mengubah data, ulangi 01, 02 dan 07. Hasil 02 dan 07 harus identik
+   dengan langkah sebelumnya. Cocokkan 01 dengan tabel di bawah.
+3. Jalankan `pnpm check:cloud` dari `web/`. Target: 29/29 objek menolak anonim
+   dan kode keluar 0.
+
+| Audit 01 · hasil simulasi PostgreSQL 17.5 | 6G.2 | 6G.3 |
+|---|---:|---:|
+| Tabel dan view | 28 | 29 |
+| Tabel dengan RLS | 23 | 24 |
+| Policy | 26 | 26 |
+| RPC publik | 18 | 22 |
+| Fungsi privat | 6 | 11 |
+| Trigger | 2 | 2 |
+| Kolom | 287 | 296 |
+| Constraint | 165 | 175 |
+| Indeks | 64 | 68 |
+
+| `definition_lf` baru atau berubah | Setelah 6G.3 |
+|---|---|
+| `public.flocktow_save_attendance(uuid,jsonb)` | `78908125604fac8549903ae1e3a91a40` |
+| `public.flocktow_host_accounts(uuid)` | `408a3947620db51140ac861224c6e6b3` |
+| `public.flocktow_host_leftover(uuid,text)` | `c5a681ea2a761766a51b1b97de2774f4` |
+| `public.flocktow_host_punch(jsonb)` | `6a1e342c3ef70249ad70510e5a402fd2` |
+| `public.flocktow_studio_display()` | `74e915bf1b30f69b06c44dc60a6aec47` |
+| `public.flocktow_studio_screens(uuid)` | `f6df33f916b2817f715b9cea6fb20513` |
+| `public.flocktow_save_studio_screen(uuid,jsonb)` | `64973f7f4256beddbd51a59df1babb33` |
+| `flocktow_private.set_owner_access(uuid,uuid,text)` | `f8b6bfd098fca543a65043962bd7393d` |
+| `flocktow_private.shift_end_at(date,time,time)` | `dc5ebfee42587e077fde5aa22da636d5` |
+| `flocktow_private.open_until(date,time,time,timestamptz,timestamptz)` | `ef8d0fc478e6bcff78965fe26e851335` |
+| `flocktow_private.studio_code(uuid,bytea,integer)` | `29d5a85ce3f5ea22b0d9b5f9e4f2b149` |
+| `flocktow_private.studio_code_screen(uuid,text,timestamptz)` | `9c5f1c832e25a25eceffa641d5641334` |
+| `flocktow_private.screen_account()` | `e63beff59f4b6c31bedffcab7d2c8223` |
+
+RPC baru memakai `security_definer=true`, `search_path` kosong dan menolak
+anon. `studio_screens` ber-RLS tanpa policy dan tanpa izin SELECT atau tulis
+bagi `anon` maupun `authenticated`.
+
+### Penerimaan 6G.3 dan audit 09
+
+**Hanya di bisnis sintetis terpisah yang disetujui.** Buat layar dari dashboard.
+Di SQL Editor, jalankan [09_screen_access_readonly.sql](09_screen_access_readonly.sql)
+dengan UID Auth akun layar (dari **Authentication → Users**) menggantikan `null`
+pada `akun uuid := null;`. Bagikan hanya kode hasil.
+
+| Langkah | `status_layar` yang diharapkan |
+|---|---|
+| Layar dibuat, perangkat belum masuk | `TANPA_SESI_OK` |
+| Perangkat sudah masuk | `LAYAR_QR_OK` |
+| Owner mencabut layar; gunakan UID lama | `AKSES_DICABUT_OK` |
+
+`ISI_UID_LAYAR_UJI` dan `AKUN_LAYAR_TIDAK_DITEMUKAN` meminta pemeriksaan UID.
+Bila muncul `ISOLASI_GAGAL`, `PERIKSA_IZIN_SELECT`, galat SQL atau status tak
+terduga, hentikan dan tinjau audit 01. Jalankan juga [08](#penerimaan-6g2-dan-audit-08)
+untuk Host uji. Sejak 6G.3 skrip itu turut memeriksa bahwa Host tidak bisa
+membaca layar atau kunci QR.
+
+- [ ] Audit 01 sesuai; hasil 02 dan 07 identik sebelum dan sesudah pemasangan.
+- [ ] Shift studio ditolak tanpa pindaian dan dengan kode yang berumur lebih dari 90 detik, lalu diterima dengan pindaian baru. Shift rumah cukup tombol.
+- [ ] Dua sesi Host yang sama menekan **Check-in** bersamaan: satu catatan.
+- [ ] Lupa check-out: Host diberi tahu, Owner melihat **Perlu Koreksi** dan melengkapinya dengan alasan.
+- [ ] Layar yang dicabut berhenti menampilkan QR, dan kodenya ditolak.
+
+Pemindaian dengan kamera ponsel memerlukan pratinjau HTTPS
+([6G.5](../../FLOCKTOW_HANDOFF.md#tahap-6g--mode-host)).

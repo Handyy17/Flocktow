@@ -62,8 +62,8 @@ function ShiftFields({ shift, number, busy, update, remove }: {
   </div>;
 }
 
-export function HostForm({ hosts, busy, close, save, host, edit, account }: Controls & {
-  hosts: Host[]; host?: Host; edit: (host: Host) => void; account: (host: Host) => void;
+export function HostForm({ hosts, busy, close, save, host, edit, account, screens }: Controls & {
+  hosts: Host[]; host?: Host; edit: (host: Host) => void; account: (host: Host) => void; screens: () => void;
 }) {
   const [request] = useState(() => crypto.randomUUID());
   const [shifts, setShifts] = useState<Draft[]>(() => (host?.shifts ?? [firstShift]).map(s => ({ ...s, key: crypto.randomUUID() })));
@@ -120,6 +120,9 @@ export function HostForm({ hosts, busy, close, save, host, edit, account }: Cont
     </form>
     <h3 className="sectiontitle">Daftar Host</h3>
     {hosts.length ? <HostTable hosts={hosts} columns={columns} /> : <p className="muted small">Belum ada host.</p>}
+    <h3 className="sectiontitle">Layar QR Studio</h3>
+    <p className="note">Perangkat di studio yang menampilkan QR untuk check-in dan check-out Host.</p>
+    <button className="btn" type="button" disabled={busy} onClick={screens}>Kelola Layar QR</button>
   </Dialog>;
 }
 
@@ -132,14 +135,15 @@ function History({ businessId, record }: { businessId: string; record: Attendanc
   useEffect(() => {
     if (record.version === 1) return;
     let current = true;
-    attendanceHistory(businessId, record.id).then(rows => {
-      if (current) setChanges(rows?.length === record.version - 1 ? rows : null);
+    attendanceHistory(businessId, record.id, record.version).then(rows => {
+      if (current) setChanges(rows);
     }).catch(() => { if (current) setChanges(null); });
     return () => { current = false; };
   }, [businessId, record.id, record.version]);
-  if (record.version === 1) return <p className="muted small">Belum ada koreksi.</p>;
-  if (changes === undefined) return <p className="muted small">Memuat riwayat…</p>;
-  if (!changes) return <Alert variant="destructive">Riwayat tidak dapat dimuat atau sudah berubah. Tutup formulir dan muat ulang.</Alert>;
+  if (record.version > 1 && changes === undefined) return <p className="muted small">Memuat riwayat…</p>;
+  if (changes === null) return <Alert variant="destructive">Riwayat tidak dapat dimuat atau sudah berubah. Tutup formulir dan muat ulang.</Alert>;
+  // A Host's own check-out is also a new version, but not a correction.
+  if (!changes?.length) return <p className="muted small">Belum ada koreksi.</p>;
   return changes.map((item, i) => <div className="detail-row small wrap" key={i} style={{ overflowWrap: "anywhere" }}>
     <span>{dateTime(item.when)} WIB · {item.by}<br />{item.reason}</span>
     <b>{changeText(item.before)} → {changeText(item.after)}</b>
@@ -149,8 +153,8 @@ function History({ businessId, record }: { businessId: string; record: Attendanc
 const shiftText = (s: Pick<Attendance, "shiftStart" | "shiftEnd" | "location">) =>
   `${s.shiftStart}–${s.shiftEnd}${s.shiftEnd < s.shiftStart ? " (selesai esok hari)" : ""}${s.location ? ` · ${s.location}` : ""}`;
 
-export function RecordForm({ businessId, hosts, records, record, day, busy, close, save }: Controls & {
-  businessId: string; hosts: Host[]; records: Attendance[]; record?: Attendance; day: string;
+export function RecordForm({ businessId, hosts, records, record, unfinished, day, busy, close, save }: Controls & {
+  businessId: string; hosts: Host[]; records: Attendance[]; record?: Attendance; unfinished: boolean; day: string;
 }) {
   const [request] = useState(() => crypto.randomUUID());
   const [date, setDate] = useState(record?.date ?? day);
@@ -160,7 +164,8 @@ export function RecordForm({ businessId, hosts, records, record, day, busy, clos
     return (hosts.find(h => shiftChoices(h, entries, day).some(s => !s.recorded)) ?? hosts[0]).id;
   });
   const [start, setStart] = useState("");
-  const [status, setStatus] = useState<string>(record?.status ?? "Selesai");
+  // An unfinished record is usually completed with the real check-out time.
+  const [status, setStatus] = useState<string>(unfinished ? "Selesai" : record?.status ?? "Selesai");
   const host = hosts.find(h => h.id === hostId)!;
   const choices = record ? [] : shiftChoices(host, records, date);
   const open = choices.filter(s => !s.recorded);
@@ -182,7 +187,8 @@ export function RecordForm({ businessId, hosts, records, record, day, busy, clos
   return <Dialog title={record ? "Koreksi Absensi" : "Catat Absensi"} close={close} footer={<Footer form={form} busy={busy} close={close} />}>
     <form id={form} onSubmit={submit} aria-busy={busy}>
       {record ? <p className="note" style={{ marginBottom: 15, overflowWrap: "anywhere" }}>
-        {`${host.name} · ${dateFmt(record.date)} · ${shiftText(record)}. Setiap koreksi disimpan dalam riwayat.`}</p> :
+        {`${host.name} · ${dateFmt(record.date)} · ${shiftText(record)}. Setiap koreksi disimpan dalam riwayat.`}
+        {unfinished && " Check-out belum tercatat, jadi jam ini belum dihitung. Isi jam selesai yang sebenarnya."}</p> :
         <p className="note" style={{ marginBottom: 15 }}>Gunakan tanggal mulai shift. <span role="status">{problem}</span></p>}
       <div className="form-grid">
         {!record && <>
