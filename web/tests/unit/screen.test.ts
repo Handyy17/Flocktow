@@ -1,6 +1,6 @@
 import { encode } from "uqr";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { codeTiming, qrPath, screenClosed, screenView } from "@/features/screen/model";
+import { codeTiming, qrPath, screenClosed, screenView, secondsLeft } from "@/features/screen/model";
 import { screenCode } from "@/features/screen/queries";
 
 const host = vi.hoisted(() => ({ value: "flocktow.example" as string | null }));
@@ -37,6 +37,13 @@ describe("Layar QR studio", () => {
     expect(codeTiming(start)).toEqual({ next: 30_500, stale: 60_000 });
     expect(codeTiming(start + 29_999)).toEqual({ next: 501, stale: 30_001 });
     expect(codeTiming(start + 30_000)).toEqual({ next: 30_500, stale: 60_000 });
+  });
+  it("menghitung mundur sampai kode berikutnya menurut waktu server", () => {
+    const start = Date.parse("2026-12-19T05:00:00Z");
+    expect(secondsLeft(start, 0)).toBe(30);
+    expect(secondsLeft(start, 4_001)).toBe(26);
+    expect(secondsLeft(start + 29_200, 0)).toBe(1);
+    expect(secondsLeft(start + 29_200, 5_000)).toBe(0);
   });
   it("membuat QR berisi alamat aplikasi dan kode dari database", async () => {
     const view = await screenCode(client([row]));

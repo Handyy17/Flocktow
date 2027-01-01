@@ -15,6 +15,11 @@ export function codeTiming(serverTime: number) {
   return { next: start + step + 500 - serverTime, stale: start + 2 * step - serverTime };
 }
 
+// Whole seconds until the next code, counted from the server time so that a
+// studio device with a wrong clock shows the same number.
+export const secondsLeft = (serverTime: number, elapsed: number) =>
+  Math.max(0, Math.ceil((step - serverTime % step - elapsed) / 1000));
+
 // Dark modules as one SVG path, one rectangle per horizontal run.
 export function qrPath(rows: boolean[][]) {
   return rows.map((row, y) => row.reduce((path, dark, x) => {

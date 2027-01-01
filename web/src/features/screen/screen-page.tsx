@@ -6,7 +6,19 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Alert } from "@/components/ui/alert";
 import { useLogout } from "@/features/auth/use-logout";
 import { useSessionSync } from "@/features/auth/use-session-sync";
-import { codeTiming, screenView, type ScreenView } from "./model";
+import { codeTiming, screenView, secondsLeft, type ScreenView } from "./model";
+
+// Not a live region: a screen reader must not announce every second.
+function Countdown({ view }: { view: Extract<ScreenView, { kind: "code" }> }) {
+  const [tick, setTick] = useState({ view, left: secondsLeft(view.serverTime, 0) });
+  useEffect(() => {
+    const received = performance.now();
+    const timer = window.setInterval(() => setTick({ view, left: secondsLeft(view.serverTime, performance.now() - received) }), 250);
+    return () => window.clearInterval(timer);
+  }, [view]);
+  const left = tick.view === view ? tick.left : secondsLeft(view.serverTime, 0);
+  return <strong className="screen-countdown">00:{String(left).padStart(2, "0")}</strong>;
+}
 
 // A studio device should not sleep while it shows the code.
 function useWakeLock() {
@@ -90,7 +102,7 @@ export function ScreenPage({ initial }: { initial: ScreenView }) {
           <path d={view.path} fill="#000" />
         </svg> : <div className="screen-qr waiting" role="status">Menghubungkan kembali. Kode lama disembunyikan.</div>}
         <p className="screen-help">Pindai dengan kamera ponsel, lalu tekan Check-in atau Check-out.</p>
-        <p className="muted small">Kode berganti setiap 30 detik.</p>
+        <p className="muted small">Kode berganti setiap 30 detik{fresh && <> (<Countdown view={view} />)</>}</p>
       </section> : <section className="card panel"><Alert variant="destructive">{view.message}</Alert></section>}
     </main>
   </div>;

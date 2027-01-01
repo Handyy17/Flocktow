@@ -76,8 +76,16 @@ for (const size of sizes) for (const theme of themes) {
     for (const [name, account, url] of [["layar-qr", screen, "/login"], ["host-absen", host, `/login?k=${code}`]] as const) {
       const device = await browser.newPage({ baseURL, viewport: size });
       await prepare(device, theme);
+      if (name === "layar-qr") await device.clock.install({ time: new Date("2026-12-19T12:00:00+07:00") });
       await login(device, account, url);
       await expect(name === "layar-qr" ? qr(device) : studio(device).getByRole("button", { name: "Check-in" })).toBeVisible();
+      if (name === "layar-qr") {
+        // Stop the clock, then run whole seconds so the picture always shows 00:25.
+        await device.clock.pauseAt(new Date("2026-12-19T12:00:04+07:00"));
+        const countdown = device.locator(".screen-countdown");
+        await device.clock.runFor(Number((await countdown.innerText()).slice(3)) * 1000 - 25_000);
+        await expect(countdown).toHaveText("00:25");
+      }
       await snapshot(device, name);
       await device.close();
     }

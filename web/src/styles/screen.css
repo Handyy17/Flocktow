@@ -50,6 +50,12 @@
     font-weight: 600;
 }
 
+.screen-countdown {
+    color: var(--red);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
 /* Quiet zone and colours stay the same in both themes, or phones struggle. */
 .screen-qr {
     width: min(100%, max(280px, 58vmin));
