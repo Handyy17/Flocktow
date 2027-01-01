@@ -16,9 +16,9 @@ type Module = Exclude<Menu, "dashboard" | "keuangan">;
 async function lateToday(client: Client, businessId: string) {
   const day = today();
   const entries = await allRows(start => client.from("host_attendance")
-    .select("business_id,id,version,hostId:host_id,date:work_date,shiftStart:shift_start,shiftEnd:shift_end,checkIn:check_in,checkOut:check_out,status", { count: "exact" })
+    .select("business_id,id,version,hostId:host_id,date:work_date,shiftStart:shift_start,shiftEnd:shift_end,location,checkIn:check_in,checkOut:check_out,status", { count: "exact" })
     .eq("business_id", businessId).eq("work_date", day).order("id").range(start, start + 999));
-  if (new Set(entries.map(e => e.hostId)).size !== entries.length ||
+  if (new Set(entries.map(e => `${e.hostId}:${e.shiftStart}`)).size !== entries.length ||
     entries.some(e => e.business_id !== businessId || e.date !== day)) throw Error("Absensi tidak sesuai.");
   return entries.filter(e => isLate(recordRow.parse(e))).length;
 }

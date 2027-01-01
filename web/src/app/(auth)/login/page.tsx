@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import localFont from "next/font/local";
 import { LoginVisual } from "@/features/auth/login-visual";
 import { Icon } from "@/components/icon";
-import { currentSession } from "@/features/auth/session";
+import { currentSession, home } from "@/features/auth/session";
 import { LoginForm } from "@/features/auth/login-form";
 import { menuFrom } from "@/lib/navigation";
 import { configuration } from "@/lib/supabase/config";
@@ -11,7 +11,8 @@ import "@/styles/login.css";
 const inter = localFont({ src: "../../../features/auth/inter.woff2", weight: "100 900", display: "swap" });
 
 export default async function Login({ searchParams }: PageProps<"/login">) {
-  if (await currentSession()) redirect("/dashboard");
+  const session = await currentSession();
+  if (session) redirect(home(session));
   const settings = configuration();
   const params = await searchParams;
   const destination = typeof params.next === "string" ? menuFrom(params.next) : undefined;

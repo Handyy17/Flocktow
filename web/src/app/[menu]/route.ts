@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { currentSession } from "@/features/auth/session";
+import { currentSession, home } from "@/features/auth/session";
 import { legacyPreview } from "@/features/preview/legacy";
 import { menus } from "@/lib/navigation";
 import { demoAccount } from "@/lib/storage";
@@ -17,6 +17,7 @@ export async function GET(_request: Request, context: RouteContext<"/[menu]">) {
       : menus.find(([id]) => id === menu)?.[0];
   if (!slug || slug === "dashboard" || slug === "stok") notFound();
   if (!session) redirect(`/login?next=${slug}`);
+  if (session.host) redirect(home(session));
   if (slug !== "penjualan" && !demoAccount(session.account.id)) notFound();
   try {
     return await legacyPreview(slug, session.account);

@@ -1,4 +1,4 @@
--- Tahap 6.0–6C dan Multi-Owner: jalankan utuh di SQL Editor proyek lama.
+-- Tahap 6.0–6G.2: jalankan utuh di SQL Editor proyek lama.
 -- Hanya katalog skema; tidak mengubah data, grant, RLS, fungsi atau migrasi.
 -- Hasil satu kolom JSON. Ketersediaan objek bukan bukti kesetaraan definisi.
 begin transaction isolation level repeatable read read only;
@@ -14,7 +14,7 @@ with wanted(name,stage,kind) as (values
   ('operating_expenses',6,'r'), ('operating_expense_changes',6,'r'), ('operating_expense_entries',6,'v'),
   ('assets',6,'r'), ('asset_changes',6,'r'),
   ('hosts',6,'r'), ('host_shifts',6,'r'), ('host_attendance',6,'r'), ('host_attendance_changes',6,'r'),
-  ('business_members',6,'r')
+  ('business_members',6,'r'), ('host_accounts',6,'r')
 ), objects as (
   select w.*, c.oid, c.relkind, c.relrowsecurity, c.relforcerowsecurity, c.reloptions
   from wanted w left join pg_catalog.pg_class c on c.oid=to_regclass('public.'||w.name)
@@ -32,15 +32,21 @@ with wanted(name,stage,kind) as (values
   ('public.flocktow_undo_import(uuid,uuid,boolean,text)',5),
   ('public.flocktow_save_expense(uuid,jsonb)',6),
   ('public.flocktow_save_asset(uuid,jsonb)',6),
-  ('public.flocktow_save_attendance(uuid,jsonb)',6)
+  ('public.flocktow_save_attendance(uuid,jsonb)',6),
+  ('public.flocktow_host_profile()',6),
+  ('public.flocktow_host_accounts(uuid)',6),
+  ('public.flocktow_host_leftover(uuid,text)',6),
+  ('public.flocktow_save_host_account(uuid,jsonb)',6)
 ), internal(signature) as (values
   ('flocktow_private.write_sale(uuid,uuid,uuid,integer,jsonb,boolean)'),
   ('flocktow_private.import_owner(uuid)'),
   ('flocktow_private.owner_business()'),
-  ('flocktow_private.set_owner_access(uuid,uuid,text)')
+  ('flocktow_private.set_owner_access(uuid,uuid,text)'),
+  ('flocktow_private.host_account()'),
+  ('flocktow_private.password_mark(text)')
 )
 select jsonb_build_object(
-  'audit', 'flocktow-cloud-multi-owner',
+  'audit', 'flocktow-cloud-6g2',
   'postgres_version', current_setting('server_version'),
   'read_only', current_setting('transaction_read_only'),
   'migration_registry_present', to_regclass('supabase_migrations.schema_migrations') is not null,

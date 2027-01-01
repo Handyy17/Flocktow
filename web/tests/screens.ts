@@ -46,7 +46,7 @@ export async function workspaceScreen(page: Page, name: string, fullPage = false
   await expect(page.locator(".side-profit strong")).toHaveText(profit);
   await expect(page.locator('[aria-label="Notifikasi"] .dot')).toHaveCount(catalog ? 1 : 0);
   await expect(page.locator(".navlabel")).toHaveText("Menu utama");
-  if (file[0] === "ui-6f") return expect(page).toHaveScreenshot(file, { fullPage, threshold: repainted.has(name) ? 0.01 : 0 });
+  if (file[0] !== "ui-6c1") return expect(page).toHaveScreenshot(file, { fullPage, threshold: repainted.has(name) ? 0.01 : 0 });
   const expected = await sharp(test.info().snapshotPath(...file)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   const { boxes, dialog } = await page.evaluate(() => {
     const card = document.querySelector(".side-profit")!.getBoundingClientRect();
@@ -93,6 +93,15 @@ export async function workspaceScreen(page: Page, name: string, fullPage = false
 
 export function screenshotName(name: string) {
   if (["reference", "branding"].includes(test.info().project.name)) return `${name}.png`;
+  // The SQL fixture on 6F already had different dialog crops and rounded
+  // stock buttons. Keep its pre-6G captures separate from HTML and Dashboard.
+  if (test.info().project.name === "supabase" &&
+      /^(riwayat-(kosong|aktif|batal)-390|csv-kolom-390|undo-konfirmasi-1024|stok-(1440|390))-/.test(name)) {
+    return ["ui-6f-supabase", `${name}.png`];
+  }
+  if (name.startsWith("csv-kolom-")) return `${name}.png`;
+  // 6G.1 shows several shifts, so these dialogs have their own images.
+  if (/^absensi-(host|koreksi|shift)-/.test(name)) return ["ui-6g", `${name}.png`];
   const updated = /^(login-|dashboard-|menu-mobile|notifikasi|pengaturan|tambah-campaign|detail-campaign|konfirmasi-|toast-|operasional-tambah-|stok-)/.test(name);
   return [updated ? "ui-6f" : "ui-6c1", `${name}.png`];
 }

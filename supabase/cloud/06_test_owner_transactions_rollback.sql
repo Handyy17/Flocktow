@@ -1,4 +1,4 @@
--- SQL Editor administrator, setelah migrasi sale_retry dan skrip 03.
+-- SQL Editor administrator, setelah migrasi 6G.1 (multi_shift) dan skrip 03.
 -- UJI TULIS SEMENTARA. Jalankan utuh hanya pada bisnis sintetis yang disetujui.
 -- Isi dua UID hanya di SQL Editor. Akses Owner yang sudah aktif dipertahankan.
 -- Hanya akun uji khusus yang belum terhubung boleh menerima akses sementara.
@@ -18,6 +18,7 @@ declare
   aset uuid;
   host_baru uuid;
   absensi uuid;
+  sore uuid;
   kunci uuid := gen_random_uuid();
   isi jsonb;
   selesai boolean := false;
@@ -26,6 +27,9 @@ begin
     'flocktow_private.write_sale(uuid,uuid,uuid,integer,jsonb,boolean)')), E'\r\n', E'\n'))
       is distinct from 'ae66ede6e6aa424b64e968e1c682c6fd' then
     raise exception 'Periksa pemasangan sale_retry dengan audit 01.';
+  end if;
+  if not exists(select from pg_attribute where attrelid=to_regclass('public.host_attendance') and attname='location' and not attisdropped) then
+    raise exception 'Pasang migrasi 6G.1 (multi_shift) sebelum menjalankan uji ini.';
   end if;
   select b.id into bisnis from public.businesses b join auth.users u on u.id=b.owner_id
     where u.id=utama and lower(u.email)='flocktow-dev@example.invalid' and u.email_confirmed_at is not null
@@ -73,12 +77,26 @@ begin
       '{"date":"2026-01-01","name":"Kamera","category":"Peralatan Live","location":"Studio","cost":3750,"life":1,"residual":100,"status":"Aktif"}'::jsonb);
     aset := public.flocktow_save_asset(bisnis,isi);
     if public.flocktow_save_asset(bisnis,isi) is distinct from aset then raise exception 'Retry aset gagal.'; end if;
-    host_baru := public.flocktow_save_attendance(bisnis,jsonb_build_object('kind','createHost','request',gen_random_uuid(),
-      'name','Host uji','platform','TikTok','active',true,'days',jsonb_build_array(5),'shiftStart','19:00','shiftEnd','03:00'));
-    isi := jsonb_build_object('kind','record','request',gen_random_uuid(),'hostId',host_baru,'hostVersion',1,
+    -- Jumat: 13.00-16.00 di studio, lalu 19.00-03.00 dari rumah.
+    isi := jsonb_build_object('kind','createHost','request',gen_random_uuid(),'name','Host uji','platform','TikTok','active',true,'shifts',
+      '[{"shiftStart":"13:00","shiftEnd":"16:00","days":[5],"location":"Studio"},{"shiftStart":"19:00","shiftEnd":"03:00","days":[5],"location":"Rumah"}]'::jsonb);
+    begin
+      perform public.flocktow_save_attendance(bisnis,jsonb_set(isi,'{shifts,0,shiftEnd}','"19:01"'));
+      raise exception 'Shift bertumpuk diterima.';
+    exception when invalid_parameter_value then null;
+    end;
+    host_baru := public.flocktow_save_attendance(bisnis,isi);
+    sore := public.flocktow_save_attendance(bisnis,jsonb_build_object('kind','record','request',gen_random_uuid(),'hostId',host_baru,'hostVersion',1,
+      'shiftStart','13:00','date','2026-01-02','status','Selesai','checkIn','2026-01-02T13:00:00+07:00','checkOut','2026-01-02T16:00:00+07:00'));
+    isi := jsonb_build_object('kind','record','request',gen_random_uuid(),'hostId',host_baru,'hostVersion',1,'shiftStart','19:00',
       'date','2026-01-02','status','Selesai','checkIn','2026-01-02T19:05:00+07:00','checkOut','2026-01-03T03:00:00+07:00');
     absensi := public.flocktow_save_attendance(bisnis,isi);
     if public.flocktow_save_attendance(bisnis,isi) is distinct from absensi then raise exception 'Retry absensi gagal.'; end if;
+    if (select count(*) from public.host_attendance where host_id=host_baru and work_date='2026-01-02')<>2
+       or (select location from public.host_attendance where id=sore) is distinct from 'Studio'
+       or (select location from public.host_attendance where id=absensi) is distinct from 'Rumah' then
+      raise exception 'Dua shift sehari tidak tercatat terpisah.';
+    end if;
 
     perform set_config('request.jwt.claim.sub',utama::text,true);
     perform set_config('request.jwt.claims',jsonb_build_object('sub',utama,'role','authenticated')::text,true);

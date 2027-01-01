@@ -1,0 +1,148 @@
+/* The Host page is used on phones first: larger text and touch targets. */
+.host {
+    max-width: 560px;
+    min-height: 100svh;
+    margin: auto;
+    padding: 16px 16px 40px;
+    font-size: 15px;
+}
+
+.host .brand {
+    padding: 0;
+}
+
+.host .brand .host-dot {
+    color: var(--accent);
+    font-size: 20px;
+}
+
+.host .iconbtn {
+    width: 44px;
+    height: 44px;
+}
+
+.host .btn {
+    min-height: 46px;
+    font-size: 14px;
+}
+
+.host main {
+    display: grid;
+    gap: 14px;
+}
+
+.host-person {
+    margin: 26px 0 6px;
+    overflow-wrap: anywhere;
+}
+
+.host-person p,
+.host .panel-head p,
+.host .note-box {
+    font-size: 13px;
+}
+
+.host .panel {
+    padding: 18px;
+}
+
+.host .panel-head {
+    margin-bottom: 14px;
+}
+
+.host form {
+    display: grid;
+    gap: 16px;
+}
+
+.host .form-group > label,
+.host .form-group .hint {
+    font-size: 13px;
+}
+
+/* Below 16px Safari on iPhone zooms in on a focused field. */
+.host .field {
+    min-height: 48px;
+    font-size: 16px;
+}
+
+.host-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    justify-self: start;
+}
+
+.host-check input {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--accent);
+}
+
+.host [data-slot="alert"] + .btn {
+    margin-top: 15px;
+}
+
+.host form [data-slot="alert"] + .btn {
+    margin-top: 0;
+}
+
+.host-shift {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.host-shift + .host-shift {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+}
+
+.host-shift strong {
+    display: block;
+    font-size: 26px;
+    font-weight: 730;
+    letter-spacing: -.5px;
+    line-height: 1.25;
+}
+
+.host-shift div > span {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.host .badge {
+    padding: 5px 11px;
+    font-size: 12px;
+}
+
+.host .detail-row:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+
+.host .detail-row b {
+    display: grid;
+    gap: 3px;
+    font-weight: 600;
+}
+
+.host .detail-row b .muted {
+    font-weight: 400;
+}
+
+.host .detail-row[aria-current] > span:first-child {
+    color: var(--text);
+    font-weight: 730;
+}
+
+.host .detail-row[aria-current] > span:first-child::after {
+    content: "Hari ini";
+    margin-left: 8px;
+    color: var(--green);
+    font-size: 12px;
+}

@@ -71,8 +71,10 @@ export function ConfirmationProvider({ children }: { children: ReactNode }) {
         onCloseAutoFocus={event => {
           event.preventDefault();
           request.trigger?.focus({ preventScroll: true });
+          // The action can replace its own button. Stay in the dialog below.
           if (document.activeElement === document.body) {
-            document.querySelector<HTMLElement>(".topbar h1")?.focus({ preventScroll: true });
+            (document.querySelector<HTMLElement>('[role="dialog"] button:enabled') ?? document.querySelector<HTMLElement>("h1"))
+              ?.focus({ preventScroll: true });
           }
         }}>
         <AlertDialogTitle>{request.action.title}</AlertDialogTitle>

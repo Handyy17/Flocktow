@@ -118,7 +118,7 @@ test("Gangguan katalog saat simpan memblokir transaksi dan memulihkan daftar", a
   } finally {
     await unlink(marker!);
   }
-  await page.getByText("Coba lagi").click();
+  await page.getByRole("button", { name: "Coba lagi", exact: true }).click();
   await expect(page.locator(".pager")).toContainText("dari 2 data");
   expect((await (await api()).from("sales_orders").select("id").eq("customer", "Test outage")).data).toEqual([]);
 });

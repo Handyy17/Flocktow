@@ -11,6 +11,8 @@ import { menuFrom } from "@/lib/navigation";
 import { notify } from "@/lib/notifications";
 import { demoAccount, storageKeys, parseStored, stored } from "@/lib/storage";
 import type { Account } from "@/features/auth/session";
+import { useSessionSync } from "@/features/auth/use-session-sync";
+import { store, subscribe, useStored } from "./preferences";
 
 type Workspace = {
   email: string;
@@ -20,11 +22,9 @@ type Workspace = {
   custom: Range;
   campaigns: Campaign[];
   currentDay: string;
-  light: boolean;
   period: Period;
   setPeriod: (period: Period) => void;
   setDates: (value: Range) => void;
-  toggleTheme: () => void;
   saveCampaigns: (value: Campaign[] | ((current: Campaign[]) => Campaign[])) => boolean;
   reset: () => void;
 };
@@ -36,19 +36,6 @@ export function useWorkspace() {
   return workspace;
 }
 
-function subscribe(change: () => void) {
-  window.addEventListener("storage", change);
-  window.addEventListener("flocktow-change", change);
-  return () => {
-    window.removeEventListener("storage", change);
-    window.removeEventListener("flocktow-change", change);
-  };
-}
-
-function useStored(key: string) {
-  return useSyncExternalStore(subscribe, () => stored(key), () => null);
-}
-
 const datePair = z.tuple([z.iso.date(), z.iso.date()]).refine(([a, b]) => a <= b);
 const campaignList = campaignSchema.array();
 const defaults: Range = ["2026-11-01", "2026-11-30"];
@@ -58,7 +45,6 @@ export function WorkspaceProvider({ account, initial, day, children }: {
 }) {
   const keys = storageKeys(account.id);
   const demo = demoAccount(account.id);
-  const light = useStored(keys.theme) === "light";
   const selected = useStored(keys.period);
   const period = selected && Object.hasOwn(periods, selected) ? selected as Period : "latest";
   const currentDay = useSyncExternalStore(subscribe, () => today(), () => day);
@@ -78,11 +64,7 @@ export function WorkspaceProvider({ account, initial, day, children }: {
     [data.campaigns, demoRange]);
   const [resetVersion, setResetVersion] = useState(0);
 
-  useEffect(() => {
-    // Read the preference at hydration too, before the store's first update.
-    document.body.classList.toggle("light", stored(keys.theme) === "light");
-  }, [light, keys.theme]);
-
+  useSessionSync();
   useEffect(() => {
     const handleHash = () => {
       const slug = menuFrom(location.hash);
@@ -96,33 +78,15 @@ export function WorkspaceProvider({ account, initial, day, children }: {
       }
     });
     window.addEventListener("hashchange", handleHash);
-    const channel = new BroadcastChannel("flocktow-auth");
-    channel.onmessage = () => location.reload();
-    const restored = (event: PageTransitionEvent) => { if (event.persisted) location.reload(); };
-    window.addEventListener("pageshow", restored);
     return () => {
-      channel.close();
-      window.removeEventListener("pageshow", restored);
       cancelAnimationFrame(frame);
       window.removeEventListener("hashchange", handleHash);
     };
   }, []);
 
-  function write(key: string, value: string | null) {
-    try {
-      if (value === null) localStorage.removeItem(key);
-      else localStorage.setItem(key, value);
-      window.dispatchEvent(new Event("flocktow-change"));
-      return true;
-    } catch {
-      notify.error("Perubahan belum tersimpan. Periksa ruang penyimpanan dan izin browser Anda.");
-      return false;
-    }
-  }
-
   function reset() {
     if (!demo) return;
-    if (write(keys.demo, null) && write(keys.campaigns, null) && write(keys.dates, null) && write(keys.period, "latest")) {
+    if (store(keys.demo, null) && store(keys.campaigns, null) && store(keys.dates, null) && store(keys.period, "latest")) {
       setResetVersion(version => version + 1);
       notify.success("Data contoh sudah dipulihkan.");
     }
@@ -130,11 +94,10 @@ export function WorkspaceProvider({ account, initial, day, children }: {
 
   return (
     <Context.Provider value={{
-      email: account.email, demo, data, demoStats, custom, campaigns: visibleCampaigns, currentDay, light, period, reset,
-      toggleTheme: () => write(keys.theme, light ? "dark" : "light"),
-      setPeriod: value => write(keys.period, value),
+      email: account.email, demo, data, demoStats, custom, campaigns: visibleCampaigns, currentDay, period, reset,
+      setPeriod: value => store(keys.period, value),
       setDates: value => {
-        if (datePair.safeParse(value).success) write(keys.dates, JSON.stringify(value));
+        if (datePair.safeParse(value).success) store(keys.dates, JSON.stringify(value));
         else notify.warning("Tanggal awal tidak boleh melebihi tanggal akhir.");
       },
       saveCampaigns: value => {
@@ -143,7 +106,7 @@ export function WorkspaceProvider({ account, initial, day, children }: {
             ?? (demo ? dashboardSchema.safeParse(parseStored(stored(keys.demo))).data?.campaigns : undefined) ?? initial.campaigns;
           value = value(snapshot);
         }
-        return write(keys.campaigns, JSON.stringify(value));
+        return store(keys.campaigns, JSON.stringify(value));
       },
     }}>
       <Fragment key={resetVersion}>{children}</Fragment>

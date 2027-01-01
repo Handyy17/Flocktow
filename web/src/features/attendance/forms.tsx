@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { Dialog } from "@/components/dialog";
 import { Icon } from "@/components/icon";
 import type { Column } from "@/components/table";
 import { Alert } from "@/components/ui/alert";
 import { dateFmt, dateTime } from "@/lib/format";
+import { notify } from "@/lib/notifications";
 import { attendanceHistory } from "./actions";
 import { HostTable } from "./host-table";
-import { dayNames, platforms, statuses, type Attendance, type Correction, type Host } from "./model";
-import { weekday, wibInput, wibInstant } from "./time";
+import { dayNames, locations, platforms, shiftChoices, shiftLimit, statuses, type Attendance, type Correction, type Host, type Shift } from "./model";
+import { wibInput, wibInstant } from "./time";
 
 type Controls = { busy: boolean; close: () => void; save: (input: unknown) => void };
 
@@ -24,24 +26,72 @@ function Footer({ form, busy, close }: Pick<Controls, "busy" | "close"> & { form
   </>;
 }
 
-export function HostForm({ hosts, busy, close, save, host, edit }: Controls & {
-  hosts: Host[]; host?: Host; edit: (host: Host) => void;
+type Draft = Shift & { key: string; added?: boolean };
+const firstShift: Shift = { shiftStart: "09:00", shiftEnd: "17:00", days: [1, 2, 3, 4, 5, 6, 7], location: "Studio" };
+
+function ShiftFields({ shift, number, busy, update, remove }: {
+  shift: Draft; number: number; busy: boolean; update: (change: Partial<Shift>) => void; remove?: () => void;
+}) {
+  const id = (name: string) => `${name}-${shift.key}`;
+  return <div className="shift-item" role="group" aria-labelledby={id("title")}>
+    <div className="section-header">
+      <b className="small" id={id("title")}>Shift {number}</b>
+      {remove && <button type="button" className="iconbtn" title="Hapus shift" aria-label={`Hapus Shift ${number}`} disabled={busy} onClick={remove}>
+        <Icon name="x" size={15} />
+      </button>}
+    </div>
+    <div className="form-grid">
+      <div className="form-group"><label htmlFor={id("start")}>Shift Mulai (WIB) *</label>
+        <input className="field" id={id("start")} type="time" required autoFocus={shift.added} value={shift.shiftStart} disabled={busy}
+          onChange={e => update({ shiftStart: e.target.value })} /></div>
+      <div className="form-group"><label htmlFor={id("end")}>Shift Selesai (WIB) *</label>
+        <input className="field" id={id("end")} type="time" required value={shift.shiftEnd} disabled={busy}
+          onChange={e => update({ shiftEnd: e.target.value })} /></div>
+      <div className="form-group"><label htmlFor={id("location")}>Lokasi *</label>
+        <select className="sel" id={id("location")} value={shift.location} disabled={busy}
+          onChange={e => update({ location: e.target.value as Shift["location"] })}>
+          {locations.map(l => <option key={l}>{l}</option>)}
+        </select></div>
+    </div>
+    <div role="group" aria-label="Hari kerja" className="flex wrap small" style={{ marginTop: 10 }}>
+      {dayNames.map((day, i) => <label key={day} style={{ display: "inline-flex", gap: 6, alignItems: "center", minHeight: 28 }}>
+        <input type="checkbox" disabled={busy} checked={shift.days.includes(i + 1)} style={{ accentColor: "var(--accent)", margin: 0 }}
+          onChange={e => update({ days: e.target.checked ? [...shift.days, i + 1].sort() : shift.days.filter(d => d !== i + 1) })} />{day}
+      </label>)}
+    </div>
+  </div>;
+}
+
+export function HostForm({ hosts, busy, close, save, host, edit, account }: Controls & {
+  hosts: Host[]; host?: Host; edit: (host: Host) => void; account: (host: Host) => void;
 }) {
   const [request] = useState(() => crypto.randomUUID());
+  const [shifts, setShifts] = useState<Draft[]>(() => (host?.shifts ?? [firstShift]).map(s => ({ ...s, key: crypto.randomUUID() })));
+  const addButton = useRef<HTMLButtonElement>(null);
+  // A further shift usually keeps the same days, but never the same hours.
+  const add = () => setShifts([...shifts, { ...shifts[shifts.length - 1], shiftStart: "", shiftEnd: "", key: crypto.randomUUID(), added: true }]);
+  function remove(key: string) {
+    flushSync(() => setShifts(shifts.filter(s => s.key !== key)));
+    // The focused button is gone. Keep Escape and Tab inside this dialog.
+    addButton.current?.focus({ preventScroll: true });
+  }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     save({ request, ...(host ? { kind: "editHost", id: host.id, version: host.version } : { kind: "createHost" }),
       name: fields.get("name"), platform: fields.get("platform"), active: fields.get("active") === "Aktif",
-      shiftStart: fields.get("shift"), shiftEnd: fields.get("end"), days: fields.getAll("days").map(Number) });
+      shifts: shifts.map(({ shiftStart, shiftEnd, days, location }) => ({ shiftStart, shiftEnd, days, location })) });
   }
+  const hours = (s: Shift) => `${s.shiftStart} – ${s.shiftEnd}${s.location === "Rumah" ? " · Rumah" : ""}`;
   const columns: Column<Host>[] = [
     { label: "Nama", value: h => h.name },
-    { label: "Shift", value: h => `${h.shiftStart} – ${h.shiftEnd}` },
+    { label: "Shift", value: h => h.shifts.map(hours).join(", "), render: h => h.shifts.map((s, i) => <div key={i}>{hours(s)}</div>) },
     { label: "Status", value: h => h.active ? "Aktif" : "Nonaktif",
       render: h => <span className={`badge ${h.active ? "success" : "danger"}`}>{h.active ? "Aktif" : "Nonaktif"}</span> },
-    { label: "Aksi", value: () => "", render: h =>
-      <button className="action" disabled={busy} onClick={() => edit(h)}>Edit</button> },
+    { label: "Aksi", value: () => "", render: h => <>
+      <button className="action" disabled={busy} onClick={() => edit(h)}>Edit</button>{" "}
+      <button className="action" disabled={busy} onClick={() => account(h)}>Akun</button>
+    </> },
   ];
   return <Dialog title="Kelola Host & Shift" close={close} footer={<Footer form="hostForm" busy={busy} close={close} />}>
     <form id="hostForm" onSubmit={submit} aria-busy={busy}>
@@ -52,24 +102,21 @@ export function HostForm({ hosts, busy, close, save, host, edit }: Controls & {
           <select className="sel" id="f_platform" name="platform" required defaultValue={host?.platform} disabled={busy}>
             {platforms.map(p => <option key={p}>{p}</option>)}
           </select></div>
-        <div className="form-group"><label htmlFor="f_shift">Shift Mulai (WIB) *</label>
-          <input className="field" id="f_shift" name="shift" type="time" required defaultValue={host?.shiftStart ?? "09:00"} disabled={busy} /></div>
-        <div className="form-group"><label htmlFor="f_end">Shift Selesai (WIB) *</label>
-          <input className="field" id="f_end" name="end" type="time" required defaultValue={host?.shiftEnd ?? "17:00"} disabled={busy} /></div>
         <div className="form-group"><label htmlFor="f_active">Status *</label>
           <select className="sel" id="f_active" name="active" required defaultValue={host?.active === false ? "Nonaktif" : "Aktif"} disabled={busy}>
             <option>Aktif</option><option>Nonaktif</option>
           </select></div>
       </div>
-      <div role="group" aria-label="Hari kerja" style={{ marginTop: 15 }}>
-        <p className="note">Hari kerja berulang setiap pekan. Shift yang berakhir lebih awal dari jam mulai berlanjut ke hari berikutnya.</p>
-        <div className="flex wrap small" style={{ marginTop: 10 }}>
-          {dayNames.map((day, i) => <label key={day} style={{ display: "inline-flex", gap: 4, alignItems: "center", minHeight: 28 }}>
-            <input type="checkbox" name="days" value={i + 1} disabled={busy} defaultChecked={host?.days.includes(i + 1) ?? true}
-              style={{ accentColor: "var(--accent)" }} />{day}
-          </label>)}
-        </div>
+      <div className="section-header" style={{ marginTop: 22 }}>
+        <h3>Jadwal Shift</h3>
+        <button ref={addButton} className="btn" type="button" disabled={busy || shifts.length >= shiftLimit} onClick={add}>
+          <Icon name="plus" size={14} /> Tambah Shift
+        </button>
       </div>
+      <p className="note">Hari kerja berulang setiap pekan. Shift yang berakhir lebih awal dari jam mulai berlanjut ke hari berikutnya.</p>
+      {shifts.map((shift, i) => <ShiftFields key={shift.key} shift={shift} number={i + 1} busy={busy}
+        update={change => setShifts(shifts.map(s => s === shift ? { ...s, ...change } : s))}
+        remove={shifts.length > 1 ? () => remove(shift.key) : undefined} />)}
     </form>
     <h3 className="sectiontitle">Daftar Host</h3>
     {hosts.length ? <HostTable hosts={hosts} columns={columns} /> : <p className="muted small">Belum ada host.</p>}
@@ -99,30 +146,44 @@ function History({ businessId, record }: { businessId: string; record: Attendanc
   </div>);
 }
 
-export function RecordForm({ businessId, hosts, record, day, busy, close, save }: Controls & {
-  businessId: string; hosts: Host[]; record?: Attendance; day: string;
+const shiftText = (s: Pick<Attendance, "shiftStart" | "shiftEnd" | "location">) =>
+  `${s.shiftStart}–${s.shiftEnd}${s.shiftEnd < s.shiftStart ? " (selesai esok hari)" : ""}${s.location ? ` · ${s.location}` : ""}`;
+
+export function RecordForm({ businessId, hosts, records, record, day, busy, close, save }: Controls & {
+  businessId: string; hosts: Host[]; records: Attendance[]; record?: Attendance; day: string;
 }) {
   const [request] = useState(() => crypto.randomUUID());
   const [date, setDate] = useState(record?.date ?? day);
-  const [hostId, setHostId] = useState(record?.hostId ?? hosts.find(h => h.days.includes(weekday(day)))?.id ?? hosts[0].id);
+  const [hostId, setHostId] = useState(() => {
+    if (record) return record.hostId;
+    const entries = records.filter(a => a.date === day);
+    return (hosts.find(h => shiftChoices(h, entries, day).some(s => !s.recorded)) ?? hosts[0]).id;
+  });
+  const [start, setStart] = useState("");
   const [status, setStatus] = useState<string>(record?.status ?? "Selesai");
   const host = hosts.find(h => h.id === hostId)!;
+  const choices = record ? [] : shiftChoices(host, records, date);
+  const open = choices.filter(s => !s.recorded);
+  const shift = open.find(s => s.shiftStart === start) ?? open[0];
+  const problem = record || !date || shift ? "" : choices.length
+    ? "Semua shift pada tanggal ini sudah dicatat. Gunakan Koreksi untuk mengubahnya." : "Host tidak terjadwal pada tanggal ini.";
   const present = status === "Sedang Bekerja" || status === "Selesai";
   const form = record ? "correctionForm" : "attendanceForm";
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (problem) return notify.error(problem);
     const fields = new FormData(event.currentTarget);
     const checkIn = wibInstant(String(fields.get("checkIn") ?? ""));
     const checkOut = wibInstant(String(fields.get("checkOut") ?? ""));
     save({ request, status, checkIn, checkOut, ...(record
       ? { kind: "correct", id: record.id, version: record.version, reason: fields.get("reason") }
-      : { kind: "record", date, hostId, hostVersion: host.version }) });
+      : { kind: "record", date, hostId, hostVersion: host.version, shiftStart: shift?.shiftStart }) });
   }
   return <Dialog title={record ? "Koreksi Absensi" : "Catat Absensi"} close={close} footer={<Footer form={form} busy={busy} close={close} />}>
     <form id={form} onSubmit={submit} aria-busy={busy}>
-      {record ? <p className="note" style={{ marginBottom: 15, overflowWrap: "anywhere" }}>{`${host.name} · ${dateFmt(record.date)}. Setiap koreksi disimpan dalam riwayat.`}</p> :
-        <p className="note" style={{ marginBottom: 15 }}>Shift {host.shiftStart}–{host.shiftEnd} WIB{host.shiftEnd < host.shiftStart ? " (selesai esok hari)" : ""}.
-          {" "}Gunakan tanggal mulai shift. {date && !host.days.includes(weekday(date)) && "Host tidak terjadwal pada hari ini."}</p>}
+      {record ? <p className="note" style={{ marginBottom: 15, overflowWrap: "anywhere" }}>
+        {`${host.name} · ${dateFmt(record.date)} · ${shiftText(record)}. Setiap koreksi disimpan dalam riwayat.`}</p> :
+        <p className="note" style={{ marginBottom: 15 }}>Gunakan tanggal mulai shift. <span role="status">{problem}</span></p>}
       <div className="form-grid">
         {!record && <>
           <div className="form-group"><label htmlFor="f_host">Nama Host *</label>
@@ -132,6 +193,13 @@ export function RecordForm({ businessId, hosts, record, day, busy, close, save }
           <div className="form-group"><label htmlFor="f_date">Tanggal shift *</label>
             <input className="field" id="f_date" type="date" min="0001-01-01" max={day} required value={date} disabled={busy}
               onChange={e => setDate(e.target.value)} /></div>
+          <div className="form-group full"><label htmlFor="f_shift">Shift (WIB) *</label>
+            <select className="sel" id="f_shift" required disabled={busy || !shift} value={shift?.shiftStart ?? ""} onChange={e => setStart(e.target.value)}>
+              {!shift && <option value="">{choices.length ? "Semua shift sudah dicatat" : "Tidak ada shift"}</option>}
+              {choices.map(s => <option key={s.shiftStart} value={s.shiftStart} disabled={s.recorded}>
+                {`${shiftText(s)}${s.recorded ? " · sudah dicatat" : ""}`}
+              </option>)}
+            </select></div>
         </>}
         <div className="form-group"><label htmlFor="f_checkIn">Check-in (WIB)</label>
           <input className="field" id="f_checkIn" name="checkIn" type="datetime-local" defaultValue={wibInput(record?.checkIn ?? null)}

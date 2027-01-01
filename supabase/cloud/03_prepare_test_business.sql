@@ -19,6 +19,14 @@ begin
     and lower(email)='flocktow-dev@example.invalid' and email_confirmed_at is not null) then
     raise exception 'Isi UUID akun uji terkonfirmasi flocktow-dev@example.invalid.';
   end if;
+  if exists(select from auth.users where id=test_owner and raw_app_meta_data ? 'flocktow_host') then
+    raise exception 'Gunakan akun Owner uji terpisah dari akun Host.';
+  end if;
+  if to_regclass('public.host_accounts') is not null then
+    if exists(select from public.host_accounts where user_id=test_owner) then
+      raise exception 'Akun Host tidak dapat menjadi Owner uji.';
+    end if;
+  end if;
   if to_regclass('public.business_members') is not null then
     if exists(select from public.business_members where user_id=test_owner and revoked_at is null) then
       raise exception 'Akun ini sudah menjadi Owner tambahan. Gunakan akun uji terpisah.';

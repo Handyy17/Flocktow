@@ -1,11 +1,12 @@
 // HTTP contract fixture, never a database or a replacement for RLS/SQL tests.
-// Loopback only. Shared by the Owner, Dashboard, Operasional, Investasi, Absensi and Keuangan browser suites.
+// Loopback only. Shared by the Owner, Host, Dashboard, Operasional, Investasi, Absensi and Keuangan browser suites.
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { expenseExamples } from "./expense-examples.ts";
 import { assetExamples } from "./asset-examples.ts";
 import { financeSale } from "./finance-example.ts";
 import { attendanceFixture } from "./attendance-api.mjs";
+import { accountsFixture } from "./accounts-api.mjs";
 
 const business = "20000000-0000-4000-8000-000000000099";
 const owner = "10000000-0000-4000-8000-000000000099";
@@ -25,7 +26,7 @@ let createIds = new Map();
 let assets = structuredClone(assetExamples), lastNumber = assets.length;
 let foreignAsset = false, duplicate = false;
 const assetRequests = new Map();
-let attendance = attendanceFixture(business);
+let attendance = attendanceFixture(business), accounts = accountsFixture(business, attendance.state.hosts);
 let businessAccess, membership;
 let sale;
 let market = [], revision = 3, changingImport = false;
@@ -39,6 +40,8 @@ const server = createServer(async (request, response) => {
   for await (const part of request) body.push(part);
   const input = body.length ? JSON.parse(Buffer.concat(body).toString()) : {};
   const send = (value, status = 200, headers = {}) => {
+    // Auth JS reads `code` only on versioned responses; older Auth uses `error_code`.
+    if (url.pathname.startsWith("/auth/v1/")) response.setHeader("X-Supabase-Api-Version", "2024-01-01");
     response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", ...headers });
     response.end(JSON.stringify(value));
   };
@@ -47,6 +50,7 @@ const server = createServer(async (request, response) => {
     rows = structuredClone(expenseExamples); commands = [];
     assets = structuredClone(assetExamples); lastNumber = assets.length; assetRequests.clear();
     attendance = attendanceFixture(business);
+    accounts = accountsFixture(business, attendance.state.hosts);
     businessAccess = membership = undefined;
     sale = undefined;
     stock = {};
@@ -58,9 +62,10 @@ const server = createServer(async (request, response) => {
     failing = conflict = changedOwner = responseLost = malformed = oversized = false; createIds = new Map();
     return send(true);
   }
-  if (url.pathname === "/test/state") return send({ rows, commands, reads, assets, ...attendance.state });
+  if (url.pathname === "/test/state") return send({ rows, commands, reads, assets, ...attendance.state, ...accounts.state });
   if (url.pathname === "/test/control") {
     attendance.control(input);
+    accounts.control(input);
     businessAccess = input.businessAccess;
     membership = input.membership;
     failing = !!input.failing; conflict = !!input.conflict; changedOwner = !!input.changedOwner;
@@ -88,10 +93,13 @@ const server = createServer(async (request, response) => {
     return send(true);
   }
   if (url.pathname === "/auth/v1/token") {
-    const session = sessions.find(s => s.user.email === input.email);
-    if (!session || input.password !== "fixture-only") return send({ code: "invalid_credentials" }, 400);
+    const session = accounts.signIn(input) ?? (input.password === "fixture-only" ? sessions.find(s => s.user.email === input.email) : undefined);
+    if (!session) return send({ code: "invalid_credentials" }, 400);
     return send({ ...session, refresh_token: "fixture-refresh", token_type: "bearer", expires_in: 3600000, expires_at: 4102444800 });
   }
+  if (url.pathname.startsWith("/auth/v1/admin/")) return accounts.admin(request, url, input, send);
+  const host = accounts.session(request.headers.authorization);
+  if (host) return accounts.host(host, request, url, input, send);
   const session = sessions.find(s => request.headers.authorization === `Bearer ${s.access_token}`);
   if (!session) return send({ code: "42501" }, 401);
   if (url.pathname === "/auth/v1/user") return send(session.user);
@@ -182,6 +190,8 @@ const server = createServer(async (request, response) => {
     return send(list, 200, { "content-range": `0-${list.length - 1}/${list.length}` });
   }
   if (/^\/rest\/v1\/(hosts|host_shifts|host_attendance|host_attendance_changes)$/.test(url.pathname)) return attendance.read(url, send);
+  const accountCall = url.pathname.match(/^\/rest\/v1\/rpc\/(flocktow_(?:save_)?host_\w+)$/)?.[1];
+  if (accountCall) return accounts.owner(accountCall, url, input, send, actor);
   if (url.pathname === "/rest/v1/rpc/flocktow_save_attendance") {
     return attendance.write(input, send, actor);
   }

@@ -209,7 +209,11 @@ def run(task, stack, alternate=False):
     threading.Thread(target=gateway.serve_forever, daemon=True).start()
     stack.callback(gateway.shutdown)
     app = dict(env, NEXT_PUBLIC_SUPABASE_URL=api, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=KEY,
-               NEXT_TELEMETRY_DISABLED="1", FLOCKTOW_MODE="supabase")
+                NEXT_TELEMETRY_DISABLED="1", FLOCKTOW_MODE="supabase",
+                # Never let Next.js load the Cloud key from .env.local here.
+                SUPABASE_SECRET_KEY="", FLOCKTOW_APP_URL="")
+    if task == "test" and os.environ.get("FLOCKTOW_BUILD_DIR"):
+        app["FLOCKTOW_BUILD_DIR"] = os.environ["FLOCKTOW_BUILD_DIR"]
     if gateway.outage_marker:
         app["FLOCKTOW_TEST_OUTAGE_MARKER"] = str(gateway.outage_marker)
         app["FLOCKTOW_TEST_SALE_RESPONSE_MARKER"] = str(gateway.sale_response_marker)

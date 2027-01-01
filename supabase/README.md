@@ -1,4 +1,4 @@
-# Supabase Cloud Flocktow · Tahap 6.0–6C dan Multi-Owner
+# Supabase Cloud Flocktow · Tahap 6.0–6G.2 dan Multi-Owner
 
 Development dan deployment memakai proyek Supabase Cloud lama yang sudah
 terhubung ke HTML inventaris. Alur aktif **tanpa Docker/Supabase lokal** ada
@@ -9,6 +9,11 @@ Untuk berbagi satu bisnis, ikuti [panduan Multi-Owner](cloud/README.md#9-multi-o
 Tambahkan atau pilih akun di **Authentication → Users**. Setelah audit dan
 migrasi, administrator memberi atau mencabut akses dengan
 [05_manage_owner.sql](cloud/05_manage_owner.sql) di SQL Editor.
+
+Untuk [Akun Host 6G.2](cloud/README.md#14-akun-host--tahap-6g2), Owner membuat
+akun langsung dari dashboard Flocktow. Jangan gunakan skrip 05 untuk Host.
+Pengguna sudah memasang `multi_shift`; audit sesudah pemasangan dan migrasi
+`host_accounts` masih menunggu.
 
 Migrasi/fixture dan hasil lokal Tahap 2–5 di bawah dipertahankan sebagai
 rekam verifikasi. Fixture hanya untuk klaster sekali pakai, tidak untuk
@@ -89,7 +94,7 @@ pesanan yang diubah pada impor lama yang hanya berisi penghasilan.
 - [20261226010000_host_attendance.sql](migrations/20261226010000_host_attendance.sql)
   menyiapkan empat tabel dan RPC `flocktow_save_attendance` untuk profil,
   jadwal mingguan, absensi serta riwayat koreksi. Ikuti [panduan 6C](cloud/README.md#8-absensi-host--tahap-6c)
-  untuk verifikasi Cloud. Mode Host ditunda.
+  untuk verifikasi Cloud.
 - [20261227000000_multi_owner.sql](migrations/20261227000000_multi_owner.sql)
   mempertahankan `businesses.owner_id` dan menambah `business_members`
   untuk Owner tambahan. RLS dan 14 RPC menggunakan pemeriksaan akses
@@ -97,7 +102,22 @@ pesanan yang diubah pada impor lama yang hanya berisi penghasilan.
   pemeriksaan ini atas ID bisnis dan tetap gunakan `auth.uid()` untuk pelaku.
   Pemberian akses melalui `flocktow_private.set_owner_access` terbatas pada
   administrator. Migrasi tidak mengisi keanggotaan.
-- `seed.sql` khusus database uji kosong. Enam akun Auth sintetis dan lima
+- [20270101000000_multi_shift.sql](migrations/20270101000000_multi_shift.sql)
+  menambah beberapa shift per host beserta lokasinya. `host_shifts` memakai
+  kunci `(business_id, host_id, position)`, dan `host_attendance` menerima satu
+  catatan per shift per tanggal. RPC `flocktow_save_attendance` menerima
+  `shifts` untuk profil dan `shiftStart` untuk pencatatan; format lama ditolak.
+  Migrasi berhenti bila definisi RPC berbeda dari audit Multi-Owner, termasuk
+  saat dijalankan dua kali. [Pemasangan 6G.1](cloud/README.md#13-beberapa-shift-per-host--tahap-6g1)
+  sudah dilaporkan pengguna. Jangan menjalankannya lagi di proyek lama.
+- [20270101010000_host_accounts.sql](migrations/20270101010000_host_accounts.sql)
+  menambah tabel `host_accounts` dengan RLS tanpa izin akses langsung. Satu
+  profil Host hanya boleh punya satu akun aktif. `business_members` tetap
+  khusus Owner. Tiga policy `host_read_self` memberi Host akses SELECT ke
+  profil, shift dan absensinya sendiri setelah sandi sementara diganti.
+  `flocktow_private.set_owner_access` dan [skrip 03](cloud/03_prepare_test_business.sql)
+  menolak UID Host sebagai Owner, termasuk akun yang sudah dicabut.
+- `seed.sql` khusus database uji kosong. Tujuh akun Auth sintetis dan lima
   bisnis. `owner@example.invalid` memiliki tiga SKU dan tiga mutasi acuan
   Tahap 2. `other@example.invalid` memiliki katalog kosong, sedangkan
   `empty@example.invalid` tidak memiliki bisnis. Produk dan dua pesanan
@@ -131,12 +151,68 @@ pesanan yang diubah pada impor lama yang hanya berisi penghasilan.
   Simulasi 27 Desember 2026: **607/607** pemeriksaan pgTAP lulus pada
   delapan berkas, termasuk 117 pemeriksaan Multi-Owner. Pengujian memakai
   PostgreSQL 17.5 di memori dan peran Auth sintetis pada satu koneksi.
+- Sesudah 6G.1, 1 Januari 2027: **663/663** pemeriksaan lulus pada delapan
+  berkas di lingkungan yang sama. `tests/attendance.sql` kini berisi 158
+  pemeriksaan, termasuk shift bertumpuk pada malam dan pergantian pekan,
+  dua catatan pada hari yang sama, batas 21 shift per host dan 10.000 shift
+  per bisnis. Simulasi upgrade dari data 6C memasang migrasi dengan akhir
+  baris Windows: data Absensi lama identik, dan skrip Cloud
+  [03](cloud/03_prepare_test_business.sql), [06](cloud/06_test_owner_transactions_rollback.sql)
+  serta [07](cloud/07_attendance_readonly.sql) berjalan sesuai harapan.
+- Sesudah 6G.2, 1 Januari 2027: **872/872 pgTAP** pada sembilan berkas di
+  PostgreSQL 17.5 dalam memori dan PostgreSQL 16.10 sekali pakai. Termasuk
+  [209 pemeriksaan akun Host](tests/host_accounts.sql): isolasi dua bisnis,
+  beberapa Host, semua RPC Owner, sesi lama, reservasi reset, audit, konflik
+  dan pemulihan. Simulasi upgrade mempertahankan semua baris yang dibandingkan
+  di tujuh tabel (`hosts`, `host_shifts`, `host_attendance`, `host_attendance_changes`,
+  `businesses`, `business_members`, `products`), 15 nilai 02 serta seluruh hasil
+  07. Pemasangan ulang dan perubahan definisi ditolak. Skrip 06 menghasilkan
+  `UJI_OWNER_TRANSAKSI_OK` dan rollback. [Skrip 08](cloud/08_host_access_readonly.sql)
+  juga diperiksa dengan sesi Supabase Auth asli pada data sintetis.
 
 Pada 22 Desember 2026, `pnpm test:db --alternate` lulus 249/249 pemeriksaan
 pgTAP di PostgreSQL 16.10: 32 inventaris, 54 penjualan, 70 Smart Import dan
 93 riwayat/Undo/CSV. Pengujian
 pemisahan sumber memasukkan dua baris contoh melalui SQL di dalam transaksi
 uji, lalu memeriksa bahwa RPC manual menolak edit dan pembatalan keduanya.
+
+## Akses Host dan pemulihan akun
+
+`SUPABASE_SECRET_KEY` hanya digunakan oleh server Next.js untuk Auth Admin.
+Operasi database memakai JWT pengguna. [Aksi Owner](../web/src/features/attendance/account-actions.ts)
+memvalidasi ulang akses dan mengambil UID Auth dari `flocktow_host_accounts`.
+Browser mengirim ID Host dan revisi yang dilihat Owner. Setiap perintah
+`flocktow_save_host_account` mengunci bisnis seperti RPC Absensi, memeriksa
+Owner aktif dan memakai UUID permintaan untuk mengulang operasi dengan aman.
+
+- **Buat.** Server membuat login terkonfirmasi dengan `app_metadata.flocktow_business`
+  dan `app_metadata.flocktow_host`. `createAccount` memeriksa keduanya dan
+  menolak UID Owner. `flocktow_host_leftover` hanya mencari akun Auth bertanda
+  dari bisnis ini yang belum ditautkan atau sudah dicabut. Jika penautan
+  tidak terkonfirmasi, server mencoba menghapus login baru. FK `RESTRICT`
+  melindungi akun yang ternyata sudah tertaut.
+- **Masuk.** `flocktow_host_profile()` memeriksa UID, status akun dan
+  `session_id` JWT di `auth.sessions`. `temporary_password_mark` berupa SHA-256
+  dari `auth.users.encrypted_password` saat pembuatan atau reset. Selama
+  nilainya sama, Host hanya mendapat status dan identitas profil untuk
+  mengganti sandi. Setelah sandi berubah, `flocktow_private.host_account()`
+  membuka data pribadi bila profil aktif. Sesi lama yang sudah ditutup oleh
+  Auth tidak dapat membaca data dengan token yang masih berlaku.
+- **Reset.** `beginReset` memesan perubahan selama satu menit untuk satu
+  Owner. Auth Admin mengganti kata sandi bersama `app_metadata.flocktow_reset`.
+  `resetPassword` hanya mengesahkan perubahan jika UID, Owner, revisi dan
+  tanda permintaan cocok. Server baru menampilkan sandi setelah konfirmasi.
+  Jika Auth belum berubah, reservasi bisa dilepas tanpa audit sukses. Bila
+  Auth sudah berubah dan database belum mengonfirmasi, profil tertutup.
+  Reservasi yang ditinggalkan dapat diganti setelah satu menit.
+- **Cabut.** `revokeAccount` menutup akses di database terlebih dahulu.
+  Auth Admin kemudian menghapus akun secara lunak dan membebaskan email.
+  Bila langkah terakhir terputus, akses data tetap tertutup. Pembuatan,
+  reset selesai dan pencabutan mencatat pelaku di `host_attendance_changes`
+  tanpa menyimpan email, kata sandi atau sidiknya di audit.
+
+Lihat [bukti browser, Auth dan PostgREST](../web/tests/ACUAN.md#tahap-6g2--akun-host)
+dan [penerimaan Cloud](cloud/README.md#penerimaan-6g2-dan-audit-08).
 
 ## Transaksi manual
 

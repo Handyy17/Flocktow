@@ -15,7 +15,7 @@ export default defineConfig({
     url: `${baseURL}/login`,
     env: {
       NEXT_TELEMETRY_DISABLED: "1", FLOCKTOW_MODE: "demo",
-      NEXT_PUBLIC_SUPABASE_URL: "", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "",
+      NEXT_PUBLIC_SUPABASE_URL: "", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "", SUPABASE_SECRET_KEY: "",
       FLOCKTOW_APP_URL: "", FLOCKTOW_LOGO_FILE: "",
     },
     reuseExistingServer: false,

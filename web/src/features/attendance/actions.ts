@@ -40,7 +40,8 @@ export async function saveAttendance(expectedBusiness: string, input: unknown) {
     client.from("host_attendance").select("id", { head: true, count: "exact" }).eq("business_id", businessId),
     client.from("host_attendance_changes").select("request_id", { head: true }).eq("business_id", businessId).limit(1),
   ]);
-  if (audit.error || profiles.count !== shifts.count ||
+  // Every host has at least one shift.
+  if (audit.error || Number(shifts.count) < Number(profiles.count) ||
     [profiles, shifts, entries].some(row => row.error || row.count === null || row.count > 10_000)) {
     refresh();
     return { error: "Data absensi belum siap. Muat ulang sebelum menyimpan." };

@@ -9,7 +9,9 @@ export default defineConfig({
     { command: "node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3212", url: `${baseURL}/login`, reuseExistingServer: false,
       env: { NEXT_TELEMETRY_DISABLED: "1", FLOCKTOW_MODE: "supabase", FLOCKTOW_APP_URL: "", FLOCKTOW_LOGO_FILE: "",
         FLOCKTOW_BUILD_DIR: process.env.FLOCKTOW_BUILD_DIR || ".next-6a",
-        NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_fixture" } },
+        NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_fixture",
+        // Without a value Next.js would load the real key from .env.local.
+        SUPABASE_SECRET_KEY: "sb_secret_fixture" } },
   ],
   use: { baseURL, browserName: "chromium", locale: "id-ID", timezoneId: "Asia/Jakarta", deviceScaleFactor: 1, serviceWorkers: "block" },
   snapshotPathTemplate: "{testDir}/baselines/{platform}/branding/{arg}{ext}", updateSnapshots: "none",

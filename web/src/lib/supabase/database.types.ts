@@ -32,14 +32,15 @@ export type Database = {
       };
       host_shifts: {
         Row: {
-          business_id: string; host_id: string; shift_start: string; shift_end: string; days: number[]; version: number;
+          business_id: string; host_id: string; position: number; shift_start: string; shift_end: string; days: number[];
+          location: string; version: number;
         };
         ComputedFields: never; Insert: never; Update: never; Relationships: [];
       };
       host_attendance: {
         Row: {
           id: string; business_id: string; host_id: string; work_date: string; shift_start: string; shift_end: string;
-          check_in: string | null; check_out: string | null; status: string; version: number; created_at: string; updated_at: string;
+          location: string | null; check_in: string | null; check_out: string | null; status: string; version: number; created_at: string; updated_at: string;
         };
         ComputedFields: never; Insert: never; Update: never; Relationships: [];
       };
@@ -893,6 +894,25 @@ export type Database = {
       };
     };
     Functions: {
+      flocktow_host_profile: {
+        Args: never;
+        Returns: { host_id: string; name: string; active: boolean; must_change_password: boolean }[];
+      };
+      flocktow_host_accounts: {
+        Args: { p_business_id: string };
+        Returns: {
+          host_id: string; user_id: string; email: string; created_at: string; last_sign_in_at: string | null; must_change_password: boolean;
+          revision: string; reset_pending: boolean;
+        }[];
+      };
+      flocktow_host_leftover: {
+        Args: { p_business_id: string; p_email: string };
+        Returns: { user_id: string; revoked: boolean }[];
+      };
+      flocktow_save_host_account: {
+        Args: { p_business_id: string; p_command: Json };
+        Returns: string | null;
+      };
       flocktow_save_attendance: {
         Args: { p_business_id: string; p_command: Json };
         Returns: string;

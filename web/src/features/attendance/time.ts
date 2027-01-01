@@ -11,6 +11,18 @@ export const wibInput = (stamp: string | null) => stamp ? local.format(new Date(
 export const wibInstant = (input: string) => input ? `${input}:00+07:00` : null;
 export const weekday = (date: string) => new Date(date).getUTCDay() || 7;
 
+type Hours = { shiftStart: string; shiftEnd: string };
+const week = 7 * 1440;
+const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+const length = (s: Hours) => (minutes(s.shiftEnd) - minutes(s.shiftStart) + 1440) % 1440;
+
+// The week is circular: a Sunday night shift continues into Monday.
+// daysApart counts from the starting day of a to the starting day of b.
+export function overlaps(a: Hours, b: Hours, daysApart = 0) {
+  const ahead = (daysApart * 1440 + minutes(b.shiftStart) - minutes(a.shiftStart) + week) % week;
+  return ahead < length(a) || week - ahead < length(b);
+}
+
 export function weekOf(date: string) {
   const monday = daysAfter(date, 1 - weekday(date));
   return Array.from({ length: 7 }, (_, i) => daysAfter(monday, i));
@@ -28,7 +40,7 @@ export function workHours({ checkIn, checkOut }: Times, now: number) {
 }
 
 // The business date belongs to the shift start, even if the host arrives after midnight.
-export function fitsShift(date: string, { shiftStart, shiftEnd }: { shiftStart: string; shiftEnd: string }, times: Times) {
+export function fitsShift(date: string, { shiftStart, shiftEnd }: Hours, times: Times) {
   const start = wibInput(times.checkIn);
   if (!start) return true;
   const next = daysAfter(date, 1);

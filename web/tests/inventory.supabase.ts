@@ -168,7 +168,7 @@ test("Gangguan baca produk menutup form lama dan menahan RPC sampai katalog puli
   } finally {
     await unlink(marker!);
   }
-  await page.getByText("Coba lagi").click();
+  await page.getByRole("button", { name: "Coba lagi", exact: true }).click();
   await expect(page.locator(".metric").nth(1)).toHaveText("15");
   await expect(page.getByText("3 mutasi", { exact: true })).toBeVisible();
 });

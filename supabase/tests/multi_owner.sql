@@ -54,7 +54,8 @@ create function pg_temp.asset() returns jsonb language sql as $$
 $$;
 create function pg_temp.host() returns jsonb language sql as $$
   select jsonb_build_object('request',pg_temp.k(24)) ||
-    '{"kind":"createHost","name":"Host A","platform":"TikTok","active":true,"days":[1,2],"shiftStart":"09:00","shiftEnd":"17:00"}'
+    '{"kind":"createHost","name":"Host A","platform":"TikTok","active":true,
+      "shifts":[{"shiftStart":"09:00","shiftEnd":"12:00","days":[1,2],"location":"Studio"},{"shiftStart":"19:00","shiftEnd":"22:00","days":[1],"location":"Rumah"}]}'
 $$;
 create function pg_temp.stage() returns boolean language sql as $$
   select flocktow_stage_import(pg_temp.k(11),pg_temp.k(25),0,1,1,1,'["iklan.xlsx"]',
@@ -107,7 +108,7 @@ select is((select actor from asset_changes),auth.uid(),'Audit aset');
 select is((select actor from host_attendance_changes),auth.uid(),'Audit host');
 select set_config('test.attendance',flocktow_save_attendance(pg_temp.k(11),jsonb_build_object(
   'kind','record','request',pg_temp.k(26),'hostId',(select id from hosts),'hostVersion',1,
-  'date','2024-02-26','status','Tidak Hadir','checkIn',null,'checkOut',null))::text,true);
+  'shiftStart','19:00','date','2024-02-26','status','Tidak Hadir','checkIn',null,'checkOut',null))::text,true);
 select is((select actor from host_attendance_changes where action='record'),auth.uid(),'Audit pencatat kehadiran');
 select is(pg_temp.stage(),false,'Owner tambahan dapat menyiapkan impor');
 select is((select actor from import_sessions),auth.uid(),'Pengunggah dapat membaca drafnya');
@@ -122,7 +123,7 @@ select throws_ok('select flocktow_create_sale(pg_temp.k(11),pg_temp.k(21),pg_tem
 select throws_ok('select flocktow_save_expense(pg_temp.k(11),pg_temp.expense())','P0001',null,'Retry biaya terikat pada pelaku');
 select throws_ok('select flocktow_save_asset(pg_temp.k(11),pg_temp.asset())','23505',null,'Retry aset terikat pada pelaku');
 select throws_ok('select flocktow_save_attendance(pg_temp.k(11),pg_temp.host())','23505',null,'Retry host terikat pada pelaku');
-select is((select count(*) from host_shifts),1::bigint,'Jadwal terlihat oleh Owner utama');
+select is((select count(*) from host_shifts),2::bigint,'Kedua shift terlihat oleh Owner utama');
 select is((select count(*) from assets),1::bigint,'Aset terlihat oleh Owner utama');
 select is((select count(*) from operating_expense_entries),1::bigint,'Biaya terlihat oleh Owner utama');
 select is(flocktow_save_attendance(pg_temp.k(11),jsonb_build_object('kind','correct','request',pg_temp.k(27),

@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { snapshot, workspaceScreen } from "./screens";
+import { screenshotName, snapshot, workspaceScreen } from "./screens";
 
 export const attendanceNote = "Jam kerja mengikuti WIB. Shift malam dihitung pada tanggal mulai. Koreksi absensi menyimpan alasan dan riwayat perubahan.";
 
@@ -16,10 +16,11 @@ export async function attendanceScreens(page: Page, suffix: string) {
   await page.getByRole("button", { name: "Kelola Host", exact: true }).first().click();
   await expect(page.getByRole("dialog")).toContainText("Kelola Host & Shift");
   await page.mouse.move(0, 0);
-  // The extra weekdays below the grid change the centered dialog's height.
-  // Start both grids at the same vertical origin for the field-only capture.
+  // Start both forms at the same vertical origin. The Owner form has a block
+  // for each shift; the HTML reference keeps its original fields.
   await page.locator(".overlay").evaluate(el => { el.style.alignItems = "flex-start"; });
-  await expect(page.locator("#hostForm .form-grid")).toHaveScreenshot(`absensi-host-${suffix}.png`);
+  const fields = screenshotName(`absensi-host-${suffix}`);
+  await expect(page.locator(Array.isArray(fields) ? "#hostForm" : "#hostForm .form-grid")).toHaveScreenshot(fields);
   await page.keyboard.press("Escape");
   const host = page.locator("[data-filter=attHost]");
   await host.selectOption({ label: "Nabila" });

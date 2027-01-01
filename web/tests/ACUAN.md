@@ -726,3 +726,146 @@ Build produksi `.next-6f`, ESLint, TypeScript, **102/102 Vitest** dan
 Chromium, Bars menggambar delapan kali dalam delapan frame saat aktif
 dan nol kali setelah dimatikan. Hasilnya sama pada lebar 320, 360, 380,
 381, 390, 900, 960, 961, 1024 dan 1440 px.
+
+## Tahap 6G.1 · Beberapa shift per Host
+
+1 Januari 2027, Chromium Windows, build `.next-6f`. [30 PNG](baselines/win32/branding/ui-6g/)
+direkam dari React pada 1440 × 900, 1024 × 768 dan 390 × 844 dalam tema
+gelap dan terang. PNG tahap sebelumnya tidak ditimpa.
+
+| Nama | Isi | PNG |
+|---|---|---:|
+| `absensi-host-*` | Kelola Host dengan satu shift | 6 |
+| `absensi-koreksi-*` | Koreksi; keterangannya kini memuat jam shift | 6 |
+| `absensi-shift-*` | Seluruh halaman dengan dua shift sehari dan tanda **Rumah** | 6 |
+| `absensi-shift-catat-*` | Catat Absensi dengan pilihan shift | 6 |
+| `absensi-shift-host-*` | Kelola Host dengan dua shift | 6 |
+
+Dua kelompok pertama sengaja berbeda dari HTML karena isi formulirnya
+berubah. PNG HTML dengan nama yang sama tetap menguji HTML acuan. Tampilan
+awal, halaman penuh, filter dan hasil kosong masih dibandingkan dengan PNG
+6C.1, sehingga bisnis dengan satu shift per host terlihat sama seperti
+sebelumnya. Pada formulir dua shift, tinggi layar ditambah menjadi 1.300 px
+agar seluruh isian masuk dalam satu gambar.
+
+[Tes browser](attendance.spec.ts) juga memeriksa penolakan shift bertumpuk,
+penomoran ulang dan fokus keyboard setelah shift dihapus, dua catatan pada
+hari yang sama, pilihan yang sudah dicatat, kolom lokasi di CSV, serta dua tab
+yang mencatat shift yang sama atau memakai jadwal lama. Fixture hanya
+mengembalikan kolom yang diminta, sehingga kolom yang lupa dibaca akan
+menggagalkan tes.
+
+### Hasil 6G.1
+
+Build produksi, ESLint, TypeScript dan **106/106 Vitest** lulus.
+**261/261 Playwright** lulus pada build tersebut, dihitung per suite:
+
+| Suite | Lulus |
+|---|---:|
+| HTML asli dan branding | 122/122 |
+| Next.js demo | 34/34 |
+| Dashboard, Stok dan Penjualan | 24/24 |
+| Keuangan | 12/12 |
+| Operasional dan akses Owner | 32/32 |
+| Investasi | 14/14 |
+| Absensi | 23/23 |
+
+**Tes yang belum stabil: `stok-390-light`.** Tes ini lulus pada putaran akhir,
+tetapi gagal satu kali pada putaran sebelumnya. Diulang terpisah 10 kali,
+5 lulus dan 5 gagal dengan selisih 3 piksel di tepi sudut. Commit `1747f5c`,
+sebelum 6G.1, juga gagal 2 dari 10 dengan selisih yang sama. Halaman Data Stok
+tidak berubah pada tahap ini. Saat gagal, memuat ulang halaman tidak membantu;
+menjalankan ulang tesnya bisa langsung lulus. Gambar acuan dan ambangnya
+tidak diubah. Periksa apakah selisihnya tetap sebatas tepi sudut sebelum
+menganggapnya sebagai gejala yang sama.
+
+Semua tes browser memakai fixture HTTP. [Hasil pgTAP dan simulasi upgrade](../../supabase/README.md#isi-skema-dan-data-uji)
+dicatat terpisah. `pnpm check:cloud` hanya melakukan GET: proyek sesuai, Auth
+dapat dihubungi dan 27/27 objek menolak anonim (401). Tidak ada penulisan
+atau migrasi di Cloud pada tahap ini.
+
+## Tahap 6G.2 · Akun Host
+
+1 Januari 2027, Chromium Windows, build produksi `.next-6f`. [24 PNG](baselines/win32/branding/ui-6g2/)
+memakai 1440 × 900, 1024 × 768 dan 390 × 844, masing-masing dalam tema gelap
+dan terang. Jam server pada fixture: Sabtu 19 Desember 2026, pukul 12.00 WIB.
+
+| Nama | Isi | PNG |
+|---|---|---:|
+| `akun-buat-*` | Dialog Owner sebelum membuat akun | 6 |
+| `akun-status-*` | Status menunggu sandi baru, atur ulang dan cabut akses | 6 |
+| `host-sandi-*` | Ganti sandi wajib di `/host` | 6 |
+| `host-jadwal-*` | Dua shift hari ini, Studio dan Rumah, serta jadwal mingguan | 6 |
+
+Data masuk hanya diperiksa saat tes berjalan. Kata sandi yang dibagikan
+tidak direkam dalam PNG. Tes mengonfirmasi bahwa sandi tidak tersimpan di
+penyimpanan browser aplikasi dan tidak muncul lagi saat dialog dibuka ulang.
+
+### Pengujian otomatis
+
+- Build, TypeScript, ESLint dan **126/126 Vitest** lulus. [Model Host](unit/host.test.ts)
+  dan [aksi akun](unit/host-actions.test.ts) mencakup validasi, pergantian hari
+  WIB, sesi yang berubah, kegagalan, konflik dan pengulangan permintaan.
+- **282/282 Playwright utama** lulus: 122 HTML/branding, 34 demo, 24 Dashboard,
+  12 Keuangan, 32 Operasional/Owner, 14 Investasi, 23 Absensi dan 21 Akun Host.
+  [Tes akun](accounts.spec.ts) memakai [fixture HTTP](fixtures/accounts-api.mjs).
+  Periksa juga navigasi lintas peran, tema dan logout antartab, fokus keyboard,
+  formulir POST tanpa JavaScript, dua Owner, konfirmasi dari dialog lama,
+  koneksi putus sebelum dan sesudah simpan, serta aplikasi tanpa migrasi atau
+  tanpa kunci server. Dua server memakai kunci tiruan dan nilai kosong secara
+  eksplisit agar Next.js tidak memakai kunci Cloud dari `.env.local`.
+- Dari `web/`, tetapkan `$env:FLOCKTOW_BUILD_DIR='.next-6f'` sebelum `pnpm build`,
+  lalu `pnpm test:accounts`. Kosongkan port 3212, 3213 dan 54321 lebih dulu.
+  Jalankan suite lain bergantian sesuai [panduan](../README.md#tes-tanpa-database-lokal).
+
+### Pemeriksaan dengan layanan asli pada data sintetis
+
+Pengujian tambahan sekali pakai memakai PostgreSQL 16.10, Supabase Auth
+v2.200.0 dan PostgREST v16.8. Alat uji sementara di luar repositori meniru
+penerusan kunci oleh gateway dan memutus jawaban HTTP pada langkah tertentu.
+Semua alamat layanan berada di loopback. Tes ini terpisah dari 282 skenario
+di atas dan tidak memerlukan perubahan pada proyek Cloud.
+
+1. Tiga Host aktif pada dua bisnis, masing-masing punya jadwal dan catatan.
+   Data API hanya mengembalikan profil, shift dan catatan sendiri. Ke-25 tabel
+   dan view lainnya tertutup. RPC pengelolaan akun, absensi dan stok menolak
+   sesi Host. Akses data tertutup sebelum sandi diganti, saat profil nonaktif,
+   saat akun diblokir dan sesudah pencabutan. [Skrip 08](../../supabase/cloud/08_host_access_readonly.sql)
+   memberikan status yang sesuai untuk semua keadaan itu.
+2. Dua sesi Owner menyimpan shift yang sama bersamaan: satu catatan diterima,
+   satu ditolak (`23505`). Shift kedua tersimpan dengan lokasi berbeda.
+   Empat penautan akun serentak pada satu Host menghasilkan satu akun aktif.
+3. Dari browser pada build produksi, pembuatan akun tidak mengambil alih email
+   Owner. Pengulangan setelah respons hilang tidak menggandakan penautan.
+   Reset oleh dua Owner menghasilkan satu sandi sementara dan menutup sesi
+   lama. Saat Auth berubah dan konfirmasi database terputus, Host kehilangan
+   akses sampai pemulihan. Pencabutan menutup data meski penghapusan Auth
+   tertunda. Email bisa digunakan lagi dan jadwal tetap utuh. Pada alur web,
+   seluruh permintaan dengan kunci server menuju Auth Admin.
+
+[Simulasi migrasi dan 872 pemeriksaan pgTAP](../../supabase/README.md#isi-skema-dan-data-uji)
+memakai data sintetis. Pemeriksaan Cloud terbatas pada GET. Proyek lama dan
+kunci server cocok, pendaftaran mandiri nonaktif, 27 objek lama menolak anon,
+`host_accounts` masih 404. [Penerimaan Cloud](../../supabase/cloud/README.md#14-akun-host--tahap-6g2)
+memerlukan pemasangan manual dan bisnis uji terpisah yang disetujui.
+
+### Regresi arsip Tahap 2–5
+
+**54/54 Playwright** serta **872/872 pgTAP** lulus pada putaran akhir
+`python -B -X utf8 scripts/native-supabase.py test --alternate`, memakai build
+`.next-6f`. Suite arsip ini khusus klaster uji sekali pakai, terpisah dari
+suite utama. Runner meneruskan direktori build dan mengosongkan kunci serta
+origin Cloud. Saat layanan terganggu, tes Stok dan Penjualan memilih tombol
+**Coba lagi** berdasarkan peran agar tidak tertukar dengan teks peringatan.
+
+Tujuh skenario visual semula berbeda dari acuan. Build terpisah dari commit
+`1747f5c` (sebelum 6G) menghasilkan perbedaan yang sama. Pada perbandingan
+pertama, 12 tangkapan yang gagal di kedua build identik piksel demi piksel.
+Sesudah layar Riwayat kosong lolos, terlihat pula pergeseran satu piksel pada
+tinggi pilihan kolom CSV di HP. [14 pembanding terpisah](baselines/win32/branding/ui-6f-supabase/)
+mencakup enam potongan Riwayat 390 px, dua CSV 390 px, dua konfirmasi Undo
+1024 px dan empat tampilan Stok 1440/390 px. Semuanya diperiksa dengan build
+sebelum 6G. [Pemilihan gambar](screens.ts) hanya berlaku untuk proyek `supabase`.
+PNG lama tetap utuh, `threshold` dan `maxDiffPixels` tetap nol untuk tampilan
+tersebut. Tepi lengkung Stok 390 px masih bisa berbeda satu tingkat RGB
+antartangkapan pada build lama. Lihat [catatan 6G.1](#hasil-6g1).

@@ -31,14 +31,14 @@ export function LoginForm({ loggedOut, destination, demo }: { loggedOut: boolean
     setBusy(true);
     setError("");
     try {
-      const message = await login(email, password);
-      if (!message) {
+      const { error, host } = await login(email, password);
+      if (!error) {
         notifyTabs();
         const target = menuFrom(window.location.hash) ?? destination ?? "dashboard";
-        window.location.replace(`/${target}?welcome=1`);
+        window.location.replace(host ? "/host" : `/${target}?welcome=1`);
         return;
       }
-      setError(message);
+      setError(error);
     } catch {
       setError("Belum bisa masuk. Periksa koneksi internet dan coba lagi.");
     }

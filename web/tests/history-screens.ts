@@ -18,7 +18,7 @@ export async function emptyHistoryScreens(page: Page, suffix: string) {
   await expect(page.locator("#importPreview")).toContainText(original ? "Tidak ditemukan error validasi." : "Data siap diimpor.");
   await expect(page.locator("#importConfirm")).toBeEnabled();
   await page.mouse.move(0, 0);
-  await expect(page.locator("#importPreview .grid")).toHaveScreenshot(`csv-kolom-${suffix}.png`);
+  await expect(page.locator("#importPreview .grid")).toHaveScreenshot(screenshotName(`csv-kolom-${suffix}`));
   await page.keyboard.press("Escape");
 }
 

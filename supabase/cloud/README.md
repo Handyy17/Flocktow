@@ -1,4 +1,4 @@
-# Tahap 6.0–6E dan Multi-Owner · Supabase Cloud Flocktow
+# Tahap 6.0–6G.2 dan Multi-Owner · Supabase Cloud Flocktow
 
 Development Next.js di localhost dan deployment menggunakan **proyek Cloud
 yang sama** dengan HTML inventaris. Docker, WSL, Supabase lokal dan PostgreSQL
@@ -16,6 +16,11 @@ Pertahankan akses keduanya. Uji 06 khusus bisnis sintetis.
 [Keuangan 6D](#11-pemasukan--pengeluaran--tahap-6d) dan
 [Dashboard 6E](#12-dashboard-dan-rekonsiliasi-laba--tahap-6e)
 menggunakan skema yang sudah ada.
+
+**Langkah berikutnya:** pengguna sudah memasang [6G.1](#13-beberapa-shift-per-host--tahap-6g1).
+Jangan mengulanginya. Cocokkan audit 01, 02 dan 07 setelah pemasangan,
+lalu ikuti [panduan Akun Host 6G.2](#14-akun-host--tahap-6g2). Migrasi akun
+belum dipasang di Cloud.
 
 ## 1. Pemeriksaan yang sudah dilakukan
 
@@ -101,6 +106,14 @@ Pengguna tidak memegang akun utama sehingga independensi logout belum
 terverifikasi. Pertahankan kedua akses, lewati 05 untuk pasangan ini.
 Verifikasi tersebut mendahului penggantian halaman Keuangan dengan React.
 
+**1 Januari 2027.** Pengguna melaporkan `multi_shift` sudah dipasang. Ekspor
+01 yang tersedia masih menunjukkan `host_shifts` tanpa `position` dan `location`.
+Label `audit` menandai versi skrip, bukan versi database. Tunggu hasil baru.
+`pnpm check:cloud` versi 6G.2 mengonfirmasi target lama, Auth aktif,
+pendaftaran mandiri nonaktif dan kunci Auth Admin diterima. 27 objek lama
+menolak anonim (401); `host_accounts` masih 404. Kode keluar 1 sesuai keadaan
+sebelum migrasi akun. Pemeriksaan GET ini tidak membaca isi tabel bisnis.
+
 ## 2. Audit baca-saja di SQL Editor
 
 1. Jalankan seluruh [01_audit_readonly.sql](01_audit_readonly.sql). Hasil JSON
@@ -139,6 +152,8 @@ fungsi/kebijakan yang tidak dikenal secara otomatis.
 | Tahap 6B lengkap | Ajukan 6C hanya bila keempat tabel dan RPC Absensi belum ada |
 | Tahap 6C lengkap | Jika `business_members`, `owner_business()` dan `set_owner_access` belum ada, tinjau [prasyarat Multi-Owner](#9-multi-owner) |
 | Multi-Owner lengkap | Jangan mengulang migrasi. Lanjutkan pengujian dan pemberian akses dengan skrip 05 |
+| `sale_retry` terpasang, `host_shifts` belum memiliki kolom `position` | Tinjau [prasyarat 6G.1](#13-beberapa-shift-per-host--tahap-6g1) |
+| 6G.1 terverifikasi, `host_accounts` dan seluruh fungsi baru belum ada | Tinjau [prasyarat 6G.2](#14-akun-host--tahap-6g2) |
 | Sebagian objek ada, tipe/constraint/RPC berbeda | Susun migrasi tambahan khusus berdasarkan selisih aktual |
 
 Migrasi tambahan yang sudah tersedia:
@@ -154,6 +169,12 @@ Migrasi tambahan yang sudah tersedia:
   — 6C, terverifikasi di Cloud pada audit 27 Desember.
 - [20261227000000_multi_owner.sql](../migrations/20261227000000_multi_owner.sql)
   — Multi-Owner, terverifikasi di Cloud pada audit 27 Desember.
+- [20261227010000_sale_retry.sql](../migrations/20261227010000_sale_retry.sql)
+  — retry Penjualan, terverifikasi di Cloud pada audit 27 Desember.
+- [20270101000000_multi_shift.sql](../migrations/20270101000000_multi_shift.sql)
+  — 6G.1, pengguna sudah memasang; audit ulang masih ditunggu.
+- [20270101010000_host_accounts.sql](../migrations/20270101010000_host_accounts.sql)
+  — 6G.2, membutuhkan 6G.1. **Belum dipasang.**
 
 Transaksi inventaris Tahap 2 di repo identik dengan arsip HTML. Itu tidak
 membuktikan kondisi Cloud; jangan mengulang baseline/`02_bootstrap_owner.sql`
@@ -253,6 +274,9 @@ audit. Jangan menyalin UUID toko/produk atau contoh dari fixture lokal.
 - [x] Audit 01/02 sebelum Multi-Owner: 6C cocok dan 15/15 nilai inventaris sama dengan 6B.
 - [x] Migrasi Multi-Owner terpasang, audit skema sesuai dan 15/15 nilai inventaris identik.
 - [x] `sale_retry` terpasang: hanya `write_sale` berubah, 15/15 nilai inventaris identik dan 27/27 objek menolak anon.
+- [x] Pengguna melaporkan pemasangan 6G.1 dan pengisian kunci server. GET Auth Admin menerima kunci.
+- [ ] Audit sesudah 6G.1: skema sesuai, hasil 02 dan 07 identik sebelum dan sesudahnya.
+- [ ] Pemasangan dan [penerimaan 6G.2](#penerimaan-6g2-dan-audit-08): skema, inventaris, absensi, isolasi Host dan pencabutan.
 - [x] Verifikasi UID Owner utama dan tambahan melalui skrip 04.
 - [x] Pengguna melaporkan data stok sama, seluruh menu terbuka, refresh dan login ulang Owner tambahan berhasil.
 - [ ] Periksa kedua sesi bersamaan: logout satu akun tidak mengakhiri sesi akun lainnya.
@@ -336,8 +360,9 @@ dan Dashboard pada rentang tanggal yang sama.
 ## 8. Absensi Host · Tahap 6C
 
 Lingkup 6C hanya Admin/Owner, dengan hak akses akun Owner yang sudah ada.
-Data host berupa profil kerja, tanpa akun Auth baru. Mode Host dibahas
-terpisah setelah pekerjaan Owner selesai. Tidak ada gaji atau biaya otomatis.
+Data host berupa profil kerja, tanpa akun Auth baru. Mode Host dikerjakan
+bertahap mulai [6G.1](#13-beberapa-shift-per-host--tahap-6g1). Tidak ada gaji
+atau biaya otomatis.
 
 1. Sebelum memasang migrasi, jalankan [audit 01](01_audit_readonly.sql)
    dan [audit 02](02_inventory_readonly.sql).
@@ -347,6 +372,7 @@ terpisah setelah pekerjaan Owner selesai. Tidak ada gaji atau biaya otomatis.
    persetujuan pemilik jalankan [migrasi 6C](../migrations/20261226010000_host_attendance.sql)
    satu kali. Lewati langkah ini jika audit menunjukkan 6C sudah lengkap.
    Tabel `hosts` dan `host_shifts` menyimpan satu profil dan jadwal per host.
+   Sejak 6G.1, satu host dapat memiliki beberapa baris jadwal.
    `host_attendance` merekam shift saat absensi dibuat; `host_attendance_changes`
    mencatat pelaku, waktu server, UUID permintaan dan nilai sebelum/sesudah.
 3. Ulangi 01, 02 dan `pnpm check:cloud`. Target 6C: 26 tabel/view, 14 RPC,
@@ -367,7 +393,7 @@ proyek Cloud tetap perlu diperiksa secara terpisah.
 
 - [ ] Owner B tidak dapat membaca/mengubah profil, jadwal, absensi atau riwayat A.
 - [ ] Buat host terjadwal Jumat 19.00–03.00 WIB. Catat Jumat 19.05 sampai Sabtu 03.00: tepat waktu, 7,92 jam. Ubah jadi 19.06 dengan alasan: terlambat dan ada satu koreksi.
-- [ ] Periksa status Izin, Tidak Hadir, Belum Hadir dan Sedang Bekerja. Selesaikan shift terbuka melalui Koreksi. Tolak tanggal ganda, hari libur, jam masa depan dan jam bertumpang tindih.
+- [ ] Periksa status Izin, Tidak Hadir, Belum Hadir dan Sedang Bekerja. Selesaikan shift terbuka melalui Koreksi. Tolak shift yang sama pada tanggal yang sama, hari libur, jam masa depan dan jam bertumpang tindih.
 - [ ] Ubah jadwal dan nonaktifkan host. Shift lama tetap sama dan bisa dikoreksi. Buka ulang riwayat setelah logout/login.
 - [ ] Ulangi perintah identik dan coba dua sesi dengan versi sama. Pastikan hanya satu efek dan satu audit.
 - [ ] Periksa filter, seluruh halaman CSV, inventaris, pesanan, aset dan biaya setelah transaksi.
@@ -486,7 +512,9 @@ sintetis untuk database sekali pakai. **Jangan menjalankan tes ini di Cloud.**
 
 ### Uji 06 di SQL Editor
 
-Skrip 06 **menulis sementara** dan membatalkan perubahan pada akhir uji.
+Skrip 06 memerlukan [migrasi 6G.1](#13-beberapa-shift-per-host--tahap-6g1)
+dan berhenti dengan pesan yang jelas bila belum terpasang.
+Skrip ini **menulis sementara** dan membatalkan perubahan pada akhir uji.
 Gunakan hanya setelah persetujuan untuk bisnis sintetis. Akun Auth serta
 bisnis yang dibuat melalui 03 tetap ada. Jangan gunakan UID bisnis pemilik.
 
@@ -502,8 +530,9 @@ bisnis yang dibuat melalui 03 tetap ada. Jangan gunakan UID bisnis pemilik.
    di SQL Editor, isi `utama` dan `tambahan` dengan UID uji dalam tanda petik.
    Jalankan seluruh skrip. Skrip memeriksa bisnis, menjalankan RPC dengan
    peran `authenticated`, memeriksa penjualan dan stok,
-   biaya Rp100.000, aset Rp3.750, absensi lintas tengah malam, koreksi, pelaku
-   audit dan pembatalan pesanan. Hasil: `UJI_OWNER_AKTIF_OK`.
+   biaya Rp100.000, aset Rp3.750, dua shift sehari termasuk yang lintas
+   tengah malam, penolakan shift bertumpuk, koreksi, pelaku audit dan
+   pembatalan pesanan. Hasil: `UJI_OWNER_AKTIF_OK`.
    Keanggotaan aktif tidak diubah dan pencabutan tidak diuji pada pasangan ini.
 3. Ulangi 04 dan cocokkan status dengan langkah 1. Jika gagal, hentikan dan
    simpan hanya pesan yang sudah dibersihkan dari UID dan data pribadi.
@@ -596,3 +625,201 @@ belum memverifikasi pembacaan dengan sesi Owner.
 lain. Periksa pembaruan setelah transaksi, koreksi retur, impor dan Undo.
 Uji penolakan data lintas bisnis serta pencabutan hanya pada akun uji.
 Jangan mengubah akses kedua Owner bisnis pemilik.
+
+## 13. Beberapa shift per Host · Tahap 6G.1
+
+Satu host dapat memiliki maksimal 21 shift dalam jadwal mingguannya. Tiap
+shift mempunyai hari, jam dan lokasi sendiri (**Studio** atau **Rumah**) dan
+dicatat sebagai absensi terpisah. Akun Host, QR dan check-in mandiri menyusul
+pada [tahap 6G berikutnya](../../FLOCKTOW_HANDOFF.md#tahap-6g--mode-host).
+
+[Migrasi 6G.1](../migrations/20270101000000_multi_shift.sql) mengubah tiga hal:
+
+- `host_shifts` mendapat kolom `position` dan `location`. Jadwal yang sudah
+  ada menjadi Shift 1 dengan lokasi **Studio**.
+- `host_attendance` mendapat kolom `location`. Batas satu catatan per host
+  per tanggal menjadi satu catatan per shift per tanggal. Catatan lama
+  dibiarkan tanpa lokasi karena informasinya memang belum pernah dicatat.
+- `flocktow_save_attendance(uuid,jsonb)` menerima daftar shift, menolak shift
+  yang bertumpuk dan menyalin lokasi shift ke catatan absensi.
+
+Jam, status, versi dan riwayat koreksi yang sudah tersimpan tidak diubah.
+
+### Pemasangan 6G.1 satu kali
+
+**Pada proyek lama, langsung ke langkah 5.** Pengguna sudah memasang 6G.1.
+Urutan di bawah mencatat pemasangan satu kali. Development
+lokal memakai database yang sama, jadi urutan ini juga berlaku untuk `pnpm dev`.
+
+| Keadaan | Akibat |
+|---|---|
+| Migrasi terpasang, kode lama masih berjalan | Absensi Host tetap terbuka, tetapi simpan host dan absensi ditolak |
+| Kode 6G.1 berjalan, migrasi belum terpasang | Absensi Host gagal dimuat dan notifikasi keterlambatan berisi **Data belum tersedia**. Menu lain tetap bekerja |
+
+1. Minta semua Owner berhenti mengubah jadwal dan absensi sementara. Siapkan
+   cadangan, lalu jalankan [01](01_audit_readonly.sql), [02](02_inventory_readonly.sql)
+   dan [07](07_attendance_readonly.sql). Simpan ketiga hasilnya di luar Git.
+   Skrip 07 menghitung sidik data absensi tanpa menampilkan nama atau UUID.
+2. Pada hasil 01, cari `rpc` → `flocktow_save_attendance` → `definition_lf`:
+   - `3342a77dfb7c22379727d13401046440`: sesuai audit Multi-Owner, lanjut ke langkah 3.
+   - `d8e3b02b198e3772aaf51e6ce89db7e5`: 6G.1 sudah terpasang, lewati langkah 3.
+   - Nilai lain atau fungsi hilang: hentikan dan tinjau perbedaannya.
+3. Setelah persetujuan pemilik, jalankan **hanya**
+   [20270101000000_multi_shift.sql](../migrations/20270101000000_multi_shift.sql)
+   utuh satu kali di SQL Editor. Semua perubahan berada dalam satu transaksi,
+   jadi bila muncul galat tidak ada yang berubah. Galat `lock timeout` berarti
+   tabel sedang dipakai: tunggu sebentar, lalu jalankan lagi. Untuk galat lain,
+   simpan pesannya dan ulangi audit 01. Jangan menjalankan potongan skrip.
+4. Jalankan kode aplikasi 6G.1.
+5. Sebelum mengubah jadwal atau absensi, ulangi 01, 02, 07 dan
+   `pnpm check:cloud` dari `web/`. Cocokkan dengan tabel di bawah. Hasil 02
+   dan 07 harus identik dengan langkah 1, dan 27/27 objek lama menolak anon.
+   Versi 6G.2 juga mencari `host_accounts`, yang masih 404 pada tahap ini.
+6. Buka **Absensi Host → Kelola Host**. Jadwal lama tampil sebagai Shift 1
+   dengan lokasi **Studio**. Ubah ke **Rumah** untuk host yang bekerja dari rumah.
+
+| Audit 01 | Sebelum | Sesudah |
+|---|---:|---:|
+| Tabel dan view | 27 | 27 |
+| Tabel dengan RLS | 22 | 22 |
+| Policy | 23 | 23 |
+| RPC publik | 14 | 14 |
+| Fungsi privat | 4 | 4 |
+| Trigger | 2 | 2 |
+| Kolom | 274 | **277** |
+| Constraint | 156 | **159** |
+| Indeks | 62 | 62 |
+
+Dari seluruh `definition_lf`, hanya milik `flocktow_save_attendance` yang
+berubah, yaitu ke nilai kedua pada langkah 2. Izin setiap fungsi tetap.
+
+Angka ini berasal dari simulasi upgrade di PostgreSQL 17.5 dalam memori.
+Data absensi dibuat lewat fungsi lama, lalu migrasi dipasang: semua baris lama
+pada keempat tabel Absensi, hasil 07 dan 15 nilai audit 02 identik. Pemasangan
+kedua dan definisi fungsi yang sudah berubah ditolak tanpa mengubah data.
+Simulasi memakai satu koneksi. Pengujian terpisah sesudah 6G.2 di PostgreSQL
+16.10 sekali pakai memakai dua sesi Owner melalui PostgREST. Kedua sesi
+mencatat shift yang sama bersamaan. Satu berhasil, satu ditolak (`23505`),
+dan shift kedua pada hari itu tetap bisa dicatat.
+
+### Penerimaan 6G.1
+
+- [ ] Audit 01 sesuai tabel di atas. Hasil 02 dan 07 identik sebelum dan sesudah pemasangan.
+- [ ] Jadwal dan riwayat absensi lama tampil sama, termasuk jam shift pada catatan sebelum jadwal diubah.
+
+Pemeriksaan berikut **hanya di bisnis uji terpisah yang disetujui**:
+
+- [ ] Buat host dengan dua shift pada hari yang sama, satu Studio dan satu Rumah. Catat keduanya: ada dua catatan dengan jam dan lokasi masing-masing. Catatan kedua untuk shift yang sama tidak bisa dipilih.
+- [ ] Simpan dua shift yang bertumpuk, lalu coba Minggu 22.00–03.00 bersama Senin 02.00–06.00. Keduanya ditolak dan jadwal sebelumnya tetap.
+- [ ] Buka **Catat Absensi** pada dua profil browser untuk shift yang sama, lalu simpan keduanya. Hanya satu catatan tersimpan.
+- [ ] [Skrip 06](#uji-06-di-sql-editor) menghasilkan `UJI_OWNER_AKTIF_OK` atau `UJI_OWNER_TRANSAKSI_OK`.
+
+## 14. Akun Host · Tahap 6G.2
+
+Owner membuat akun, mengatur ulang kata sandi dan mencabut akses di
+**Absensi Host → Kelola Host → Daftar Host → Akun**. Host masuk dari `/login`
+dan melihat jadwal sendiri di `/host`. [Panduan penggunaan](../../web/README.md#akun-host--tahap-6g2).
+Jangan menambahkan Host sebagai Owner, menjalankan skrip 05 untuk Host atau
+mengubah tabel `auth` secara manual. Migrasi tidak membuat akun Auth.
+
+### Sebelum pemasangan
+
+1. Pastikan proyek sama dengan HTML inventaris, siapkan cadangan dan hentikan
+   sementara perubahan stok, absensi dan akses. Jalankan versi terkini dari
+   [01](01_audit_readonly.sql), [02](02_inventory_readonly.sql) dan
+   [07](07_attendance_readonly.sql) di SQL Editor. Simpan hasil di luar Git.
+   Cocokkan dengan [penerimaan 6G.1](#penerimaan-6g1) sebelum melanjutkan.
+   Periksa `host_shifts.position`, `host_shifts.location` dan `host_attendance.location`.
+   Jika ada perubahan data yang belum bisa dijelaskan, hentikan dulu.
+2. Pada audit 01, hitung entri dengan `present=true` untuk objek dan fungsi.
+   Cocokkan kolom **6G.1** di bawah. Tabel `host_accounts`, keempat RPC Host dan
+   dua fungsi privat baru harus belum ada. Bila semuanya sudah ada, periksa
+   kolom **6G.2** dan lewati pemasangan. Bila hanya sebagian, hentikan untuk ditinjau.
+3. Periksa `definition_lf` untuk tiga fungsi sebelum migrasi:
+   - `public.flocktow_save_attendance(uuid,jsonb)` → `d8e3b02b198e3772aaf51e6ce89db7e5`
+   - `flocktow_private.owner_business()` → `1c2a0a7a9f209bde17e67369d6926a28`
+   - `flocktow_private.set_owner_access(uuid,uuid,text)` → `1bf011fbe83c47df144a9fa6105899e2`
+4. Pastikan pendaftaran mandiri tetap nonaktif. Simpan `SUPABASE_SECRET_KEY`
+   berformat `sb_secret_…` dari proyek ini di `web/.env.local` dan mulai ulang
+   server setelah mengubah nilai. Jangan menaruhnya di HTML, Git, chat atau
+   variabel `NEXT_PUBLIC_`. Kunci ini berkewenangan tinggi. Aplikasi hanya
+   memakainya di server untuk Auth Admin. Semua kueri database memakai sesi
+   pengguna. `pnpm check:cloud` memeriksa kunci dengan GET Auth Admin ke UID
+   nol (`404 user_not_found`); tidak ada daftar pengguna yang diminta.
+
+### Pemasangan 6G.2 satu kali
+
+1. Setelah audit sesuai dan ada persetujuan, pengguna menjalankan **hanya**
+   [20270101010000_host_accounts.sql](../migrations/20270101010000_host_accounts.sql)
+   **utuh, sekali** di SQL Editor. Skrip memeriksa ketiga definisi, akses ke
+   `auth.users`, `auth.sessions` dan `auth.jwt()`. Semua perubahan berada
+   dalam satu transaksi. Jika gagal, catat galat dan periksa 01 kembali. Jangan
+   memotong skrip, melonggarkan RLS atau menambah grant ke skema `auth`.
+2. **Sebelum membuat akun atau mengubah data**, ulangi 01, 02 dan 07. Cocokkan
+   01 dengan tabel berikut; hasil 02 dan 07 harus identik dengan hasil tepat
+   sebelum pemasangan. Setelah akun dibuat, 07 akan mencatat audit tambahan.
+3. Jalankan `pnpm check:cloud` dari `web/`. Target: Auth dan kunci diterima,
+   pendaftaran mandiri nonaktif, 28/28 objek menolak anonim (`42501`), kode
+   keluar 0. Jika `host_accounts` masih 404, periksa 01 dan cache skema API.
+   Jangan memasang migrasi kedua kali.
+
+| Audit 01 · hasil simulasi PostgreSQL 17.5 | 6G.1 | 6G.2 |
+|---|---:|---:|
+| Tabel dan view | 27 | 28 |
+| Tabel dengan RLS | 22 | 23 |
+| Policy | 23 | 26 |
+| RPC publik | 14 | 18 |
+| Fungsi privat | 4 | 6 |
+| Trigger | 2 | 2 |
+| Kolom | 277 | 287 |
+| Constraint | 159 | 165 |
+| Indeks | 62 | 64 |
+
+| `definition_lf` baru atau berubah | Setelah 6G.2 |
+|---|---|
+| `public.flocktow_host_profile()` | `b0d1427e69c25d153392b214cf462e3e` |
+| `public.flocktow_host_accounts(uuid)` | `b237cc20948e72cf6875ab7df9de4b42` |
+| `public.flocktow_host_leftover(uuid,text)` | `9b41cbb6e84a9efec9a0f61ed248dd10` |
+| `public.flocktow_save_host_account(uuid,jsonb)` | `1d93e19656e1554d396add1a5dd667eb` |
+| `flocktow_private.host_account()` | `22eee251c42907f7204021ccbc519099` |
+| `flocktow_private.password_mark(text)` | `a6c548bf5a89e9a4a9bd894db072236f` |
+| `flocktow_private.set_owner_access(uuid,uuid,text)` | `188d48637dd1b0f20da4c6f738d50f9b` |
+
+Tabel `host_accounts` harus ber-RLS tanpa policy, tanpa SELECT atau tulis
+langsung bagi `anon` dan `authenticated`. Tiga policy `host_read_self` hanya
+memberi SELECT untuk baris sendiri di `hosts`, `host_shifts` dan `host_attendance`.
+RPC publik memakai `security_definer=true`, `search_path` kosong dan menolak
+anon. Hanya `set_owner_access` yang berubah dari fungsi lama; aksesnya tetap
+khusus administrator. `password_mark` tidak dapat dipanggil pengguna.
+
+### Penerimaan 6G.2 dan audit 08
+
+**Hanya di bisnis sintetis terpisah yang disetujui.** Gunakan profil browser
+berbeda untuk Owner dan Host. Siapkan dua Host dengan jadwal berbeda serta
+catatan absensi masing-masing. Buka [08_host_access_readonly.sql](08_host_access_readonly.sql)
+di SQL Editor, ganti `null` pada `akun uuid := null;` dengan UID Auth Host uji
+dalam tanda petik tunggal. Ambil UID dari **Authentication → Users** sesudah
+pembuatan akun di dashboard Flocktow. Simpan UID di luar Git untuk memeriksa
+pencabutan. Jalankan skrip utuh pada setiap langkah. Bagikan hanya kode hasil.
+
+| Langkah Owner atau Host | `status_host` yang diharapkan |
+|---|---|
+| Owner membuat akun, Host belum masuk | `TANPA_SESI_OK` |
+| Host masuk memakai sandi sementara; belum ada jadwal | `WAJIB_GANTI_SANDI_OK` |
+| Host mengganti sandi; hanya jadwal sendiri terlihat | `HOST_PRIBADI_OK` |
+| Owner menonaktifkan profil saat Host masih masuk | `HOST_NONAKTIF_OK` |
+| Owner mengaktifkan lagi lalu mereset; sebelum login berikutnya | `TANPA_SESI_OK` |
+| Host masuk dengan sandi sementara baru, lalu menggantinya | `WAJIB_GANTI_SANDI_OK`, lalu `HOST_PRIBADI_OK` |
+| Owner mencabut akses; gunakan UID lama | `AKSES_DICABUT_OK` |
+
+08 menjalankan transaksi baca-saja dengan peran `authenticated` dan klaim dari
+sesi terbaru, lalu memeriksa lagi tanpa ID sesi. Cek juga bahwa menu Owner
+mengarahkan Host ke `/host`, login lama gagal sesudah reset, Host kedua
+tetap terpisah, dan pencabutan tidak menghapus riwayat. Uji akses langsung
+Data API hanya dengan sesi Host uji. Jangan membagikan token atau kata sandi.
+
+`ISI_UID_HOST_UJI` dan `AKUN_HOST_TIDAK_DITEMUKAN` meminta pemeriksaan UID.
+`RESET_TERTUNDA_OK` berarti data tertutup saat reset terputus; periksa lagi
+setelah satu menit dan ulangi reset jika perlu. `AUTH_DITUTUP_OK` menunjukkan
+akun Auth diblokir atau dihapus. Bila muncul `ISOLASI_GAGAL`, `PERIKSA_IZIN_SELECT`,
+galat SQL atau status tak terduga, hentikan penerimaan dan tinjau audit 01.

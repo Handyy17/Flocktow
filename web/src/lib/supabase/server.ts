@@ -4,7 +4,16 @@ import { cookies } from "next/headers";
 import type { configuration } from "./config";
 import type { Database } from "./database.types";
 
-type Connection = Extract<ReturnType<typeof configuration>, { mode: "supabase" }>;
+export type Connection = Extract<ReturnType<typeof configuration>, { mode: "supabase" }>;
+
+// Private requests are never cached or redirected, and always end.
+export const transport: typeof fetch = (input, init) => {
+  const timeout = AbortSignal.timeout(12_000);
+  return fetch(input, {
+    ...init, cache: "no-store", redirect: "error",
+    signal: init?.signal ? AbortSignal.any([timeout, init.signal]) : timeout,
+  });
+};
 
 // Only RSC, Proxy, Route Handlers and Server Actions access Supabase. The
 // original HTML previews must not be able to read access or refresh tokens.
@@ -16,15 +25,7 @@ export function sessionClient(config: Connection, methods: CookieMethodsServer) 
       name: config.cookie, path: "/", httpOnly: true, sameSite: "lax",
       secure: config.appOrigin?.startsWith("https:") ?? false,
     },
-    global: {
-      fetch(input, init) {
-        const timeout = AbortSignal.timeout(12_000);
-        return fetch(input, {
-          ...init, cache: "no-store", redirect: "error",
-          signal: init?.signal ? AbortSignal.any([timeout, init.signal]) : timeout,
-        });
-      },
-    },
+    global: { fetch: transport },
   });
 }
 

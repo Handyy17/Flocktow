@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
-import { currentSession } from "@/features/auth/session";
+import { currentSession, home } from "@/features/auth/session";
 
 export default async function Home() {
-  redirect((await currentSession()) ? "/dashboard" : "/login");
+  const session = await currentSession();
+  redirect(session ? home(session) : "/login");
 }

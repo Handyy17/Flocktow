@@ -27,25 +27,37 @@ if (settings.mode !== "supabase" || settings.target !== "cloud") {
       "operating_expenses", "operating_expense_changes", "operating_expense_entries",
       "assets", "asset_changes",
       "hosts", "host_shifts", "host_attendance", "host_attendance_changes",
-      "business_members",
+      "business_members", "host_accounts",
     ];
-    async function check(path) {
+    async function check(path, apikey = settings.key) {
       try {
         const response = await fetch(`${settings.url}${path}`, {
-          method: "GET", headers: { apikey: settings.key },
+          method: "GET", headers: { apikey },
           signal: AbortSignal.timeout(15_000), redirect: "error", cache: "no-store",
         });
         // Never print response bodies, project keys, URLs or error descriptions.
         const body = await response.json().catch(() => null);
-        return { status: response.status, code: body?.code };
+        return { status: response.status, code: body?.error_code ?? body?.code, signupDisabled: body?.disable_signup === true };
       } catch { return { status: 0 }; }
     }
-    const [auth, ...results] = await Promise.all([
+    // A nil UUID cannot identify a login created by Auth. Never list users,
+    // follow redirects, send this key to PostgREST or print response contents.
+    const secret = process.env.SUPABASE_SECRET_KEY?.trim();
+    const [auth, admin, ...results] = await Promise.all([
       check("/auth/v1/settings"),
+      secret && /^sb_secret_[\w-]+$/.test(secret)
+        ? check("/auth/v1/admin/users/00000000-0000-0000-0000-000000000000", secret) : null,
       ...tables.map(table => check(`/rest/v1/${table}?select=*&limit=0`)),
     ]);
     console.log(`Auth dapat dihubungi: ${auth.status === 200 ? "ya" : `belum (HTTP ${auth.status || "koneksi gagal"})`}.`);
     if (auth.status !== 200) process.exitCode = 1;
+    if (auth.status === 200) {
+      console.log(`Pendaftaran mandiri dinonaktifkan: ${auth.signupDisabled ? "ya" : "periksa pengaturan Auth"}.`);
+      if (!auth.signupDisabled) process.exitCode = 1;
+    }
+    const valid = admin?.status === 404 && admin.code === "user_not_found";
+    console.log(`Kunci server Auth Admin: ${valid ? "diterima" : !admin ? "belum diisi atau format tidak sesuai" : `belum terverifikasi (HTTP ${admin.status || "koneksi gagal"})`}.`);
+    if (!valid) process.exitCode = 1;
     const report = tables.map((table, index) => {
       const result = results[index];
       const denied = [401, 403].includes(result.status) && result.code === "42501";
@@ -58,7 +70,7 @@ if (settings.mode !== "supabase" || settings.target !== "cloud") {
       };
     });
     console.table(report);
-    console.log("Hanya GET dengan limit=0. Penolakan anon tidak membuktikan isolasi Owner atau kelengkapan skema.");
+    console.log("Hanya GET. Data API memakai limit=0. Penolakan anon belum membuktikan isolasi Owner dan Host atau kelengkapan skema.");
     console.log("Lanjutkan audit SQL baca-saja di supabase/cloud/01_audit_readonly.sql; tidak ada migrasi dijalankan.");
   }
 }

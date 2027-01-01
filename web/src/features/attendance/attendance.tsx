@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { businessChanged } from "@/components/business-refresh";
 import type { SidebarData } from "@/features/dashboard/report";
 import { useRouter } from "next/navigation";
@@ -14,11 +14,13 @@ import { notify } from "@/lib/notifications";
 import { getRange } from "@/features/dashboard/model";
 import { downloadCsv } from "@/lib/csv";
 import { dateFmt, number, today } from "@/lib/format";
+import { AccountDialog } from "./account";
 import { saveAttendance } from "./actions";
 import { HostForm, RecordForm } from "./forms";
 import { HostTable } from "./host-table";
-import { attendanceCommand, attendanceCsv, filterRecords, statuses, summary, type Attendance, type AttendanceData, type Host } from "./model";
+import { attendanceCommand, attendanceCsv, filterRecords, shiftsOn, statuses, summary, type Attendance, type AttendanceData, type Host, type Shift } from "./model";
 import { fitsShift, hhmm, isLate, weekday, weekOf, workHours } from "./time";
+import { useServerTime } from "./use-server-time";
 
 export function AttendanceNotice({ message }: { message: string }) {
   const router = useRouter();
@@ -30,7 +32,9 @@ export function AttendanceNotice({ message }: { message: string }) {
   </section></Shell>;
 }
 
-type Selection = { kind: "host"; host?: Host } | { kind: "entry"; hosts: Host[]; record?: Attendance };
+// The record form keeps the schedule and entries it was opened with. A change
+// from another tab is rejected on save instead of silently moving to another shift.
+type Selection = { kind: "host"; host?: Host } | { kind: "account"; host: Host } | { kind: "entry"; hosts: Host[]; records: Attendance[]; record?: Attendance };
 const initial = { hostId: "", status: "" };
 const badge = { "Belum Hadir": "warn", "Sedang Bekerja": "success", Selesai: "success", Izin: "neutral", "Tidak Hadir": "danger" };
 
@@ -39,9 +43,12 @@ function WeeklySchedule({ hosts, day }: { hosts: Host[]; day: string }) {
   const columns: Column<Host>[] = [
     { label: "Host", value: h => h.name, render: h => <b>{h.name}</b> },
     ...week.map((d, i): Column<Host> => {
-      const shift = (h: Host) => h.days.includes(i + 1) ? `${h.shiftStart}–${h.shiftEnd}` : "—";
-      return { label: `${d.slice(8)}/${d.slice(5, 7)}`, value: shift,
-        render: h => <span className="badge neutral">{shift(h)}</span> };
+      const hours = (s: Shift) => `${s.shiftStart}–${s.shiftEnd}${s.location === "Rumah" ? " · Rumah" : ""}`;
+      const shifts = (h: Host) => h.shifts.some(s => s.days.includes(i + 1)) ? shiftsOn(h, i + 1).map(hours) : ["—"];
+      return { label: `${d.slice(8)}/${d.slice(5, 7)}`, value: h => shifts(h).join(", "), render: h => {
+        const badges = shifts(h).map(text => <span className="badge neutral" key={text}>{text}</span>);
+        return badges.length > 1 ? <div style={{ display: "grid", gap: 4, justifyItems: "start" }}>{badges}</div> : badges;
+      } };
     }),
   ];
   return <section className="card panel" style={{ marginBottom: 16 }}>
@@ -53,7 +60,7 @@ function WeeklySchedule({ hosts, day }: { hosts: Host[]; day: string }) {
 
 export function AttendancePage({ businessId, hosts, records, serverTime, sidebar }: AttendanceData & { sidebar?: SidebarData }) {
   const { custom, period } = useWorkspace();
-  const [now, setNow] = useState(serverTime);
+  const now = useServerTime(serverTime);
   const day = today(new Date(now));
   const [filters, setFilters] = useState(initial);
   const [position, setPosition] = useState({ range: "", index: 1 });
@@ -71,19 +78,6 @@ export function AttendancePage({ businessId, hosts, records, serverTime, sidebar
   const filter = (next: typeof filters) => { go(1); setFilters(next); };
   const reset = () => filter(initial);
 
-  useEffect(() => {
-    // Use elapsed time since the last server render. A device's wall clock
-    // must not move a business date or alter an open shift's duration.
-    const start = performance.now();
-    const tick = () => setNow(serverTime + performance.now() - start);
-    const first = requestAnimationFrame(tick);
-    const timer = window.setInterval(tick, 30_000);
-    return () => {
-      cancelAnimationFrame(first);
-      window.clearInterval(timer);
-    };
-  }, [serverTime]);
-
   const open = (value?: Selection) => { if (!locked.current) setSelection(value); };
   const close = () => open();
   const manage = () => open({ kind: "host" });
@@ -97,10 +91,10 @@ export function AttendancePage({ businessId, hosts, records, serverTime, sidebar
     const cmd = parsed.data;
     if ("checkIn" in cmd) {
       if (selection?.kind !== "entry") return;
-      const shift = cmd.kind === "record" ? selection.hosts.find(h => h.id === cmd.hostId) : selection.record;
       const date = cmd.kind === "record" ? cmd.date : selection.record?.date;
+      const shift = cmd.kind === "correct" ? selection.record : selection.hosts.find(h => h.id === cmd.hostId)?.shifts
+        .find(s => s.shiftStart === cmd.shiftStart && s.days.includes(weekday(cmd.date)));
       if (!shift || !date) return notify.error("Data absensi berubah. Muat ulang sebelum menyimpan.");
-      if ("days" in shift && !shift.days.includes(weekday(date))) return notify.error("Host tidak terjadwal pada tanggal ini.");
       if (!fitsShift(date, shift, cmd)) return notify.error("Jam kehadiran tidak sesuai tanggal shift.");
     }
     locked.current = true;
@@ -118,7 +112,8 @@ export function AttendancePage({ businessId, hosts, records, serverTime, sidebar
   const columns: Column<Attendance>[] = [
     { label: "Nama Host", value: a => names.get(a.hostId)! },
     { label: "Tanggal", value: a => a.date, render: a => dateFmt(a.date) },
-    { label: "Shift", value: a => `${a.shiftStart}–${a.shiftEnd}` },
+    { label: "Shift", value: a => `${a.shiftStart}–${a.shiftEnd}`, render: a =>
+      <>{`${a.shiftStart}–${a.shiftEnd}`}{a.location === "Rumah" && <>{" "}<span className="badge neutral">Rumah</span></>}</> },
     { label: "Check-in", value: a => hhmm(a.checkIn) },
     { label: "Check-out", value: a => hhmm(a.checkOut) },
     { label: "Durasi", right: true, value: a => workHours(a, now), render: a => `${workHours(a, now).toFixed(2)} jam` },
@@ -126,20 +121,21 @@ export function AttendancePage({ businessId, hosts, records, serverTime, sidebar
       ? <span className="badge warn">Terlambat</span> : <span className="badge success">Tepat waktu</span> },
     { label: "Status", value: a => a.status, render: a => <span className={`badge ${badge[a.status]}`}>{a.status}</span> },
     { label: "Aksi", value: () => "", render: a =>
-      <button className="action" disabled={busy} onClick={() => open({ kind: "entry", hosts, record: a })}><Icon name="edit" size={13} /> Koreksi</button> },
+      <button className="action" disabled={busy} onClick={() => open({ kind: "entry", hosts, records, record: a })}><Icon name="edit" size={13} /> Koreksi</button> },
   ];
   return <>
     <Shell sidebar={sidebar} attendance={{ add: manage, disabled: busy, late: metrics.late }}>
       <div className="between wrap" style={{ marginBottom: 17 }}>
         <div className="tabbar"><button type="button" className="active" aria-current="page" onClick={reset}>Dashboard Admin</button></div>
-        <button className="btn primary" disabled={busy || !active.length} onClick={() => open({ kind: "entry", hosts: active })}>
+        <button className="btn primary" disabled={busy || !active.length} onClick={() => open({ kind: "entry", hosts: active, records })}>
           <Icon name="plus" size={15} /> Catat Absensi
         </button>
       </div>
       <div className="grid kpis">
-        <Kpi title="Host Terjadwal" value={number(metrics.scheduled)} foot="Shift terjadwal hari ini" icon="users" color="lime" />
+        <Kpi title="Host Terjadwal" value={number(metrics.scheduled)} icon="users" color="lime"
+          foot={metrics.shifts > metrics.scheduled ? `${number(metrics.shifts)} shift terjadwal hari ini` : "Shift terjadwal hari ini"} />
         <Kpi title="Sedang Bekerja" value={number(metrics.working)} foot="Sudah check-in, belum check-out" icon="clock" color="green" />
-        <Kpi title="Host Terlambat" value={number(metrics.late)} foot="Toleransi keterlambatan 5 menit" icon="activity" color="amber" />
+        <Kpi title="Host Terlambat" value={number(metrics.lateHosts)} foot="Toleransi keterlambatan 5 menit" icon="activity" color="amber" />
         <Kpi title="Total Jam Kerja" value={`${metrics.hours.toFixed(1)} jam`} foot="Akumulasi catatan hasil filter" icon="calendar-check" color="purple" />
       </div>
       <section className="card panel" style={{ marginBottom: 16 }}>
@@ -165,7 +161,8 @@ export function AttendancePage({ businessId, hosts, records, serverTime, sidebar
       <div className="note-box">Jam kerja mengikuti WIB. Shift malam dihitung pada tanggal mulai. Koreksi absensi menyimpan alasan dan riwayat perubahan.</div>
     </Shell>
     {selection?.kind === "host" && <HostForm key={selection.host?.id ?? "new"} host={selection.host} hosts={hosts} busy={busy} save={save} close={close}
-      edit={host => open({ kind: "host", host })} />}
-    {selection?.kind === "entry" && <RecordForm businessId={businessId} hosts={selection.hosts} record={selection.record} day={day} busy={busy} close={close} save={save} />}
+      edit={host => open({ kind: "host", host })} account={host => open({ kind: "account", host })} />}
+    {selection?.kind === "account" && <AccountDialog businessId={businessId} host={selection.host} close={manage} />}
+    {selection?.kind === "entry" && <RecordForm businessId={businessId} hosts={selection.hosts} records={selection.records} record={selection.record} day={day} busy={busy} close={close} save={save} />}
   </>;
 }

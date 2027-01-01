@@ -1,4 +1,4 @@
-# Flocktow · Supabase Cloud · Tahap 6F
+# Flocktow · Supabase Cloud · Tahap 6G.2
 
 Next.js 16 App Router dan TypeScript strict. Development dan deployment
 menggunakan **proyek Supabase Cloud yang sudah dipakai HTML inventaris**.
@@ -11,8 +11,13 @@ React di mode Supabase. Skema hingga [Multi-Owner](#multi-owner) dan
 perbaikan retry Penjualan sudah terpasang dan diaudit di Cloud. Dashboard
 dan laba sidebar tujuh menu Owner mengikuti bisnis aktif. **Marketing
 Campaign dan Ringkasan Marketing tetap menampilkan data contoh per akun
-di browser.** Integrasi Marketing dan Mode Host ditunda. Lihat
+di browser.** Integrasi Marketing ditunda. Lihat
 [login dan bahasa antarmuka 6F](#login-dan-bahasa-antarmuka--tahap-6f).
+
+Pengguna sudah memasang migrasi [beberapa shift per Host (6G.1)](#beberapa-shift-per-host--tahap-6g1).
+Audit setelah pemasangan masih ditunggu. [Akun Host (6G.2)](#akun-host--tahap-6g2)
+memerlukan [migrasi berikutnya](../supabase/cloud/README.md#14-akun-host--tahap-6g2),
+yang belum dipasang di Cloud. Selama menunggu, Owner tetap bisa memakai Absensi.
 
 ## Menjalankan
 
@@ -24,12 +29,15 @@ Pada instalasi baru salin `.env.example` ke `.env.local`, lalu isi:
 FLOCKTOW_MODE=supabase
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+SUPABASE_SECRET_KEY=
 FLOCKTOW_APP_URL=
 FLOCKTOW_LOGO_FILE=IMG_1067.PNG
 ```
 
-Gunakan **publishable key** dari Supabase Dashboard, bukan secret,
-`service_role` atau legacy JWT. Tidak perlu mengganti key di HTML lama.
+Isi `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` dengan **publishable key**. Untuk
+mengelola akun Host, isi `SUPABASE_SECRET_KEY` dengan kunci `sb_secret_…` dari
+proyek yang sama. Simpan hanya di server, tanpa awalan `NEXT_PUBLIC_`. Jangan
+gunakan `service_role` atau legacy JWT. Tidak perlu mengganti key di HTML lama.
 URL diterima dalam bentuk `https://<project-ref>.supabase.co`, tanpa path,
 query atau kredensial. Key dan password tidak dimasukkan ke Git.
 
@@ -40,8 +48,10 @@ pnpm dev
 ```
 
 Buka `http://127.0.0.1:3000/login?next=stok`. Gunakan akun Owner melalui
-form login. `check:cloud` hanya memeriksa Auth dan akses anon, tanpa login
-atau perubahan data; status skema yang belum tersedia menghasilkan exit 1.
+form login. `check:cloud` hanya mengirim GET: pengaturan Auth, verifikasi
+kunci server pada UID kosong dan uji akses anonim ke 28 objek dengan `limit=0`.
+Perintah keluar dengan kode 1 bila pendaftaran mandiri masih aktif, kunci
+belum terverifikasi, akses anonim terbuka atau skema belum tersedia.
 Ikuti [audit dan upgrade Cloud](../supabase/cloud/README.md) sebelum
 menggunakan Penjualan/Import pada bisnis asli. Pengujian transaksi memakai
 akun dan bisnis sintetis terpisah di proyek yang sama.
@@ -58,7 +68,7 @@ Jika `.next` sedang dipakai server interaktif, gunakan build terpisah.
 Contoh PowerShell dari `web/`:
 
 ```powershell
-$env:FLOCKTOW_BUILD_DIR = '.next-6e'
+$env:FLOCKTOW_BUILD_DIR = '.next-6f'
 pnpm.cmd build
 pnpm.cmd exec next start --hostname 127.0.0.1 --port 3003
 ```
@@ -102,13 +112,15 @@ permintaan gambar eksternal tidak diperlukan.
 Saat deployment, isi origin HTTPS **persis**, misalnya
 `https://flocktow.vercel.app`. Host lain ditolak; tidak ada wildcard
 `*.vercel.app` atau kepercayaan pada `X-Forwarded-Host` dari pemanggil.
-Atur variabel URL/key yang sama di lingkungan deployment. Preview Vercel
+Atur URL, publishable key dan `SUPABASE_SECRET_KEY` di lingkungan deployment
+yang diizinkan. Jangan teruskan secret ke build pratinjau yang tidak tepercaya. Preview Vercel
 memerlukan origin preview sendiri. Cookie sesi Cloud terpisah per project
 ref, HttpOnly/SameSite=Lax dan Secure untuk aplikasi HTTPS. Impor dan logout
 memeriksa origin yang sama pada HTTP lokal maupun HTTPS.
 
-Login saat ini memakai email/password; tidak ada alur OAuth/reset password
-yang ditambahkan pada tahap ini. Selaraskan Site URL/redirect Supabase bila
+Login memakai email dan kata sandi. Owner dapat mengatur ulang sandi Host
+di dashboard. OAuth dan pemulihan lewat email belum tersedia.
+Selaraskan Site URL/redirect Supabase bila
 alur email tersebut kelak diaktifkan. Kode modul pratinjau masih membutuhkan
 HTML acuan di checkout lokal dan belum disiapkan untuk deployment seluruh
 modul. [Tahap 7 · Persiapan Produksi dan Deployment](../FLOCKTOW_HANDOFF.md#tahap-7--persiapan-produksi-dan-deployment)
@@ -134,12 +146,13 @@ alat regresi historis, tidak diperlukan untuk development berikutnya.
 Jangan menjalankan fixture atau seed lama di Cloud.
 
 Jalankan `pnpm test:expenses`, `pnpm test:assets`, `pnpm test:attendance`,
-`pnpm test:finance` dan `pnpm test:dashboard` **bergantian**. Tetapkan
+`pnpm test:accounts`, `pnpm test:finance` dan `pnpm test:dashboard` **bergantian**. Tetapkan
 `FLOCKTOW_BUILD_DIR` sebelum build dan pertahankan nilainya selama tes
-(`.next-6f` pada verifikasi 6F). Tanpa variabel ini kelima suite fixture
+(`.next-6f` pada verifikasi 6G.2). Tanpa variabel ini keenam suite fixture
 memakai `.next-6a` untuk kompatibilitas.
 Setiap suite menjalankan aplikasi sementara di port **3212**
-dan fixture HTTP di **54321**, lalu menutupnya setelah tes. Kedua port harus
+dan fixture HTTP di **54321**, lalu menutupnya setelah tes. `test:accounts`
+juga memakai **3213** untuk menguji kondisi tanpa kunci server. Port terkait harus
 kosong; server yang sudah aktif tidak digunakan ulang. Ini bukan database
 lokal: Auth/REST/RPC di fixture hanya respons sintetis. Data tidak dikirim
 ke Cloud. Tes visual selalu memakai logo default agar pilihan lokal tidak
@@ -389,18 +402,20 @@ sidebar Investasi memakai fungsi penyusutan yang sama.
 ## Absensi Host · Tahap 6C
 
 Buka `/absensi` atau `/login?next=absensi`. Dashboard Admin memakai sesi
-Owner bisnis aktif. Tidak ada akun Host, check-in mandiri, QR, lokasi,
-sesi live atau perhitungan gaji. Mode Host direncanakan terpisah. Pratinjau
-HTML di mode demo tetap memakai data lokal dengan tab Mode Host disembunyikan.
-Fitur pencatatan manual Owner berada pada halaman React di mode Supabase.
+Owner bisnis aktif. [Akun Host](#akun-host--tahap-6g2) tersedia sejak 6G.2.
+Check-in mandiri, QR dan sesi live menyusul sesuai [urutan 6G](../FLOCKTOW_HANDOFF.md#tahap-6g--mode-host).
+Gaji tidak dihitung. Pratinjau HTML di mode demo tetap memakai data lokal
+dengan tab Mode Host disembunyikan. Fitur pencatatan manual Owner berada pada
+halaman React di mode Supabase. Jadwal di bawah mengikuti perilaku sejak 6G.1.
 
 1. **Kelola Host** → isi nama unik dalam bisnis (maksimal 100 karakter),
-   platform TikTok/Shopee/Instagram, jam mulai dan selesai, status serta
-   hari kerja. Satu shift berulang pada hari terpilih tiap pekan. Jam mulai
-   dan selesai harus berbeda. Tabel mingguan menampilkan host aktif saja.
-   Jadwal dan daftar host menampilkan maksimal sepuluh baris per halaman.
-2. **Catat Absensi** → pilih host aktif dan tanggal mulai shift di WIB. Satu
-   catatan per host per tanggal terjadwal. Untuk **Sedang Bekerja** isi
+   platform TikTok/Shopee/Instagram, status dan satu atau beberapa shift
+   berisi jam, lokasi serta hari kerja. Shift berulang pada hari terpilih
+   tiap pekan. Jam mulai dan selesai harus berbeda. Tabel mingguan
+   menampilkan host aktif saja. Jadwal dan daftar host menampilkan maksimal
+   sepuluh baris per halaman.
+2. **Catat Absensi** → pilih host aktif, tanggal mulai shift di WIB dan
+   shiftnya. Satu catatan per shift per tanggal. Untuk **Sedang Bekerja** isi
    check-in; **Selesai** memerlukan check-in lalu check-out. **Belum Hadir**, **Izin**
    dan **Tidak Hadir** tidak menyimpan jam. Status ini dicatat secara manual.
 3. **Koreksi** → lengkapi jam selesai atau perbaiki kehadiran dan isi alasan
@@ -409,8 +424,8 @@ Fitur pencatatan manual Owner berada pada halaman React di mode Supabase.
    mempertahankan jam shift pada absensi sebelumnya.
 4. **Ekspor Rekap** menyertakan seluruh hasil filter periode, nama dan status
    pada semua halaman. Format mengikuti HTML: jam shift WIB, check-in/out
-   berupa timestamp ISO UTC, durasi dua desimal. Bulan terakhir mengikuti
-   tanggal absensi terakhir bisnis.
+   berupa timestamp ISO UTC, durasi dua desimal. Sejak 6G.1 ada kolom
+   **Lokasi** di akhir. Bulan terakhir mengikuti tanggal absensi terakhir bisnis.
 
 ### Waktu dan KPI
 
@@ -423,10 +438,12 @@ Fitur pencatatan manual Owner berada pada halaman React di mode Supabase.
   malam sebelum akhir shift malam. Check-out paling lambat pada hari
   berikutnya, durasi selesai maksimal 24 jam. Waktu kerja satu host tidak
   boleh tumpang tindih. Selesaikan catatan terbuka melalui **Koreksi**.
-- **Host Terjadwal** menghitung host aktif pada hari ini. **Sedang Bekerja**
-  mencakup semua shift terbuka, termasuk lintas tengah malam. **Host Terlambat**
-  menghitung catatan bertanggal hari ini dengan check-in lebih dari lima menit
-  setelah awal shift. Angka ini juga muncul di notifikasi halaman Absensi.
+- **Host Terjadwal** menghitung host aktif yang punya shift hari ini, satu kali
+  per host. Jumlah shiftnya ikut tampil bila lebih banyak dari jumlah host.
+  **Sedang Bekerja** mencakup semua shift terbuka, termasuk lintas tengah
+  malam. **Host Terlambat** menghitung host dengan check-in lebih dari lima
+  menit setelah awal shift pada hari ini, juga satu kali per host. Notifikasi
+  menghitung jumlah catatan terlambatnya.
   **Total Jam Kerja** mengikuti hasil filter, termasuk waktu berjalan.
 
 ### Verifikasi Tahap 6C
@@ -694,6 +711,84 @@ ganda, pengalihan menu, serta pemberitahuan antartab tetap berlaku.
 
 [Pengujian dan tinjauan antarmuka 6F](tests/ACUAN.md#tahap-6f--login-dan-bahasa-antarmuka).
 
+## Beberapa shift per Host · Tahap 6G.1
+
+Langkah pertama [Mode Host](../FLOCKTOW_HANDOFF.md#tahap-6g--mode-host). Satu
+host bisa bekerja beberapa kali sehari, misalnya 13.00–16.00 di studio lalu
+19.00–22.00 dari rumah. Setiap shift punya hari, jam, lokasi dan catatan
+absensi sendiri. Pencatatan masih dilakukan Owner.
+
+- **Kelola Host → Tambah Shift.** Maksimal 21 shift per host dan 10.000 shift
+  per bisnis. Shift baru menyalin hari dan lokasi dari shift terakhir; jamnya
+  perlu diisi. Shift boleh bersambung tetapi tidak boleh bertumpuk, termasuk
+  shift malam dengan hari berikutnya dan Minggu malam dengan Senin. Pesan
+  kesalahan menyebut nomor kedua shift.
+- **Lokasi** berisi Studio atau Rumah. Di tabel hanya **Rumah** yang diberi
+  tanda. Jadwal yang sudah ada menjadi Studio saat migrasi dan bisa diubah
+  Owner. Absensi sebelum 6G.1 tidak memiliki lokasi, sehingga kolomnya kosong
+  di CSV. Lokasi pada absensi mengikuti shift saat dicatat.
+- **Catat Absensi** membuka host pertama yang shift hari ininya belum dicatat.
+  Shift yang sudah dicatat tetap terlihat tetapi tidak bisa dipilih. Jam yang
+  sudah dicatat pada suatu tanggal tidak dapat dicatat lagi, walaupun jadwalnya
+  kemudian diubah. Gunakan **Koreksi** untuk memperbaikinya.
+- **Perubahan dari tab lain.** Formulir memakai jadwal saat dibuka. Jika shift
+  yang sama telanjur dicatat atau jadwalnya berubah, penyimpanan ditolak dan
+  tidak dialihkan ke shift lain.
+- Menyimpan **Kelola Host** mengganti seluruh jadwal host tersebut. Jadwal
+  sebelumnya tersimpan di `host_attendance_changes`, dan absensi yang sudah
+  ada mempertahankan jam serta lokasinya.
+
+[Aturan bersama](src/features/attendance/time.ts) memeriksa tumpang tindih di
+browser dan Server Action. [Migrasi](../supabase/migrations/20270101000000_multi_shift.sql)
+memeriksanya lagi di database dalam transaksi yang sama. Gaya formulir shift
+ada di `src/styles/attendance.css`; `flocktow.css` tetap sama dengan CSS HTML.
+Lihat [bukti pengujian](tests/ACUAN.md#tahap-6g1--beberapa-shift-per-host) dan
+[pemasangan di Cloud](../supabase/cloud/README.md#13-beberapa-shift-per-host--tahap-6g1).
+
+## Akun Host · Tahap 6G.2
+
+### Dari dashboard Owner
+
+1. Buka **Absensi Host → Kelola Host → Daftar Host**. Pada baris Host aktif,
+   pilih **Akun**. Masukkan email yang benar dan belum dipakai akun lain, lalu
+   pilih **Buat Akun**. Owner utama dan tambahan punya wewenang yang sama.
+2. Periksa nama dan email di **Data Masuk Host**. Gunakan **Salin Data Masuk**
+   lalu sampaikan lewat jalur pribadi. Kata sandi sementara hanya ditampilkan
+   saat itu. Tidak ada undangan email. Jika sedang memakai `localhost`, alamat
+   yang disalin hanya bisa dibuka di komputer itu. Untuk HP gunakan origin
+   HTTPS pratinjau yang telah disetujui.
+3. Buka **Akun** lagi untuk melihat status dan waktu masuk terakhir. Jika kata
+   sandi hilang, pilih **Atur Ulang Kata Sandi**. Semua sesi Host lama ditutup
+   dan Host harus memilih kata sandi baru lagi. Jika status **Atur ulang belum
+   selesai**, tunggu satu menit, buka kembali dialog dan ulangi bila perlu.
+4. **Cabut Akses** menutup akses data lebih dulu. Profil, jadwal, absensi dan
+   audit tetap tersimpan. Email bisa digunakan lagi untuk membuat akun baru.
+   Jika Auth belum dapat dihubungi, aplikasi menampilkan peringatan. Sesudah
+   layanan pulih, pembuatan ulang dengan email itu di bisnis yang sama dapat
+   membersihkan akun lama. Jika hanya ingin menonaktifkan sementara, gunakan
+   **Edit** dan ubah status Host.
+
+Tanpa migrasi 6G.2, hanya dialog **Akun** yang belum dapat digunakan. Tanpa
+kunci server, pembuatan dan reset tidak tersedia, tetapi akses database masih
+bisa dicabut. Jika jawaban server hilang, periksa status akun sebelum mengulang.
+Jika akun sudah tercatat dan sandi belum diterima, gunakan **Atur Ulang Kata Sandi**.
+
+### Masuk sebagai Host
+
+Gunakan `/login` yang sama. Akun Host diarahkan ke `/host`, termasuk saat
+membuka tautan menu Owner. Pada login pertama atau sesudah reset, masukkan
+kata sandi pribadi dua kali (minimal 8 karakter, maksimal 72 byte UTF-8).
+Jadwal baru terbuka setelah kata sandi diganti. **Shift Hari Ini** mengikuti
+WIB dari waktu server, termasuk shift kemarin yang belum selesai melewati
+tengah malam. **Jadwal Mingguan** menampilkan jam dan lokasi setiap shift.
+Halaman membaca ulang status dan jadwal saat tab kembali aktif.
+
+QR, check-in, check-out dan **Perlu Koreksi** dijadwalkan untuk 6G.3. Sesi
+live dan riwayat pribadi menyusul pada 6G.4. Belum ada perhitungan gaji.
+
+[Pengujian 6G.2](tests/ACUAN.md#tahap-6g2--akun-host) ·
+[Pemasangan dan pemeriksaan akses di Cloud](../supabase/cloud/README.md#14-akun-host--tahap-6g2)
+
 ## Cakupan dan berkas
 
 - `src/app/`, `src/features/auth/`, `src/proxy.ts`, `src/lib/supabase/`:
@@ -745,6 +840,9 @@ ganda, pengalihan menu, serta pemberitahuan antartab tetap berlaku.
   `demo.ts` memisahkan contoh Marketing dari transaksi pratinjau demo.
 - `src/features/expenses/`, `src/features/assets/`, `src/features/attendance/`: kueri bisnis Owner,
   Server Actions, validasi, pencatatan, laporan dan CSV per modul.
+- `src/features/attendance/account-actions.ts`, `src/lib/supabase/admin.ts`:
+  pengelolaan akun dengan JWT Owner untuk database dan Auth Admin khusus server.
+  `src/app/host/`, `src/features/host/`: penggantian kata sandi dan jadwal pribadi.
 - `src/app/(dashboard)/keuangan/`, `src/features/finance/`: pembacaan bisnis
   aktif, penyusunan mutasi dan laba, dua tab laporan, filter dan ekspor.
   `src/components/line-chart.tsx` dipakai bersama Dashboard.

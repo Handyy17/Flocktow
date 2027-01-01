@@ -1,0 +1,38 @@
+.shift-item {
+    margin-top: 12px;
+    padding: 13px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--soft);
+}
+
+.shift-item .form-grid {
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+
+.host-account {
+    display: grid;
+    gap: 14px;
+}
+
+.host-account > h3 {
+    overflow-wrap: anywhere;
+}
+
+.host-account > .detail-row {
+    margin-top: -14px;
+}
+
+.host-account .detail-row b {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.host-account .note {
+    margin-bottom: 15px;
+}
+
+.host-account code {
+    font: 700 16px/1.4 ui-monospace, Consolas, monospace;
+    user-select: all;
+}

@@ -1,7 +1,7 @@
 // PostgREST-shaped responses on the isolated test listener. SQL policies and
 // atomicity are covered separately in supabase/tests/attendance.sql.
 import { randomUUID } from "node:crypto";
-import { attendanceExamples, hostExamples } from "./attendance-examples.ts";
+import { attendanceExamples, hostExamples, twoShiftRecords, twoShifts } from "./attendance-examples.ts";
 
 export function attendanceFixture(business) {
   const hosts = structuredClone(hostExamples), records = structuredClone(attendanceExamples);
@@ -17,9 +17,16 @@ export function attendanceFixture(business) {
           hosts.push({ ...hostExamples[0], id: randomUUID(), name: i === 11 ? "W".repeat(100) : `Host ${i}` });
         }
       }
+      if (value.twoShifts) {
+        hosts[0].shifts = structuredClone(twoShifts);
+        records.push(...structuredClone(twoShiftRecords));
+      }
     },
-    read(url, send) {
+    read(url, respond) {
       const filter = url.searchParams;
+      // Return the requested columns only, like PostgREST.
+      const keys = filter.get("select").split(",").map(column => column.split(":")[0]);
+      const send = (body, ...rest) => respond(Array.isArray(body) ? body.map(row => Object.fromEntries(keys.map(k => [k, row[k]]))) : body, ...rest);
       if (control.failing) return send({ code: "PGRST205" }, 404);
       if (filter.get("business_id") !== `eq.${business}`) return send([], 200, { "content-range": "*/0" });
       const table = url.pathname.split("/").at(-1);
@@ -32,14 +39,16 @@ export function attendanceFixture(business) {
         return send(entries, 200, { "content-range": entries.length ? `0-${entries.length - 1}/${entries.length}` : "*/0" });
       }
       const data = {
-        hosts: hosts.map(({ id, version, name, platform, active }) => ({ id, version, name, platform, active })),
-        host_shifts: hosts.map(h => ({ host_id: h.id, days: h.days, version: h.version,
-          shiftStart: `${h.shiftStart}:00`, shiftEnd: `${h.shiftEnd}:00` })),
+        hosts: hosts.filter(h => !filter.has("id") || filter.get("id") === `eq.${h.id}`)
+          .map(({ id, version, name, platform, active }) => ({ id, version, name, platform, active })),
+        host_shifts: hosts.flatMap(h => h.shifts.map(({ shiftStart, shiftEnd, days, location }, i) => ({ host_id: h.id, position: i + 1,
+          days, location, version: h.version, shiftStart: `${shiftStart}:00`, shiftEnd: `${shiftEnd}:00` }))),
         host_attendance: [...records].sort((a, b) => b.date.localeCompare(a.date)),
         host_attendance_changes: changes.filter(c => filter.get("attendance_id") === `eq.${c.attendance_id}` && filter.get("action") === "eq.correct"),
       }[table].map(row => ({ ...row, business_id: business }));
       if (control.foreign && data.length) data[0].business_id = randomUUID();
       if (table === "host_shifts" && control.stale) data[0].version++;
+      if (table === "host_shifts" && control.missingShift) data.shift();
       if (table === "host_attendance" && control.malformed) data[0].checkOut = null;
       if (table === "host_attendance" && control.duplicate) data[1] = { ...data[0], id: randomUUID() };
       if (table === "host_attendance_changes" && control.noAudit) return send({ code: "42501" }, 403);
@@ -54,18 +63,20 @@ export function attendanceFixture(business) {
       if (retry) return retry.actor === actor && JSON.stringify(retry.cmd) === JSON.stringify(cmd) ? send(retry.id) : error("23505");
       if (control.conflict) return error("40001");
       let id = cmd.id ?? randomUUID();
-      const { kind, name, active, platform, shiftStart, shiftEnd, days, hostId, date, checkIn, checkOut, status } = cmd;
+      const { kind, name, active, platform, shifts, hostId, date, shiftStart, checkIn, checkOut, status } = cmd;
       if (kind === "createHost" || kind === "editHost") {
         const host = hosts.find(h => h.id === id);
         if (kind === "editHost" && host?.version !== cmd.version) return error("40001");
-        const profile = { id, name, active, platform, shiftStart, shiftEnd, days, version: (host?.version ?? 0) + 1 };
+        const profile = { id, name, active, platform, shifts, version: (host?.version ?? 0) + 1 };
         if (host) Object.assign(host, profile);
         else hosts.push(profile);
       } else if (kind === "record") {
         const host = hosts.find(h => h.id === hostId);
         if (host?.version !== cmd.hostVersion || !host.active) return error("40001");
-        if (records.some(a => a.hostId === hostId && a.date === date)) return error("23505");
-        records.push({ id, hostId, date, status, checkIn, checkOut, version: 1, shiftStart: host.shiftStart, shiftEnd: host.shiftEnd });
+        const shift = host.shifts.find(s => s.shiftStart === shiftStart && s.days.includes(new Date(date).getUTCDay() || 7));
+        if (!shift) return error("22023");
+        if (records.some(a => a.hostId === hostId && a.date === date && a.shiftStart === shiftStart)) return error("23505");
+        records.push({ id, hostId, date, status, checkIn, checkOut, version: 1, shiftStart, shiftEnd: shift.shiftEnd, location: shift.location });
       } else {
         const entry = records.find(a => a.id === id);
         if (entry?.version !== cmd.version) return error("40001");
