@@ -4,21 +4,35 @@ import { refresh } from "next/cache";
 import { requireHost } from "@/features/auth/session";
 import { configuration } from "@/lib/supabase/config";
 import { serverClient } from "@/lib/supabase/server";
-import { hostProfiles, newPassword, punchCommand, punchProblems } from "./model";
+import { liveCommand } from "@/features/live/model";
+import { hostProfiles, liveProblems, newPassword, punchCommand, punchProblems } from "./model";
+import type { Answer } from "./use-repeat";
 
 const unconfirmed = "Kata sandi belum dapat disimpan. Periksa koneksi internet dan coba lagi.";
 
-// `final` means the database answered, so the next attempt is a new request.
-export async function punch(input: unknown): Promise<{ error?: string; code?: string; final: boolean }> {
+function answer(code: string | undefined, problems: Record<string, string>, unknown: string): Answer {
+  const known = problems[code ?? ""];
+  return { error: known ?? `${unknown} Periksa koneksi internet, lalu coba lagi.`, code, final: !!known };
+}
+
+export async function punch(input: unknown): Promise<Answer> {
   const { client } = await requireHost();
   const parsed = punchCommand.safeParse(input);
   if (!parsed.success) return { error: "Periksa jadwal terbaru di halaman ini, lalu coba lagi.", final: true };
   const { data, error } = await client.rpc("flocktow_host_punch", { p_command: parsed.data });
   refresh();
-  if (!error && data) return { final: true };
-  const known = punchProblems[error?.code ?? ""];
-  return { error: known ?? "Absen belum dapat dikonfirmasi. Periksa koneksi internet, lalu coba lagi.", code: error?.code, final: !!known };
+  return !error && data ? { final: true } : answer(error?.code, punchProblems, "Absen belum dapat dikonfirmasi.");
 }
+
+export async function saveLive(input: unknown): Promise<Answer> {
+  const { client } = await requireHost();
+  const parsed = liveCommand.safeParse(input);
+  if (!parsed.success) return answer("22023", liveProblems, "");
+  const { data, error } = await client.rpc("flocktow_host_live", { p_command: parsed.data });
+  refresh();
+  return !error && data ? { final: true } : answer(error?.code, liveProblems, "Sesi live belum dapat dikonfirmasi.");
+}
+
 const messages: Record<string, string> = {
   same_password: "Gunakan kata sandi yang berbeda dari kata sandi sementara.",
   weak_password: "Kata sandi ini mudah ditebak. Gabungkan huruf besar, huruf kecil, angka dan simbol.",

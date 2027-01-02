@@ -9,11 +9,12 @@ import { notify } from "@/lib/notifications";
 import { attendanceHistory } from "./actions";
 import { HostTable } from "./host-table";
 import { dayNames, locations, platforms, shiftChoices, shiftLimit, statuses, type Attendance, type Correction, type Host, type Shift } from "./model";
-import { wibInput, wibInstant } from "./time";
+import type { LiveSession } from "@/features/live/model";
+import { hhmm, wibInput, wibInstant } from "./time";
 
 type Controls = { busy: boolean; close: () => void; save: (input: unknown) => void };
 
-function Footer({ form, busy, close }: Pick<Controls, "busy" | "close"> & { form: string }) {
+export function Footer({ form, busy, close }: Pick<Controls, "busy" | "close"> & { form: string }) {
   const submit = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     // Browsers drop focus when the submitted control becomes disabled.
@@ -150,11 +151,20 @@ function History({ businessId, record }: { businessId: string; record: Attendanc
   </div>);
 }
 
-const shiftText = (s: Pick<Attendance, "shiftStart" | "shiftEnd" | "location">) =>
+export const shiftText = (s: Pick<Attendance, "shiftStart" | "shiftEnd" | "location">) =>
   `${s.shiftStart}–${s.shiftEnd}${s.shiftEnd < s.shiftStart ? " (selesai esok hari)" : ""}${s.location ? ` · ${s.location}` : ""}`;
 
-export function RecordForm({ businessId, hosts, records, record, unfinished, day, busy, close, save }: Controls & {
-  businessId: string; hosts: Host[]; records: Attendance[]; record?: Attendance; unfinished: boolean; day: string;
+// Corrected hours must cover every live session of the record.
+function liveNote(sessions: LiveSession[]) {
+  if (!sessions.length) return "";
+  if (sessions.some(s => !s.endedAt)) return " Ada sesi live yang belum diakhiri. Lengkapi dahulu di Pantauan Live.";
+  const starts = sessions.map(s => s.startedAt).sort((a, b) => Date.parse(a) - Date.parse(b));
+  const ends = sessions.map(s => s.endedAt!).sort((a, b) => Date.parse(a) - Date.parse(b));
+  return ` Jam kerja harus mencakup sesi live pukul ${hhmm(starts[0])}–${hhmm(ends[ends.length - 1])}.`;
+}
+
+export function RecordForm({ businessId, hosts, records, record, sessions, unfinished, day, busy, close, save }: Controls & {
+  businessId: string; hosts: Host[]; records: Attendance[]; record?: Attendance; sessions: LiveSession[]; unfinished: boolean; day: string;
 }) {
   const [request] = useState(() => crypto.randomUUID());
   const [date, setDate] = useState(record?.date ?? day);
@@ -188,7 +198,8 @@ export function RecordForm({ businessId, hosts, records, record, unfinished, day
     <form id={form} onSubmit={submit} aria-busy={busy}>
       {record ? <p className="note" style={{ marginBottom: 15, overflowWrap: "anywhere" }}>
         {`${host.name} · ${dateFmt(record.date)} · ${shiftText(record)}. Setiap koreksi disimpan dalam riwayat.`}
-        {unfinished && " Check-out belum tercatat, jadi jam ini belum dihitung. Isi jam selesai yang sebenarnya."}</p> :
+        {unfinished && " Check-out belum tercatat, jadi jam ini belum dihitung. Isi jam selesai yang sebenarnya."}
+        {liveNote(sessions)}</p> :
         <p className="note" style={{ marginBottom: 15 }}>Gunakan tanggal mulai shift. <span role="status">{problem}</span></p>}
       <div className="form-grid">
         {!record && <>

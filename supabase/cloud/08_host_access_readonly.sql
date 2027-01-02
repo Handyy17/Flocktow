@@ -1,4 +1,4 @@
--- Sesudah 6G.2 atau 6G.3, isi UID Auth Host uji di SQL Editor (jangan gunakan email).
+-- Sesudah 6G.2, 6G.3 atau 6G.4, isi UID Auth Host uji di SQL Editor (jangan gunakan email).
 -- Hanya mengembalikan satu kode status. Tidak membuat sesi atau mengubah data.
 begin transaction isolation level repeatable read read only;
 set local statement_timeout = '20s';
@@ -9,6 +9,7 @@ declare
   sesi uuid;
   profil record;
   status text;
+  jumlah bigint := 0;
 begin
   if akun is null then
     perform set_config('flocktow.host_check','ISI_UID_HOST_UJI',true);
@@ -38,6 +39,10 @@ begin
   perform set_config('flocktow.expected_business',profil.business_id::text,true);
   perform set_config('flocktow.expected_shifts',(select count(*) from public.host_shifts where host_id=profil.host_id)::text,true);
   perform set_config('flocktow.expected_records',(select count(*) from public.host_attendance where host_id=profil.host_id)::text,true);
+  if to_regclass('public.live_sessions') is not null then
+    execute 'select count(*) from public.live_sessions where host_id=$1' into jumlah using profil.host_id;
+  end if;
+  perform set_config('flocktow.expected_lives',jumlah::text,true);
   perform set_config('request.jwt.claim.sub',akun::text,true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',akun,'role','authenticated','session_id',sesi)::text,true);
 end $$;
@@ -51,6 +56,7 @@ declare
   tabel text;
   bocor boolean;
   sesuai boolean;
+  sesi_live bigint := 0;
 begin
   if status in ('ISI_UID_HOST_UJI','AKUN_HOST_TIDAK_DITEMUKAN') then return; end if;
   tujuan := current_setting('flocktow.expected_host')::uuid;
@@ -76,8 +82,10 @@ begin
     'import_settings','marketplace_stores','marketplace_reports','import_sessions','import_staging',
     'import_changes','import_examples','import_undos','marketplace_orders','marketplace_expenses',
     'marketplace_cash','import_batches','operating_expenses','operating_expense_changes',
-    'operating_expense_entries','assets','asset_changes','host_attendance_changes'
+    'operating_expense_entries','assets','asset_changes','host_attendance_changes','live_session_changes'
   ] loop
+    -- Tabel yang belum dipasang dilewati.
+    continue when to_regclass('public.'||tabel) is null;
     if has_table_privilege('public.'||tabel,'SELECT') then
       execute format('select exists(select from public.%I)',tabel) into bocor;
       if bocor then return; end if;
@@ -89,6 +97,13 @@ begin
     return;
   exception when insufficient_privilege then null;
   end;
+  -- Sejak 6G.4: sesi live hanya milik sendiri. Riwayat perubahannya untuk Owner.
+  if to_regclass('public.live_sessions') is not null then
+    execute 'select count(*) from public.live_sessions' into sesi_live;
+    execute 'select exists(select from public.live_sessions where (business_id,host_id)<>($1,$2))' into bocor using bisnis,tujuan;
+    if bocor then return; end if;
+  end if;
+  if sesi_live<>(case when status='HOST_PRIBADI' then current_setting('flocktow.expected_lives')::bigint else 0 end) then return; end if;
   if status='HOST_PRIBADI' then
     sesuai := (select count(*)=1 and bool_and(host_id=tujuan and active and not must_change_password) from public.flocktow_host_profile())
       and (select count(*)=1 and bool_and((business_id,id)=(bisnis,tujuan)) from public.hosts)
@@ -109,6 +124,10 @@ begin
   perform set_config('request.jwt.claims',jsonb_build_object('sub',auth.uid(),'role','authenticated')::text,true);
   if exists(select from public.flocktow_host_profile()) or exists(select from public.hosts)
     or exists(select from public.host_shifts) or exists(select from public.host_attendance) then return; end if;
+  if to_regclass('public.live_sessions') is not null then
+    execute 'select exists(select from public.live_sessions)' into bocor;
+    if bocor then return; end if;
+  end if;
   perform set_config('flocktow.host_check',status||'_OK',true);
 exception when insufficient_privilege then
   perform set_config('flocktow.host_check','PERIKSA_IZIN_SELECT',true);

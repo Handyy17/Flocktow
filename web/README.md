@@ -1,4 +1,4 @@
-# Flocktow · Supabase Cloud · Tahap 6G.3
+# Flocktow · Supabase Cloud · Tahap 6G.4
 
 Next.js 16 App Router dan TypeScript strict. Development dan deployment
 menggunakan **proyek Supabase Cloud yang sudah dipakai HTML inventaris**.
@@ -14,12 +14,14 @@ Campaign dan Ringkasan Marketing tetap menampilkan data contoh per akun
 di browser.** Integrasi Marketing ditunda. Lihat
 [login dan bahasa antarmuka 6F](#login-dan-bahasa-antarmuka--tahap-6f).
 
-Pengguna sudah memasang migrasi [beberapa shift per Host (6G.1)](#beberapa-shift-per-host--tahap-6g1).
-Tabel [Akun Host (6G.2)](#akun-host--tahap-6g2) sudah terlihat di API, sedangkan
-audit SQL-nya menunggu. [Absen mandiri dengan QR studio
-(6G.3)](#absen-mandiri-dan-qr-studio--tahap-6g3) memerlukan
-[migrasi berikutnya](../supabase/cloud/README.md#15-absen-mandiri-dan-qr-studio--tahap-6g3),
-yang belum dipasang. Selama menunggu, Owner tetap bisa memakai Absensi.
+Di Cloud, [beberapa shift per Host (6G.1)](#beberapa-shift-per-host--tahap-6g1)
+dan [Akun Host (6G.2)](#akun-host--tahap-6g2) sudah terpasang dan cocok dengan
+auditnya. Tabel [absen mandiri (6G.3)](#absen-mandiri-dan-qr-studio--tahap-6g3)
+sudah terlihat di API; audit SQL sesudahnya menunggu. [Sesi live
+(6G.4)](#sesi-live-riwayat-dan-pantauan--tahap-6g4) memerlukan
+[migrasi berikutnya](../supabase/cloud/README.md#16-sesi-live-dan-pantauan--tahap-6g4),
+yang belum dipasang. Selama menunggu, absen Host dan Dashboard Admin tetap
+bekerja; hanya bagian sesi live yang menampilkan pesan belum tersedia.
 
 ## Menjalankan
 
@@ -51,7 +53,7 @@ pnpm dev
 
 Buka `http://127.0.0.1:3000/login?next=stok`. Gunakan akun Owner melalui
 form login. `check:cloud` hanya mengirim GET: pengaturan Auth, verifikasi
-kunci server pada UID kosong dan uji akses anonim ke 29 objek dengan `limit=0`.
+kunci server pada UID kosong dan uji akses anonim ke 31 objek dengan `limit=0`.
 Perintah keluar dengan kode 1 bila pendaftaran mandiri masih aktif, kunci
 belum terverifikasi, akses anonim terbuka atau skema belum tersedia.
 Ikuti [audit dan upgrade Cloud](../supabase/cloud/README.md) sebelum
@@ -150,9 +152,9 @@ Jangan menjalankan fixture atau seed lama di Cloud.
 Jalankan `pnpm test:expenses`, `pnpm test:assets`, `pnpm test:attendance`,
 `pnpm test:accounts`, `pnpm test:finance` dan `pnpm test:dashboard` **bergantian**. Tetapkan
 `FLOCKTOW_BUILD_DIR` sebelum build dan pertahankan nilainya selama tes
-(`.next-6f` pada verifikasi 6G.3). Tanpa variabel ini keenam suite fixture
+(`.next-6f` pada verifikasi 6G.4). Tanpa variabel ini keenam suite fixture
 memakai `.next-6a` untuk kompatibilitas. `pnpm test:accounts` mencakup akun
-Host, absen mandiri dan Layar QR.
+Host, absen mandiri, Layar QR, sesi live dan Pantauan Live.
 Setiap suite menjalankan aplikasi sementara di port **3212**
 dan fixture HTTP di **54321**, lalu menutupnya setelah tes. `test:accounts`
 juga memakai **3213** untuk menguji kondisi tanpa kunci server. Port terkait harus
@@ -406,7 +408,8 @@ sidebar Investasi memakai fungsi penyusutan yang sama.
 
 Buka `/absensi` atau `/login?next=absensi`. Dashboard Admin memakai sesi
 Owner bisnis aktif. [Akun Host](#akun-host--tahap-6g2) tersedia sejak 6G.2.
-Check-in mandiri, QR dan sesi live menyusul sesuai [urutan 6G](../FLOCKTOW_HANDOFF.md#tahap-6g--mode-host).
+[Check-in mandiri dan QR](#absen-mandiri-dan-qr-studio--tahap-6g3) tersedia sejak 6G.3,
+[sesi live](#sesi-live-riwayat-dan-pantauan--tahap-6g4) sejak 6G.4.
 Gaji tidak dihitung. Pratinjau HTML di mode demo tetap memakai data lokal
 dengan tab Mode Host disembunyikan. Fitur pencatatan manual Owner berada pada
 halaman React di mode Supabase. Jadwal di bawah mengikuti perilaku sejak 6G.1.
@@ -783,11 +786,12 @@ membuka tautan menu Owner. Pada login pertama atau sesudah reset, masukkan
 kata sandi pribadi dua kali (minimal 8 karakter, maksimal 72 byte UTF-8).
 Jadwal baru terbuka setelah kata sandi diganti. **Shift Hari Ini** mengikuti
 WIB dari waktu server, termasuk shift kemarin yang belum selesai melewati
-tengah malam. **Jadwal Mingguan** menampilkan jam dan lokasi setiap shift.
+tengah malam. Menu **Jadwal** menampilkan jam dan lokasi setiap shift.
 Halaman membaca ulang status dan jadwal saat tab kembali aktif.
 
 Check-in dan check-out ada di [tahap 6G.3](#absen-mandiri-dan-qr-studio--tahap-6g3).
-Sesi live dan riwayat pribadi menyusul pada 6G.4. Belum ada perhitungan gaji.
+Sesi live dan riwayat pribadi ada di [tahap 6G.4](#sesi-live-riwayat-dan-pantauan--tahap-6g4).
+Belum ada perhitungan gaji.
 
 [Pengujian 6G.2](tests/ACUAN.md#tahap-6g2--akun-host) ·
 [Pemasangan dan pemeriksaan akses di Cloud](../supabase/cloud/README.md#14-akun-host--tahap-6g2)
@@ -844,6 +848,66 @@ sudah selesai tidak menghalangi shift berikutnya.
 [Pengujian 6G.3](tests/ACUAN.md#tahap-6g3--absen-mandiri-dan-qr-studio) ·
 [Pemasangan dan pemeriksaan akses di Cloud](../supabase/cloud/README.md#15-absen-mandiri-dan-qr-studio--tahap-6g3)
 
+## Sesi live, riwayat dan pantauan · Tahap 6G.4
+
+Sesi live dicatat sendiri oleh Host dan selalu berada di dalam jam kerjanya.
+Flocktow belum tersambung ke TikTok, Shopee atau Instagram, jadi sesi tidak
+dimulai atau berakhir otomatis saat siaran.
+
+### Halaman Host
+
+`/host` punya tiga menu di bagian bawah:
+
+- **Beranda:** shift hari ini, durasi kerja yang berjalan dan kartu **Sesi Live**.
+- **Jadwal:** jadwal mingguan.
+- **Riwayat:** hari kerja, jam kerja, jumlah dan durasi sesi live serta
+  keterlambatan untuk bulan ini, bulan lalu, 7 hari terakhir atau tanggal
+  pilihan. Ketuk satu shift untuk melihat jam dan daftar sesinya. Host hanya
+  melihat datanya sendiri dan tidak bisa mengubahnya.
+
+### Mencatat sesi live (Host)
+
+1. Sesudah check-in, pilih platform (awalnya platform utama Host), isi catatan
+   bila perlu, lalu tekan **Mulai Live**. Studio dan Rumah cukup tombol.
+2. Penghitung mengikuti waktu server dan tetap berjalan walau halaman ditutup.
+3. Tekan **Akhiri Live**. Catatan masih bisa diubah saat mengakhiri.
+
+Satu shift boleh memiliki beberapa sesi, tetapi tidak bersamaan. Jika dua HP
+menekan **Mulai Live** serentak, hanya satu sesi yang tercatat. Check-out baru
+bisa dilakukan setelah sesi diakhiri. Waktu disimpan per menit seperti jam
+kerja, jadi sesi paling cepat bisa diakhiri pada menit berikutnya.
+
+### Pantauan Live (Owner)
+
+Buka **Absensi Host → Pantauan Live**. Tampilan lama tetap ada di tab
+**Dashboard Admin**.
+
+- **Sedang Bekerja** menampilkan Host, lokasi, platform, status dan durasi yang
+  berjalan. Selama tab ini terbuka, halaman memeriksa perubahan setiap 15 detik.
+  Data dibaca ulang hanya bila ada yang berubah.
+- **Riwayat Sesi Live** mengikuti periode di bagian atas dan tanggal mulai
+  shift. Tersedia filter Host, platform dan status, serta **Ekspor Sesi** (CSV).
+- **Detail** menampilkan catatan dan riwayat koreksi. **Koreksi Sesi**
+  mengubah jam, platform atau catatan dengan alasan. Jam di luar jam kerja atau
+  bertumpang tindih dengan sesi lain ditolak. Sesi yang sudah selesai tidak
+  bisa dibuka lagi.
+
+### Lupa mengakhiri
+
+Jika absensinya **Perlu Koreksi**, sesi yang masih terbuka ikut **Perlu Koreksi**
+dan durasinya belum dihitung. Shift berikutnya tetap bisa dimulai.
+
+1. Di **Pantauan Live**, pilih status **Perlu Koreksi** dan lengkapi jam selesai
+   sesinya.
+2. Di **Dashboard Admin**, lengkapi check-out. Jam kerja yang tidak mencakup
+   semua sesi live ditolak.
+
+Belum ada tombol untuk menghapus sesi. Karena itu absensi yang sudah memiliki
+sesi live tidak bisa diubah menjadi **Izin** atau **Tidak Hadir**.
+
+[Pengujian 6G.4](tests/ACUAN.md#tahap-6g4--sesi-live-riwayat-dan-pantauan) ·
+[Pemasangan di Cloud](../supabase/cloud/README.md#16-sesi-live-dan-pantauan--tahap-6g4)
+
 ## Cakupan dan berkas
 
 - `src/app/`, `src/features/auth/`, `src/proxy.ts`, `src/lib/supabase/`:
@@ -898,8 +962,11 @@ sudah selesai tidak menghalangi shift berikutnya.
 - `src/features/attendance/account-actions.ts`, `src/lib/supabase/admin.ts`:
   pengelolaan akun Host dan layar dengan JWT Owner untuk database dan Auth Admin
   khusus server. `src/app/host/`, `src/features/host/`: penggantian kata sandi,
-  jadwal pribadi dan absen mandiri. `src/app/layar/`, `src/features/screen/`:
-  halaman Layar Studio dan kode QR yang digambar di server.
+  jadwal, riwayat pribadi, absen mandiri dan kartu sesi live. `src/app/layar/`,
+  `src/features/screen/`: halaman Layar Studio dan kode QR yang digambar di server.
+- `src/features/live/`: model, koreksi dan tab Pantauan Live.
+  `src/app/(dashboard)/absensi/pantauan/` hanya mengembalikan penanda perubahan
+  terakhir kepada Owner, tanpa data bisnis.
 - `src/app/(dashboard)/keuangan/`, `src/features/finance/`: pembacaan bisnis
   aktif, penyusunan mutasi dan laba, dua tab laporan, filter dan ekspor.
   `src/components/line-chart.tsx` dipakai bersama Dashboard.

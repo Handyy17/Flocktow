@@ -51,6 +51,20 @@ export type Database = {
         };
         ComputedFields: never; Insert: never; Update: never; Relationships: [];
       };
+      live_sessions: {
+        Row: {
+          id: string; business_id: string; host_id: string; attendance_id: string; platform: string; note: string | null;
+          started_at: string; ended_at: string | null; version: number; created_at: string; updated_at: string;
+        };
+        ComputedFields: never; Insert: never; Update: never; Relationships: [];
+      };
+      live_session_changes: {
+        Row: {
+          business_id: string; session_id: string; actor: string; action: string; request_id: string; command: Json;
+          reason: string | null; before_data: Json | null; after_data: Json; created_at: string;
+        };
+        ComputedFields: never; Insert: never; Update: never; Relationships: [];
+      };
       assets: {
         Row: {
           id: string; business_id: string; asset_number: number; purchase_date: string;
@@ -915,6 +929,14 @@ export type Database = {
       };
       flocktow_host_punch: {
         Args: { p_command: Json };
+        Returns: string;
+      };
+      flocktow_host_live: {
+        Args: { p_command: Json };
+        Returns: string;
+      };
+      flocktow_correct_live: {
+        Args: { p_business_id: string; p_command: Json };
         Returns: string;
       };
       flocktow_studio_display: {

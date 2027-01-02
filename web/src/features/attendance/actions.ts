@@ -10,6 +10,8 @@ import { attendanceOwner } from "./queries";
 const changed = "Akun atau bisnis berubah. Muat ulang Absensi Host.";
 const unconfirmed = "Penyimpanan belum dapat dikonfirmasi. Periksa daftar atau coba lagi dengan formulir yang sama.";
 const messages: Record<string, string> = {
+  QA008: "Ada sesi live yang belum diakhiri. Lengkapi dahulu di Pantauan Live.",
+  QA009: "Jam kerja harus mencakup semua sesi live shift ini. Periksa sesinya di Pantauan Live.",
   "40001": "Data sudah diubah. Tutup formulir dan periksa data terbaru.",
   "23505": "Nama host atau catatan kehadiran ini mungkin sudah tersimpan. Periksa daftar sebelum mencoba lagi.",
   "23P01": "Waktu kerja bertumpang tindih. Periksa catatan yang belum selesai.",

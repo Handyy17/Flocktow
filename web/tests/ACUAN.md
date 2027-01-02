@@ -939,4 +939,69 @@ permintaan Auth Admin.
 [pgTAP dan simulasi upgrade](../../supabase/README.md#isi-skema-dan-data-uji)
 dicatat terpisah. **Belum diuji:** pemindaian dengan kamera ponsel. Tes membaca
 QR dari gambar di halaman, sedangkan ponsel memerlukan origin HTTPS (6G.5).
-Pemeriksaan Cloud hanya GET; migrasi 6G.3 belum dipasang.
+Pemeriksaan Cloud hanya GET; saat itu migrasi 6G.3 belum dipasang.
+
+## Tahap 6G.4 · Sesi live, riwayat dan pantauan
+
+2 Januari 2027, Chromium Windows, build produksi `.next-6f`.
+[96 PNG](baselines/win32/branding/ui-6g4/) memakai 1440 × 900, 1024 × 768 dan
+390 × 844, masing-masing dalam tema gelap dan terang. Jam server pada fixture
+tetap Sabtu 19 Desember 2026, pukul 12.00 WIB.
+
+| Nama | Isi | PNG |
+|---|---|---:|
+| `host-live-*` | Beranda Host dengan sesi live yang sedang berjalan | 6 |
+| `host-riwayat-*` | Riwayat Host: ringkasan dan daftar shift | 6 |
+| `pantauan-*` | Tab Owner **Pantauan Live** | 6 |
+| `pantauan-detail-*` | Detail sesi dengan riwayat koreksi | 6 |
+| `pantauan-koreksi-*` | Formulir **Koreksi Sesi** | 6 |
+| `host-absen-*`, `host-bekerja-*`, `host-jadwal-*` | Halaman Host dengan menu bawah dan kartu Sesi Live | 18 |
+| `absensi-koreksi-*`, `absensi-shift-*`, `absensi-shift-catat-*`, `koreksi-absensi-*`, `koreksi-form-*` | Absensi dengan dua tab Owner | 30 |
+| `akun-buat-*`, `akun-status-*`, `layar-kelola-*` | Dialog yang menampilkan halaman Absensi di belakangnya | 18 |
+
+Halaman pada dua baris terakhir berubah karena tab baru. PNG tahap sebelumnya
+tidak diubah dan ambang perbandingan tetap. Pembanding 6C.1 menutup area tab
+Absensi. Gambar Host memakai jendela setinggi halaman supaya menu bawah tidak
+menutupi isi, dan jam browser dihentikan supaya penghitung tidak bergerak.
+[Pemilihan gambar](screens.ts).
+
+### Hasil 6G.4
+
+- Build, TypeScript, ESLint dan **161/161 Vitest** lulus.
+- **309/309 Playwright utama** lulus pada build tersebut: 122 HTML/branding,
+  34 demo, 24 Dashboard, 12 Keuangan, 32 Operasional/Owner, 14 Investasi,
+  23 Absensi dan 48 Akun Host. Suite terakhir bertambah 15 skenario
+  [sesi live](live-session.spec.ts).
+- **54/54 Playwright arsip** dan **1103/1103 pgTAP** lulus lewat
+  `scripts/native-supabase.py test --alternate`.
+
+Skenario browser mencakup pemuatan ulang saat live, jawaban yang hilang, dua HP
+serentak, lupa mengakhiri, koreksi yang bentrok atau di luar jam kerja, periode
+riwayat, CSV, penolakan stempel untuk selain Owner, serta keadaan ketika
+migrasi 6G.4 belum terpasang.
+
+### Pemeriksaan 6G.4 dengan layanan asli pada data sintetis
+
+Susunannya sama dengan 6G.3 dan terpisah dari 309 skenario di atas.
+
+1. Dua HP dengan akun Host yang sama menekan **Mulai Live** bersamaan: satu
+   sesi. Lima permintaan serentak lewat API juga menghasilkan satu sesi.
+2. Host lain, Owner dan pemanggil tanpa login tidak bisa memulai atau mengakhiri
+   sesi Host tersebut. Penulisan langsung ke tabel ditolak.
+   [Skrip 08](../../supabase/cloud/08_host_access_readonly.sql) memberi
+   `HOST_PRIBADI_OK`.
+3. Mengakhiri sesi pada menit yang sama dan check-out saat live ditolak.
+   Jawaban yang hilang diulang tanpa sesi ganda.
+4. **Mulai Live** dan check-out dikirim bersamaan sepuluh kali. Selalu satu yang
+   diterima, dan tidak pernah ada sesi terbuka pada shift yang sudah selesai.
+5. Pantauan Live menampilkan sesi baru dengan sendirinya dalam 15,2 detik.
+6. Sesi yang lupa diakhiri dilengkapi Owner. Absensinya ditolak sampai sesi
+   selesai dan tercakup dalam jam kerja.
+7. Dua koreksi serentak: satu diterima, satu ditolak. Semua sesi tetap di dalam
+   jam kerja.
+8. Riwayat Host hanya berisi datanya sendiri, tanpa alasan koreksi Owner.
+
+Alur absen mandiri 6G.3 diulang dengan layanan yang sama dan tetap lulus.
+
+**Belum diuji:** kamera dan layar terkunci pada ponsel sungguhan (6G.5), serta
+migrasi 6G.4 di Cloud. Pemeriksaan Cloud hanya GET.

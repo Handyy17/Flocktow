@@ -189,9 +189,10 @@ const server = createServer(async (request, response) => {
     const list = [...products.values()];
     return send(list, 200, { "content-range": `0-${list.length - 1}/${list.length}` });
   }
-  if (/^\/rest\/v1\/(hosts|host_shifts|host_attendance|host_attendance_changes)$/.test(url.pathname)) return attendance.read(url, send);
+  if (/^\/rest\/v1\/(hosts|host_shifts|host_attendance|host_attendance_changes|live_sessions|live_session_changes)$/.test(url.pathname)) return attendance.read(url, send);
   const accountCall = url.pathname.match(/^\/rest\/v1\/rpc\/(flocktow_(?:save_)?(?:host_\w+|studio_screens?))$/)?.[1];
   if (accountCall) return accounts.owner(accountCall, url, input, send, actor);
+  if (url.pathname === "/rest/v1/rpc/flocktow_correct_live") return attendance.correctLive(input, send, actor);
   if (url.pathname === "/rest/v1/rpc/flocktow_save_attendance") {
     return attendance.write(input, send, actor);
   }

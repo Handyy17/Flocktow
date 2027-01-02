@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { daysAfter, today } from "../../lib/format";
 import { shiftsOn, type Attendance, type Host, type Shift } from "../attendance/model";
-import { earlyCheckIn, needsCorrection, overlaps, shiftEndAt, shiftStartAt, weekday, wibInput } from "../attendance/time";
+import { earlyCheckIn, isLate, needsCorrection, overlaps, shiftEndAt, shiftStartAt, weekday, wibInput, workMs } from "../attendance/time";
+import type { Range } from "../dashboard/model";
+import { liveMs, type LiveSession } from "../live/model";
 
 // Supabase Auth hashes with bcrypt, which reads at most 72 bytes.
 export const newPassword = z.string().refine(value => Array.from(value).length >= 8, "Kata sandi minimal 8 karakter.")
@@ -80,9 +82,54 @@ export const punchProblems: Record<string, string> = {
   QA005: "Check-out dari shift sebelumnya terlebih dahulu.",
   QA006: "Baru saja check-in. Tunggu satu menit sebelum check-out.",
   QA007: "Catatan ini sudah lewat batas check-out. Minta Owner mengoreksinya.",
+  QA008: "Sesi live masih berjalan. Akhiri sesi live dahulu, lalu check-out.",
   "22023": "Jadwal sudah berubah. Periksa jadwal terbaru di halaman ini.",
   "23505": "Perintah ini sudah diproses. Periksa status terbaru di halaman ini.",
   "23P01": "Waktu kerja bertumpang tindih dengan catatan lain. Hubungi Owner.",
   "42501": "Akses akun ini sudah ditutup. Hubungi Owner bisnis Anda.",
   PGRST202: "Absen mandiri belum tersedia. Hubungi Owner bisnis Anda.",
 };
+
+export const liveProblems: Record<string, string> = {
+  QA006: "Baru saja mulai live. Tunggu satu menit sebelum mengakhiri.",
+  QA007: punchProblems.QA007,
+  QA008: "Sesi live sebelumnya masih berlangsung. Akhiri dahulu sebelum memulai lagi.",
+  QA010: "Status shift atau sesi live sudah berubah. Periksa status terbaru di halaman ini.",
+  "22023": "Periksa platform dan catatan sesi live, lalu coba lagi.",
+  "23505": punchProblems["23505"],
+  "42501": punchProblems["42501"],
+  "54000": "Jumlah sesi live sudah mencapai batas penyimpanan. Hubungi Owner bisnis Anda.",
+  PGRST202: "Sesi live belum tersedia. Hubungi Owner bisnis Anda.",
+};
+
+export const historyPeriods = { bulan: "Bulan ini", lalu: "Bulan lalu", pekan: "7 hari terakhir", tanggal: "Pilih tanggal" };
+export type HistoryPeriod = keyof typeof historyPeriods;
+const isoDate = z.iso.date();
+
+// The address of the page is free text. Anything unknown shows this month.
+export function historyRange(params: Record<string, string | string[] | undefined>, day: string): { period: HistoryPeriod; range: Range } {
+  const first = `${day.slice(0, 7)}-01`;
+  const from = isoDate.safeParse(params.dari).data, to = isoDate.safeParse(params.sampai).data;
+  if (params.periode === "tanggal" && from && to && from <= to) return { period: "tanggal", range: [from, to] };
+  if (params.periode === "pekan") return { period: "pekan", range: [daysAfter(day, -6), day] };
+  if (params.periode === "lalu") {
+    const last = daysAfter(first, -1);
+    return { period: "lalu", range: [`${last.slice(0, 7)}-01`, last] };
+  }
+  return { period: "bulan", range: [first, day] };
+}
+
+// `latest` is the newest check-in of this Host, also outside the chosen period.
+export function hostHistory(records: Attendance[], sessions: LiveSession[], latest: number, now: number) {
+  const stale = new Set(records.filter(a => needsCorrection(a, latest, now)).map(a => a.id));
+  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+  const shifts = records.map(record => {
+    const lives = sessions.filter(s => s.attendanceId === record.id).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
+    return { record, lives, late: isLate(record),
+      work: stale.has(record.id) ? 0 : workMs(record, now), live: sum(lives.map(s => liveMs(s, stale, now))) };
+  }).sort((a, b) => b.record.date.localeCompare(a.record.date) || b.record.shiftStart.localeCompare(a.record.shiftStart));
+  return { shifts, stale, totals: {
+    days: new Set(records.filter(a => a.checkIn).map(a => a.date)).size, late: shifts.filter(s => s.late).length,
+    work: sum(shifts.map(s => s.work)), sessions: sum(shifts.map(s => s.lives.length)), live: sum(shifts.map(s => s.live)),
+  } };
+}

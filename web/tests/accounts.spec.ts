@@ -1,7 +1,7 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { test } from "./browser";
 import { confirmation, toastMessage } from "./feedback";
-import { prepare, sizes, themes } from "./screens";
+import { hostScreen, prepare, sizes, themes } from "./screens";
 
 const api = "http://127.0.0.1:54321/test/";
 const email = "nabila@example.invalid";
@@ -15,7 +15,7 @@ const addAuth = "POST /auth/v1/admin/users";
 const updateAuth = "PUT /auth/v1/admin/users/:id";
 const dialog = (page: Page) => page.getByRole("dialog");
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).first();
-const schedule = (page: Page) => page.getByRole("heading", { name: "Jadwal Mingguan" });
+const shifts = (page: Page) => page.getByRole("heading", { name: "Shift Hari Ini" });
 const hostAlert = (page: Page) => page.getByRole("main").getByRole("alert");
 const resetLabel = "Atur Ulang Kata Sandi";
 const revokeLabel = "Cabut Akses";
@@ -72,9 +72,10 @@ for (const size of sizes) for (const theme of themes) {
       await target.mouse.move(0, 0);
       await target.evaluate(() => document.fonts.ready.then(() => window.scrollTo(0, 0)));
       expect(await target.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      // 6G.3 adds the punch state to the Host's schedule.
-      const folder = name === "host-jadwal" ? "ui-6g3" : "ui-6g2";
-      await expect(target).toHaveScreenshot([folder, `${name}-${size.width}-${theme}.png`], { fullPage: name.startsWith("host-") });
+      // 6G.4 gives the schedule its own page and adds a tab around the dialogs.
+      const file = [name === "host-sandi" ? "ui-6g2" : "ui-6g4", `${name}-${size.width}-${theme}.png`];
+      if (name === "host-jadwal") await hostScreen(target, file);
+      else await expect(target).toHaveScreenshot(file, { fullPage: name === "host-sandi" });
     };
     await control(request, { twoShifts: true });
     await page.setViewportSize(size);
@@ -96,8 +97,9 @@ for (const size of sizes) for (const theme of themes) {
     await expect(host.locator("#newPassword")).toBeVisible();
     await snapshot(host, "host-sandi");
     await fillPassword(host, fixture.password);
-    await expect(schedule(host)).toBeVisible();
+    await expect(shifts(host)).toBeVisible();
     await expect(host.locator(".host-shift")).toHaveText(["09:00 - 12:00Studio", "19:00 - 22:00Rumah"]);
+    await host.getByRole("link", { name: "Jadwal" }).click();
     await expect(host.locator(".detail-row")).toHaveCount(7);
     await expect(host.locator(".detail-row").last()).toContainText("Tidak ada shift");
     await expect(toastMessage(host)).toHaveCount(0, { timeout: 9_000 });
@@ -141,7 +143,7 @@ test("Host: ganti sandi wajib, validasi kedua isian dan pemulihan sesudah jawaba
   await login(page, email, fixture.password, "/login?next=stok#penjualan");
   await expect(page).toHaveURL(/\/host$/);
   await expect(page.locator("form")).toHaveAttribute("method", "post");
-  await expect(schedule(page)).toHaveCount(0);
+  await expect(shifts(page)).toHaveCount(0);
   await page.getByLabel("Tampilkan kata sandi").check();
   await expect(page.locator("#repeatPassword")).toHaveAttribute("type", "text");
   await fillPassword(page, "singkat");
@@ -155,7 +157,7 @@ test("Host: ganti sandi wajib, validasi kedua isian dan pemulihan sesudah jawaba
   await expect(hostAlert(page)).toContainText("belum dapat disimpan");
   await control(request, { after: ["PUT /auth/v1/user"] });
   await fillPassword(page, "contoh-baru-02");
-  await expect(schedule(page)).toBeVisible();
+  await expect(shifts(page)).toBeVisible();
   await expect(page.locator("h1")).toBeFocused();
   await expect(page.locator("form")).toHaveCount(0);
 });
@@ -187,11 +189,11 @@ test("Login bersama, rute pribadi, pergantian peran lintas tab dan endpoint impo
   await confirmation(page).getByRole("button", { name: "Keluar", exact: true }).click();
   await expect(peer).toHaveURL(/\/login/);
   await login(page, email, fixture.password);
-  await expect(schedule(page)).toBeVisible();
+  await expect(shifts(page)).toBeVisible();
   for (const path of ["/", "/absensi", "/keuangan", "/pratinjau-impor", "/login", "/dashboard"]) {
     await peer.goto(path);
     await expect(peer).toHaveURL(/\/host$/);
-    await expect(schedule(peer)).toBeVisible();
+    await expect(shifts(peer)).toBeVisible();
     await expect(peer.locator("body")).not.toContainText(/Aldo|Maya|Laba Bersih|Kelola Host/);
   }
   const id = "20000000-0000-4000-8000-000000000099";
@@ -219,30 +221,33 @@ test("Host nonaktif, akses dicabut dan kesalahan data menutup jadwal pribadi", a
   await expect(button(page, "Coba lagi")).toBeVisible();
   await control(request, {});
   await button(page, "Coba lagi").click();
-  await expect(schedule(page)).toBeVisible();
+  await expect(shifts(page)).toBeVisible();
   await control(request, { inactiveHost: true });
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(hostAlert(page)).toContainText("nonaktif");
-  await expect(schedule(page)).toHaveCount(0);
+  await expect(shifts(page)).toHaveCount(0);
 });
 
 test("Jadwal berganti pada tengah malam WIB meskipun jam perangkat salah", async ({ page, request }) => {
   await control(request, { accounts: [fixture], twoShifts: true });
   await page.clock.install({ time: new Date("2027-01-05T04:00:00Z") });
   await login(page, email, fixture.password);
-  await expect(schedule(page)).toBeVisible();
-  await expect(page.locator('[aria-current="date"]')).toContainText("Sabtu");
   await expect(page.locator(".host-shift")).toHaveCount(2);
+  // The page counts from the moment its scripts run, not from the server HTML.
+  await page.waitForLoadState("networkidle");
   await page.clock.fastForward("12:00:31");
-  await expect(page.locator('[aria-current="date"]')).toContainText("Minggu");
   await expect(page.locator(".host-shift")).toHaveCount(0);
   await expect(page.getByText("Tidak ada shift hari ini.")).toBeVisible();
+  await page.goto("/host/jadwal", { waitUntil: "networkidle" });
+  await expect(page.locator('[aria-current="date"]')).toContainText("Sabtu");
+  await page.clock.fastForward("12:00:31");
+  await expect(page.locator('[aria-current="date"]')).toContainText("Minggu");
 });
 
 test("Tanpa secret key, Owner tetap bisa mencabut dan Host kehilangan akses data", async ({ page, request, browser }) => {
   await control(request, { accounts: [fixture] });
   await login(page, email, fixture.password);
-  await expect(schedule(page)).toBeVisible();
+  await expect(shifts(page)).toBeVisible();
   const keyless = await browser.newPage({ baseURL: "http://127.0.0.1:3213" });
   await owner(keyless);
   await openAccount(keyless);
@@ -307,7 +312,7 @@ test("Reset terputus sebelum konfirmasi: sandi tidak dibagikan, Owner dapat memu
   const host = await browser.newPage({ baseURL });
   await login(host, email, temporary);
   await expect(host.locator("#newPassword")).toBeVisible();
-  await expect(schedule(host)).toHaveCount(0);
+  await expect(shifts(host)).toHaveCount(0);
   await host.close();
   expect((await state(request)).calls).toEqual(["PUT", "PUT"]);
 });

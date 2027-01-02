@@ -166,7 +166,7 @@ select throws_ok(format('select * from %s(%s)',p.oid::regproc,(select string_agg
       when t='uuid'::regtype then pg_temp.k(11)::text when t='jsonb'::regtype then '{"kind":"createHost","request":"74000000-0000-4000-8000-000000000060"}'
       when t='boolean'::regtype then 'false' when t='integer[]'::regtype then '{1}' else '1' end,format_type(t,null)),',' order by n)
     from unnest(p.proargtypes::oid[]) with ordinality a(t,n))),'42501',null,'Host is refused by '||p.proname)
-  from pg_proc p where p.pronamespace='public'::regnamespace and p.proname like 'flocktow\_%' and p.prorettype<>'trigger'::regtype and p.proname not in ('flocktow_host_profile','flocktow_host_punch');
+  from pg_proc p where p.pronamespace='public'::regnamespace and p.proname like 'flocktow\_%' and p.prorettype<>'trigger'::regtype and p.proname not in ('flocktow_host_profile','flocktow_host_punch','flocktow_host_live');
 select throws_ok('select * from flocktow_host_accounts(null)','42501',null,'No business is not a business');
 select throws_ok('select * from flocktow_host_leftover(null,null)','42501',null,'No business is not a business either');
 select throws_ok('select flocktow_private.host_account()','42501',null,'Private function is not callable by name');

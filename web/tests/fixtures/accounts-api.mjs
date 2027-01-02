@@ -1,4 +1,4 @@
-// Supabase Auth administration and the functions of 6G.2 and 6G.3, as HTTP
+// Supabase Auth administration and the functions of 6G.2 to 6G.4, as HTTP
 // contracts. Links, password marks, QR codes, punch rules and isolation are
 // proven against real RLS in supabase/tests/, never here.
 import { randomUUID } from "node:crypto";
@@ -9,7 +9,15 @@ const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url")
 const today = "2026-12-19";
 const valid = "Studio";
 
-export function accountsFixture(business, { hosts, records, changes }) {
+// Dates and WIB times sort as text.
+const within = (filters, value) => filters.every(filter => filter.startsWith("gte.") ? value >= filter.slice(4)
+  : filter.startsWith("lte.") ? value <= filter.slice(4) : value < filter.slice(3));
+function page(rows, url, send) {
+  const start = Number(url.searchParams.get("offset") ?? 0), part = rows.slice(start, start + 13);
+  return send(part, 200, { "content-range": part.length ? `${start}-${start + part.length - 1}/${rows.length}` : `*/${rows.length}` });
+}
+
+export function accountsFixture(business, { hosts, records, changes, lives, liveChanges, liveCommands, touch }) {
   const users = [], links = [], screens = [], sessions = [], receipts = new Map(), punches = new Map(), calls = [], punchCalls = [];
   let control = {};
   const active = user => links.find(l => l.user === user && !l.revoked);
@@ -46,15 +54,35 @@ export function accountsFixture(business, { hosts, records, changes }) {
     }
     const stored = () => ({ status: entry.status, check_in: entry.checkIn, check_out: entry.checkOut });
     const before = entry ? stored() : null;
-    if (out) Object.assign(entry, { checkOut: `${today}T12:00:00+07:00`, status: "Selesai", version: entry.version + 1 });
+    if (out && lives.some(s => s.attendanceId === entry.id && !s.endedAt)) return refuse("QA008");
+    if (out) Object.assign(touch(entry), { checkOut: `${today}T12:00:00+07:00`, status: "Selesai", version: entry.version + 1 });
     else {
       entry = { id: randomUUID(), hostId: host.id, date: cmd.date, version: 1, status: "Sedang Bekerja", shiftStart: shift.shiftStart,
         shiftEnd: shift.shiftEnd, location: shift.location, checkIn: `${today}T11:59:00+07:00`, checkOut: null };
-      records.push(entry);
+      records.push(touch(entry));
     }
     changes.unshift({ attendance_id: entry.id, action: cmd.kind, when: `${today}T05:00:00Z`, actor: user.id, reason: null, before, after: stored() });
     punches.set(cmd.request, { id: entry.id, body, user });
     return answer(entry.id);
+  }
+  function live(host, user, cmd, answer, refuse) {
+    const body = JSON.stringify(cmd), done = punches.get(cmd.request);
+    if (done) return done.body === body && done.user === user ? answer(done.id) : refuse("23505");
+    const starting = cmd.kind === "startLive";
+    let session = lives.find(s => s.hostId === host.id && !s.endedAt && (starting || s.id === cmd.id));
+    const entry = records.find(r => r.hostId === host.id && r.id === (starting ? cmd.attendanceId : session?.attendanceId));
+    if (!entry?.checkIn || entry.checkOut) return refuse("QA010");
+    if (starting && session) return refuse("QA008");
+    const stored = () => ({ platform: session.platform, note: session.note, started_at: session.startedAt, ended_at: session.endedAt });
+    const before = session ? stored() : null;
+    if (starting) {
+      session = { id: randomUUID(), version: 1, hostId: host.id, attendanceId: entry.id, platform: cmd.platform, note: cmd.note,
+        startedAt: `${today}T11:59:00+07:00`, endedAt: null };
+      lives.push(touch(session));
+    } else Object.assign(touch(session), { note: cmd.note, endedAt: `${today}T12:00:00+07:00`, version: session.version + 1 });
+    liveChanges.unshift({ session_id: session.id, action: cmd.kind, when: `${today}T05:00:00Z`, actor: user.id, reason: null, before, after: stored() });
+    punches.set(cmd.request, { id: session.id, body, user });
+    return answer(session.id);
   }
   function saveScreen(cmd, answer, send) {
     const existing = screens.find(s => s.id === cmd.screenId);
@@ -202,12 +230,13 @@ export function accountsFixture(business, { hosts, records, changes }) {
         return screen ? send([{ screen_name: screen.name, business_name: "Sintetis", code: valid.repeat(8), server_time: `${today}T05:00:00+00:00` }])
           : send({ code: "42501" }, 403);
       }
-      if (url.pathname === "/rest/v1/rpc/flocktow_host_punch") {
-        punchCalls.push(input.p_command);
+      const command = { "/rest/v1/rpc/flocktow_host_punch": punch, "/rest/v1/rpc/flocktow_host_live": live }[url.pathname];
+      if (command) {
+        (command === live ? liveCommands : punchCalls).push(input.p_command);
         if (!host?.active || temporary(link)) return send({ code: "42501" }, 403);
         if (interrupted("before", request, url, send)) return;
         const answer = value => interrupted("after", request, url, send) || send(value);
-        return punch(host, user, input.p_command, answer, code => send({ code }, 400));
+        return command(host, user, input.p_command, answer, code => send({ code }, 400));
       }
       if (url.pathname.startsWith("/rest/v1/rpc/") || request.method !== "GET") return send({ code: "42501" }, 403);
       const open = host?.active && !temporary(link) ? control.leak ? hosts : [host] : [];
@@ -215,8 +244,13 @@ export function accountsFixture(business, { hosts, records, changes }) {
       if (url.pathname === "/rest/v1/host_shifts") return send(open.flatMap(h => h.shifts.map(({ shiftStart, shiftEnd, days, location }, i) => ({
         host_id: h.id, version: h.version, position: i + 1, days, location, shiftStart: `${shiftStart}:00`, shiftEnd: `${shiftEnd}:00` }))));
       if (url.pathname === "/rest/v1/host_attendance") {
-        const from = url.searchParams.get("work_date")?.replace("gte.", "") ?? "";
-        return send(records.filter(r => r.date >= from && open.some(h => h.id === r.hostId)));
+        const own = records.filter(r => within(url.searchParams.getAll("work_date"), r.date) && open.some(h => h.id === r.hostId));
+        if (url.searchParams.get("limit") !== "1") return page(own, url, send);
+        return send(own.filter(r => r.checkIn).sort((a, b) => Date.parse(b.checkIn) - Date.parse(a.checkIn)).slice(0, 1));
+      }
+      if (url.pathname === "/rest/v1/live_sessions") {
+        if (control.liveMissing) return send({ code: "PGRST205" }, 404);
+        return page(lives.filter(s => within(url.searchParams.getAll("started_at"), s.startedAt) && open.some(h => h.id === s.hostId)), url, send);
       }
       return send([]);
     },

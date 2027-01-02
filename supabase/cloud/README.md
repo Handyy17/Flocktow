@@ -1,4 +1,4 @@
-# Tahap 6.0–6G.3 dan Multi-Owner · Supabase Cloud Flocktow
+# Tahap 6.0–6G.4 dan Multi-Owner · Supabase Cloud Flocktow
 
 Development Next.js di localhost dan deployment menggunakan **proyek Cloud
 yang sama** dengan HTML inventaris. Docker, WSL, Supabase lokal dan PostgreSQL
@@ -17,11 +17,12 @@ Pertahankan akses keduanya. Uji 06 khusus bisnis sintetis.
 [Dashboard 6E](#12-dashboard-dan-rekonsiliasi-laba--tahap-6e)
 menggunakan skema yang sudah ada.
 
-**Langkah berikutnya:** [6G.1](#13-beberapa-shift-per-host--tahap-6g1) sudah
-terpasang dan auditnya sesuai. Tabel [6G.2](#14-akun-host--tahap-6g2) sudah
-terlihat lewat API, tetapi audit SQL sesudah pemasangan belum diterima. Jangan
-mengulang keduanya. Cocokkan 6G.2 dahulu, lalu pasang
-[absen mandiri 6G.3](#15-absen-mandiri-dan-qr-studio--tahap-6g3).
+**Langkah berikutnya:** [6G.1](#13-beberapa-shift-per-host--tahap-6g1) dan
+[6G.2](#14-akun-host--tahap-6g2) sudah terpasang dan auditnya sesuai. Tabel
+[6G.3](#15-absen-mandiri-dan-qr-studio--tahap-6g3) sudah terlihat lewat API,
+tetapi audit SQL sesudah pemasangan belum diterima. Jangan mengulang ketiganya.
+Cocokkan 6G.3 dahulu, lalu pasang
+[sesi live 6G.4](#16-sesi-live-dan-pantauan--tahap-6g4).
 
 ## 1. Pemeriksaan yang sudah dilakukan
 
@@ -125,7 +126,16 @@ dengan [target 6G.1](#pemasangan-6g1-satu-kali): 27 tabel/view, 22 dengan RLS,
 pendaftaran mandiri nonaktif dan kunci Auth Admin diterima. 28 objek menolak
 anon, termasuk `host_accounts` yang sebelumnya 404. Jadi tabel 6G.2 sudah ada
 di API. `studio_screens` masih 404 sehingga kode keluarnya 1. GET tidak
-memeriksa fungsi, policy atau izin. Audit 01 sesudah 6G.2 belum diterima.
+memeriksa fungsi, policy atau izin.
+
+**Sesudah 6G.2, 2 Januari 2027 (PostgreSQL 17.12).** Audit 01 yang diambil tepat
+sebelum pemasangan 6G.3 cocok dengan [target 6G.2](#pemasangan-6g3-satu-kali):
+28 tabel/view, 26 policy, 18 RPC, 6 fungsi privat, 287 kolom, 165 constraint,
+64 indeks dan keempat definisi prasyarat 6G.3.
+
+**Sesudah 6G.3, 2 Januari 2027.** `pnpm check:cloud` versi 6G.4: 29 objek menolak
+anon, termasuk `studio_screens`. `live_sessions` dan `live_session_changes` masih
+404 sehingga kode keluarnya 1. Audit 01, 02 dan 07 sesudah 6G.3 belum diterima.
 
 ## 2. Audit baca-saja di SQL Editor
 
@@ -168,6 +178,7 @@ fungsi/kebijakan yang tidak dikenal secara otomatis.
 | `sale_retry` terpasang, `host_shifts` belum memiliki kolom `position` | Tinjau [prasyarat 6G.1](#13-beberapa-shift-per-host--tahap-6g1) |
 | 6G.1 terverifikasi, `host_accounts` dan seluruh fungsi baru belum ada | Tinjau [prasyarat 6G.2](#14-akun-host--tahap-6g2) |
 | 6G.2 terverifikasi, `studio_screens` belum ada | Tinjau [prasyarat 6G.3](#15-absen-mandiri-dan-qr-studio--tahap-6g3) |
+| 6G.3 terverifikasi, `live_sessions` belum ada | Tinjau [prasyarat 6G.4](#16-sesi-live-dan-pantauan--tahap-6g4) |
 | Sebagian objek ada, tipe/constraint/RPC berbeda | Susun migrasi tambahan khusus berdasarkan selisih aktual |
 
 Migrasi tambahan yang sudah tersedia:
@@ -188,9 +199,11 @@ Migrasi tambahan yang sudah tersedia:
 - [20270101000000_multi_shift.sql](../migrations/20270101000000_multi_shift.sql)
   — 6G.1, terverifikasi di Cloud pada audit 1 Januari 2027.
 - [20270101010000_host_accounts.sql](../migrations/20270101010000_host_accounts.sql)
-  — 6G.2, membutuhkan 6G.1. Tabelnya sudah terlihat di API; audit menunggu.
+  — 6G.2, terverifikasi di Cloud pada audit 2 Januari 2027.
 - [20270101020000_self_attendance.sql](../migrations/20270101020000_self_attendance.sql)
-  — 6G.3, membutuhkan 6G.2. **Belum dipasang.**
+  — 6G.3, membutuhkan 6G.2. Tabelnya sudah terlihat di API; audit menunggu.
+- [20270102000000_live_sessions.sql](../migrations/20270102000000_live_sessions.sql)
+  — 6G.4, membutuhkan 6G.3. **Belum dipasang.**
 
 Transaksi inventaris Tahap 2 di repo identik dengan arsip HTML. Itu tidak
 membuktikan kondisi Cloud; jangan mengulang baseline/`02_bootstrap_owner.sql`
@@ -292,7 +305,10 @@ audit. Jangan menyalin UUID toko/produk atau contoh dari fixture lokal.
 - [x] `sale_retry` terpasang: hanya `write_sale` berubah, 15/15 nilai inventaris identik dan 27/27 objek menolak anon.
 - [x] Pengguna melaporkan pemasangan 6G.1 dan pengisian kunci server. GET Auth Admin menerima kunci.
 - [ ] Audit sesudah 6G.1: skema sesuai, hasil 02 dan 07 identik sebelum dan sesudahnya.
-- [ ] Pemasangan dan [penerimaan 6G.2](#penerimaan-6g2-dan-audit-08): skema, inventaris, absensi, isolasi Host dan pencabutan.
+- [x] Audit 01 sesudah 6G.2 cocok dengan target.
+- [ ] [Penerimaan 6G.2](#penerimaan-6g2-dan-audit-08): inventaris, absensi, isolasi Host dan pencabutan.
+- [ ] Audit sesudah 6G.3 dan [penerimaan 6G.3](#penerimaan-6g3-dan-audit-09).
+- [ ] Pemasangan dan [penerimaan 6G.4](#penerimaan-6g4).
 - [x] Verifikasi UID Owner utama dan tambahan melalui skrip 04.
 - [x] Pengguna melaporkan data stok sama, seluruh menu terbuka, refresh dan login ulang Owner tambahan berhasil.
 - [ ] Periksa kedua sesi bersamaan: logout satu akun tidak mengakhiri sesi akun lainnya.
@@ -894,8 +910,9 @@ Development dan deployment memakai database yang sama.
    utuh, sekali, di SQL Editor.
 2. Sebelum mengubah data, ulangi 01, 02 dan 07. Hasil 02 dan 07 harus identik
    dengan langkah sebelumnya. Cocokkan 01 dengan tabel di bawah.
-3. Jalankan `pnpm check:cloud` dari `web/`. Target: 29/29 objek menolak anonim
-   dan kode keluar 0.
+3. Jalankan `pnpm check:cloud` dari `web/`. 29 objek harus menolak anonim. Versi
+   6G.4 juga memeriksa dua tabel sesi live, yang menjawab 404 dengan kode
+   keluar 1 sampai [6G.4](#16-sesi-live-dan-pantauan--tahap-6g4) terpasang.
 
 | Audit 01 · hasil simulasi PostgreSQL 17.5 | 6G.2 | 6G.3 |
 |---|---:|---:|
@@ -956,3 +973,87 @@ membaca layar atau kunci QR.
 
 Pemindaian dengan kamera ponsel memerlukan pratinjau HTTPS
 ([6G.5](../../FLOCKTOW_HANDOFF.md#tahap-6g--mode-host)).
+
+## 16. Sesi live dan pantauan · Tahap 6G.4
+
+Host mencatat sesi live di `/host`, Owner memantaunya di **Absensi Host →
+Pantauan Live**. [Panduan penggunaan](../../web/README.md#sesi-live-riwayat-dan-pantauan--tahap-6g4).
+
+[Migrasi 6G.4](../migrations/20270102000000_live_sessions.sql):
+
+- menambah tabel `live_sessions` dan `live_session_changes`;
+- menambah RPC `flocktow_host_live` dan `flocktow_correct_live`;
+- memperbarui `flocktow_host_punch` dan `flocktow_save_attendance` agar check-out
+  dan koreksi absensi memperhitungkan sesi live;
+- memindahkan batas check-out Host ke `flocktow_private.check_out_closed`.
+
+Tabel absensi tidak mendapat kolom baru dan baris lama tidak diubah.
+
+### Sebelum pemasangan 6G.4
+
+1. Pastikan [6G.3](#15-absen-mandiri-dan-qr-studio--tahap-6g3) terpasang, lalu
+   cocokkan auditnya dengan kolom 6G.3. Audit 01 versi 6G.4 menandai objek 6G.4
+   `present=false`, jadi hitungan `present=true` tetap sama.
+2. Siapkan cadangan, lalu simpan hasil 01, 02 dan 07 tepat sebelum pemasangan
+   di luar Git. Pada hasil 01, `live_sessions` belum ada dan `definition_lf`
+   berikut cocok:
+   - `public.flocktow_save_attendance(uuid,jsonb)` → `78908125604fac8549903ae1e3a91a40`
+   - `public.flocktow_host_punch(jsonb)` → `6a1e342c3ef70249ad70510e5a402fd2`
+
+Migrasi memeriksa sendiri kedua definisi itu, lalu berhenti tanpa mengubah apa
+pun bila ada yang berbeda.
+
+### Pemasangan 6G.4 satu kali
+
+Development dan deployment memakai database yang sama.
+
+| Keadaan | Akibat |
+|---|---|
+| Migrasi terpasang, kode 6G.3 masih berjalan | Absensi dan absen mandiri tetap bekerja. Sesi live belum tersedia |
+| Kode 6G.4 berjalan, migrasi belum terpasang | Absensi dan absen mandiri tetap bekerja. Kartu **Sesi Live** dan **Pantauan Live** menampilkan pesan tidak dapat dimuat |
+
+1. Setelah persetujuan pemilik, jalankan **hanya**
+   [20270102000000_live_sessions.sql](../migrations/20270102000000_live_sessions.sql)
+   utuh, sekali, di SQL Editor.
+2. Sebelum mengubah data, ulangi 01, 02 dan 07. Hasil 02 dan 07 harus identik
+   dengan langkah sebelumnya. Cocokkan 01 dengan tabel di bawah.
+3. Jalankan `pnpm check:cloud` dari `web/`. Target: 31/31 objek menolak anonim
+   dan kode keluar 0.
+
+| Audit 01 — hasil simulasi PostgreSQL 17.5 | 6G.3 | 6G.4 |
+|---|---:|---:|
+| Tabel dan view | 29 | 31 |
+| Tabel dengan RLS | 24 | 26 |
+| Policy | 26 | 29 |
+| RPC publik | 22 | 24 |
+| Fungsi privat | 11 | 12 |
+| Trigger | 2 | 2 |
+| Kolom | 296 | 317 |
+| Constraint | 175 | 188 |
+| Indeks | 68 | 74 |
+
+| `definition_lf` baru atau berubah | Setelah 6G.4 |
+|---|---|
+| `public.flocktow_save_attendance(uuid,jsonb)` | `c14db292f6f3ad3714a1939e5036db45` |
+| `public.flocktow_host_punch(jsonb)` | `29597a4ba389e54f2d1a3cf0262ba1ac` |
+| `public.flocktow_host_live(jsonb)` | `0de8e2c8b32f9ea01a772bb32fcbb089` |
+| `public.flocktow_correct_live(uuid,jsonb)` | `9474f2128ed26719e6f045c3b4d68f9e` |
+| `flocktow_private.check_out_closed(public.host_attendance,timestamptz)` | `61b1d993495e7bbc5d61ba0769f27837` |
+
+Kedua RPC baru memakai `security_definer=true`, `search_path` kosong dan menolak
+anon. `authenticated` hanya mendapat SELECT pada kedua tabel: Owner untuk
+bisnisnya, Host untuk sesinya sendiri. Riwayat koreksi hanya untuk Owner.
+
+### Penerimaan 6G.4
+
+**Hanya di bisnis sintetis terpisah yang disetujui.** Setelah Host uji punya
+sesi live, jalankan lagi [08](#penerimaan-6g2-dan-audit-08) dengan UID-nya;
+hasilnya tetap `HOST_PRIBADI_OK`. Skrip itu kini juga memeriksa bahwa Host tidak
+bisa membaca sesi Host lain atau riwayat koreksi.
+
+- [ ] Audit 01 sesuai; hasil 02 dan 07 identik sebelum dan sesudah pemasangan.
+- [ ] **Mulai Live** belum tersedia sebelum check-in. Check-out ditolak selama sesi masih berjalan.
+- [ ] Dua HP dengan akun Host yang sama menekan **Mulai Live** bersamaan: satu sesi.
+- [ ] Pantauan Live menampilkan sesi baru tanpa memuat ulang halaman.
+- [ ] Lupa mengakhiri: Owner melengkapi sesi, lalu check-out. Jam kerja yang tidak mencakup sesi ditolak.
+- [ ] Riwayat Host hanya berisi data Host itu sendiri.

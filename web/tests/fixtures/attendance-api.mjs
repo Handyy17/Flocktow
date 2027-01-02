@@ -1,14 +1,17 @@
 // PostgREST-shaped responses on the isolated test listener. SQL policies and
-// atomicity are covered separately in supabase/tests/attendance.sql.
+// atomicity are covered separately in supabase/tests/attendance.sql and live_sessions.sql.
 import { randomUUID } from "node:crypto";
-import { attendanceExamples, hostExamples, twoShiftRecords, twoShifts } from "./attendance-examples.ts";
+import { attendanceExamples, hostExamples, liveExamples, twoShiftRecords, twoShifts } from "./attendance-examples.ts";
 
 export function attendanceFixture(business) {
   const hosts = structuredClone(hostExamples), records = structuredClone(attendanceExamples);
-  const changes = [], receipts = new Map();
-  let control = {};
+  const changes = [], receipts = new Map(), lives = [], liveChanges = [], liveCommands = [];
+  let control = {}, writes = 0;
+  // Each write is the newest change, as the database clock makes it.
+  const touch = row => Object.assign(row, { updatedAt: new Date(Date.UTC(2026, 11, 19, 5, 0, ++writes)).toISOString() });
+  const values = ({ platform, note, startedAt, endedAt }) => ({ platform, note, started_at: startedAt, ended_at: endedAt });
   return {
-    state: { hosts, records, changes },
+    state: { hosts, records, changes, lives, liveChanges, liveCommands, touch },
     control(value) {
       control = value;
       if (value.empty) hosts.length = records.length = changes.length = 0;
@@ -21,6 +24,14 @@ export function attendanceFixture(business) {
         hosts[0].shifts = structuredClone(twoShifts);
         records.push(...structuredClone(twoShiftRecords));
       }
+      if (value.live) {
+        records.push(...structuredClone(liveExamples.records));
+        lives.push(...structuredClone(liveExamples.sessions));
+        for (const s of lives) if (s.endedAt) liveChanges.push({ session_id: s.id, action: "endLive", when: s.endedAt, actor: randomUUID(), reason: null,
+          before: values({ ...s, endedAt: null }), after: values(s) });
+      }
+      // The Host ends the running session on another phone.
+      if (value.endLive) Object.assign(touch(lives.find(s => !s.endedAt)), { endedAt: "2026-12-19T12:00:00+07:00", version: 2 });
       if (value.shifts) hosts[0].shifts = structuredClone(value.shifts);
       // Yesterday's studio shift without a check-out.
       if (value.forgotten) records.push({ id: "65000000-0000-4000-8000-000000000200", hostId: hosts[0].id, date: "2026-12-18", version: 1,
@@ -34,6 +45,7 @@ export function attendanceFixture(business) {
       if (control.failing) return send({ code: "PGRST205" }, 404);
       if (filter.get("business_id") !== `eq.${business}`) return send([], 200, { "content-range": "*/0" });
       const table = url.pathname.split("/").at(-1);
+      if (control.liveMissing && table.startsWith("live_")) return send({ code: "PGRST205" }, 404);
       const date = filter.get("work_date")?.slice(3);
       if (date && table === "host_attendance") {
         if (control.attendanceUnavailable) return send({ code: "42501" }, 403);
@@ -51,14 +63,17 @@ export function attendanceFixture(business) {
         // A first check-in has nothing from before and adds no version.
         host_attendance_changes: changes.filter(c => filter.get("attendance_id") === `eq.${c.attendance_id}` && c.before
           && filter.get("action") === "in.(correct,checkIn,checkOut)" && filter.get("before_data") === "not.is.null"),
-      }[table].map(row => ({ ...row, business_id: business }));
+        live_sessions: [...lives].sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt)),
+        live_session_changes: liveChanges.filter(c => filter.get("session_id") === `eq.${c.session_id}` && filter.get("action") === "in.(endLive,correctLive)"),
+      }[table].map(row => ({ updatedAt: "2026-12-19T05:00:00+00:00", ...row, business_id: business }));
+      if (filter.get("order")?.startsWith("updated_at.desc")) data.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
       if (control.foreign && data.length) data[0].business_id = randomUUID();
       if (table === "host_shifts" && control.stale) data[0].version++;
       if (table === "host_shifts" && control.missingShift) data.shift();
       if (table === "host_attendance" && control.malformed) data[0].checkOut = null;
       if (table === "host_attendance" && control.duplicate) data[1] = { ...data[0], id: randomUUID() };
       if (table === "host_attendance_changes" && control.noAudit) return send({ code: "42501" }, 403);
-      const start = Number(filter.get("offset") ?? 0), end = Math.min(start + 13, data.length);
+      const start = Number(filter.get("offset") ?? 0), end = Math.min(start + 13, start + Number(filter.get("limit") ?? 1000), data.length);
       const total = control.oversized ? 10001 : data.length;
       return send(data.slice(start, end), 200, { "content-range": total ? `${start}-${end - 1}/${total}` : "*/0" });
     },
@@ -82,18 +97,36 @@ export function attendanceFixture(business) {
         const shift = host.shifts.find(s => s.shiftStart === shiftStart && s.days.includes(new Date(date).getUTCDay() || 7));
         if (!shift) return error("22023");
         if (records.some(a => a.hostId === hostId && a.date === date && a.shiftStart === shiftStart)) return error("23505");
-        records.push({ id, hostId, date, status, checkIn, checkOut, version: 1, shiftStart, shiftEnd: shift.shiftEnd, location: shift.location });
+        records.push(touch({ id, hostId, date, status, checkIn, checkOut, version: 1, shiftStart, shiftEnd: shift.shiftEnd, location: shift.location }));
       } else {
         const entry = records.find(a => a.id === id);
         if (entry?.version !== cmd.version) return error("40001");
+        const own = lives.filter(s => s.attendanceId === id);
+        if (own.some(s => !s.endedAt) && status !== "Sedang Bekerja") return error("QA008");
+        if (own.some(s => Date.parse(s.startedAt) < Date.parse(checkIn) || Date.parse(s.endedAt) > Date.parse(checkOut))) return error("QA009");
         const snapshot = () => ({ status: entry.status, check_in: entry.checkIn, check_out: entry.checkOut });
         const before = snapshot();
-        Object.assign(entry, { status, checkIn, checkOut, version: entry.version + 1 });
+        Object.assign(touch(entry), { status, checkIn, checkOut, version: entry.version + 1 });
         changes.unshift({ attendance_id: id, action: "correct", when: "2026-12-19T05:00:00Z", actor, reason: cmd.reason, before, after: snapshot() });
       }
       receipts.set(cmd.request, { id, cmd, actor });
       if (control.responseLost) { control.responseLost = false; return send({ code: "503" }, 503); }
       return send(id);
+    },
+    correctLive({ p_business_id, p_command: cmd }, send, actor) {
+      const error = code => send({ code }, 409), retry = receipts.get(cmd.request);
+      if (business !== p_business_id) return error("42501");
+      if (retry) return JSON.stringify(retry.cmd) === JSON.stringify(cmd) ? send(retry.id) : error("23505");
+      const live = lives.find(s => s.id === cmd.id), entry = records.find(r => r.id === live?.attendanceId);
+      if (live?.version !== cmd.version) return error("40001");
+      const { platform, note, startedAt, endedAt } = cmd, start = Date.parse(startedAt), end = Date.parse(endedAt ?? "9999-12-31");
+      if (start < Date.parse(entry.checkIn) || (entry.checkOut && end > Date.parse(entry.checkOut))) return error("QA009");
+      if (lives.some(s => s !== live && s.attendanceId === entry.id && start < Date.parse(s.endedAt ?? "9999-12-31") && end > Date.parse(s.startedAt))) return error("23P01");
+      const before = values(live);
+      Object.assign(touch(live), { platform, note, startedAt, endedAt, version: live.version + 1 });
+      liveChanges.unshift({ session_id: live.id, action: "correctLive", when: "2026-12-19T05:00:00Z", actor, reason: cmd.reason, before, after: values(live) });
+      receipts.set(cmd.request, { id: live.id, cmd });
+      return send(live.id);
     },
   };
 }

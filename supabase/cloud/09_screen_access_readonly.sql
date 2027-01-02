@@ -1,4 +1,4 @@
--- Sesudah 6G.3, isi UID Auth akun Layar QR uji di SQL Editor (jangan gunakan email).
+-- Sesudah 6G.3 atau 6G.4, isi UID Auth akun Layar QR uji di SQL Editor (jangan gunakan email).
 -- Hanya mengembalikan satu kode status. Tidak membuat sesi, mengubah data atau
 -- menampilkan kode QR.
 begin transaction isolation level repeatable read read only;
@@ -53,8 +53,10 @@ begin
     'import_changes','import_examples','import_undos','marketplace_orders','marketplace_expenses',
     'marketplace_cash','import_batches','operating_expenses','operating_expense_changes',
     'operating_expense_entries','assets','asset_changes','hosts','host_shifts','host_attendance',
-    'host_attendance_changes'
+    'host_attendance_changes','live_sessions','live_session_changes'
   ] loop
+    -- Tabel yang belum dipasang dilewati.
+    continue when to_regclass('public.'||tabel) is null;
     if has_table_privilege('public.'||tabel,'SELECT') then
       execute format('select exists(select from public.%I)',tabel) into bocor;
       if bocor then return; end if;

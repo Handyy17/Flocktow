@@ -3,12 +3,14 @@
 import { useMemo, useRef, useState, useTransition } from "react";
 import { businessChanged } from "@/components/business-refresh";
 import type { SidebarData } from "@/features/dashboard/report";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { Heading, Kpi } from "@/components/panels";
 import { Shell } from "@/components/shell";
+import { LiveMonitor } from "@/features/live/monitor";
 import { Pager, Table, type Column } from "@/components/table";
 import { useWorkspace } from "@/components/workspace";
+import { Alert } from "@/components/ui/alert";
 import { BusinessAlert } from "@/features/auth/business-alert";
 import { notify } from "@/lib/notifications";
 import { getRange } from "@/features/dashboard/model";
@@ -19,7 +21,7 @@ import { saveAttendance } from "./actions";
 import { HostForm, RecordForm } from "./forms";
 import { HostTable } from "./host-table";
 import {
-  attendanceCommand, attendanceCsv, filterRecords, shiftsOn, statuses, summary, unfinished, unfinishedRecords,
+  attendanceCommand, attendanceCsv, filterRecords, shiftsOn, statusBadge, statuses, summary, unfinished, unfinishedRecords,
   type Attendance, type AttendanceData, type Host, type Shift,
 } from "./model";
 import { ScreensDialog } from "./screens";
@@ -41,7 +43,6 @@ export function AttendanceNotice({ message }: { message: string }) {
 type Selection = { kind: "host"; host?: Host } | { kind: "account"; host: Host } | { kind: "screens" }
   | { kind: "entry"; hosts: Host[]; records: Attendance[]; record?: Attendance };
 const initial = { hostId: "", status: "" };
-const badge = { "Belum Hadir": "warn", "Sedang Bekerja": "success", Selesai: "success", Izin: "neutral", "Tidak Hadir": "danger" };
 
 function WeeklySchedule({ hosts, day }: { hosts: Host[]; day: string }) {
   const week = weekOf(day);
@@ -63,8 +64,19 @@ function WeeklySchedule({ hosts, day }: { hosts: Host[]; day: string }) {
   </section>;
 }
 
-export function AttendancePage({ businessId, hosts, records, serverTime, sidebar }: AttendanceData & { sidebar?: SidebarData }) {
+function LiveUnavailable() {
+  const router = useRouter();
+  const [busy, start] = useTransition();
+  return <section className="card panel">
+    <Heading title="Pantauan Live" subtitle="Sesi live dari semua host" />
+    <Alert variant="destructive">Data sesi live tidak dapat dimuat. Periksa koneksi internet dan coba lagi. Dashboard Admin tetap dapat digunakan.</Alert>
+    <button className="btn primary" style={{ marginTop: 15 }} disabled={busy} onClick={() => start(() => router.refresh())}>Coba lagi</button>
+  </section>;
+}
+
+export function AttendancePage({ businessId, hosts, records, sessions, stamp, serverTime, sidebar }: AttendanceData & { sidebar?: SidebarData }) {
   const { custom, period } = useWorkspace();
+  const monitoring = useSearchParams().get("tab") === "live";
   const now = useServerTime(serverTime);
   const day = today(new Date(now));
   const [filters, setFilters] = useState(initial);
@@ -84,6 +96,8 @@ export function AttendancePage({ businessId, hosts, records, serverTime, sidebar
   const go = (index: number) => setPosition({ range: key, index });
   const filter = (next: typeof filters) => { go(1); setFilters(next); };
   const reset = () => filter(initial);
+  // The address keeps the tab after a reload, without asking the server again.
+  const show = (tab: string) => window.history.replaceState(null, "", `/absensi${tab}`);
 
   const open = (value?: Selection) => { if (!locked.current) setSelection(value); };
   const close = () => open();
@@ -127,18 +141,25 @@ export function AttendancePage({ businessId, hosts, records, serverTime, sidebar
     { label: "Keterlambatan", value: a => a.checkIn ? Number(isLate(a)) : -1, render: a => !a.checkIn ? "—" : isLate(a)
       ? <span className="badge warn">Terlambat</span> : <span className="badge success">Tepat waktu</span> },
     { label: "Status", value: a => stale.has(a.id) ? unfinished : a.status, render: a => stale.has(a.id)
-      ? <span className="badge warn">{unfinished}</span> : <span className={`badge ${badge[a.status]}`}>{a.status}</span> },
+      ? <span className="badge warn">{unfinished}</span> : <span className={`badge ${statusBadge[a.status]}`}>{a.status}</span> },
     { label: "Aksi", value: () => "", render: a =>
       <button className="action" disabled={busy} onClick={() => open({ kind: "entry", hosts, records, record: a })}><Icon name="edit" size={13} /> Koreksi</button> },
   ];
   return <>
     <Shell sidebar={sidebar} attendance={{ add: manage, disabled: busy, late: metrics.late }}>
-      <div className="between wrap" style={{ marginBottom: 17 }}>
-        <div className="tabbar"><button type="button" className="active" aria-current="page" onClick={reset}>Dashboard Admin</button></div>
-        <button className="btn primary" disabled={busy || !active.length} onClick={() => open({ kind: "entry", hosts: active, records })}>
+      <div className="between wrap attendance-tabs" style={{ marginBottom: 17 }}>
+        <div className="tabbar">
+          <button type="button" className={monitoring ? "" : "active"} aria-current={monitoring ? undefined : "page"}
+            onClick={() => monitoring ? show("") : reset()}>Dashboard Admin</button>
+          <button type="button" className={monitoring ? "active" : ""} aria-current={monitoring ? "page" : undefined}
+            onClick={() => show("?tab=live")}>Pantauan Live</button>
+        </div>
+        {!monitoring && <button className="btn primary" disabled={busy || !active.length} onClick={() => open({ kind: "entry", hosts: active, records })}>
           <Icon name="plus" size={15} /> Catat Absensi
-        </button>
+        </button>}
       </div>
+      {monitoring ? sessions ? <LiveMonitor businessId={businessId} hosts={hosts} records={records} sessions={sessions} stale={stale}
+        range={range} now={now} stamp={stamp} serverTime={serverTime} /> : <LiveUnavailable /> : <>
       <div className="grid kpis">
         <Kpi title="Host Terjadwal" value={number(metrics.scheduled)} icon="users" color="lime"
           foot={metrics.shifts > metrics.scheduled ? `${number(metrics.shifts)} shift terjadwal hari ini` : "Shift terjadwal hari ini"} />
@@ -169,12 +190,14 @@ export function AttendancePage({ businessId, hosts, records, serverTime, sidebar
       </section>
       <WeeklySchedule hosts={active} day={day} />
       <div className="note-box">Jam kerja mengikuti WIB. Shift malam dihitung pada tanggal mulai. Koreksi absensi menyimpan alasan dan riwayat perubahan.</div>
+      </>}
     </Shell>
     {selection?.kind === "host" && <HostForm key={selection.host?.id ?? "new"} host={selection.host} hosts={hosts} busy={busy} save={save} close={close}
       edit={host => open({ kind: "host", host })} account={host => open({ kind: "account", host })} screens={() => open({ kind: "screens" })} />}
     {selection?.kind === "account" && <AccountDialog businessId={businessId} host={selection.host} close={manage} />}
     {selection?.kind === "screens" && <ScreensDialog businessId={businessId} close={manage} />}
     {selection?.kind === "entry" && <RecordForm businessId={businessId} hosts={selection.hosts} records={selection.records} record={selection.record}
+      sessions={sessions?.filter(s => s.attendanceId === selection.record?.id) ?? []}
       unfinished={!!selection.record && stale.has(selection.record.id)} day={day} busy={busy} close={close} save={save} />}
   </>;
 }

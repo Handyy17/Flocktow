@@ -1,4 +1,4 @@
-# Supabase Cloud Flocktow · Tahap 6.0–6G.3 dan Multi-Owner
+# Supabase Cloud Flocktow · Tahap 6.0–6G.4 dan Multi-Owner
 
 Development dan deployment memakai proyek Supabase Cloud lama yang sudah
 terhubung ke HTML inventaris. Alur aktif **tanpa Docker/Supabase lokal** ada
@@ -12,9 +12,10 @@ migrasi, administrator memberi atau mencabut akses dengan
 
 Untuk [Akun Host 6G.2](cloud/README.md#14-akun-host--tahap-6g2), Owner membuat
 akun langsung dari dashboard Flocktow. Jangan gunakan skrip 05 untuk Host.
-`multi_shift` sudah terpasang dan auditnya sesuai. Tabel `host_accounts` (6G.2)
-sudah terlihat di API, audit SQL-nya menunggu.
-[`self_attendance` (6G.3)](cloud/README.md#15-absen-mandiri-dan-qr-studio--tahap-6g3)
+`multi_shift` (6G.1) dan `host_accounts` (6G.2) sudah terpasang dan auditnya
+sesuai. Tabel `studio_screens` ([6G.3](cloud/README.md#15-absen-mandiri-dan-qr-studio--tahap-6g3))
+sudah terlihat di API, audit SQL sesudahnya menunggu.
+[`live_sessions` (6G.4)](cloud/README.md#16-sesi-live-dan-pantauan--tahap-6g4)
 belum dipasang.
 
 Migrasi/fixture dan hasil lokal Tahap 2–5 di bawah dipertahankan sebagai
@@ -123,6 +124,10 @@ pesanan yang diubah pada impor lama yang hanya berisi penghasilan.
   menambah `studio_screens` (kunci QR tanpa izin baca), `host_accounts.screen_id`
   dan absen mandiri Host. Migrasi berhenti bila empat definisi 6G.2 berbeda
   atau pgcrypto tidak ada di skema `extensions`.
+- [20270102000000_live_sessions.sql](migrations/20270102000000_live_sessions.sql)
+  menambah `live_sessions` dan `live_session_changes`, RPC `flocktow_host_live`
+  dan `flocktow_correct_live`, serta memperbarui `flocktow_host_punch` dan
+  `flocktow_save_attendance`. Migrasi berhenti bila definisi 6G.3 berbeda.
 - `seed.sql` khusus database uji kosong. Tujuh akun Auth sintetis dan lima
   bisnis. `owner@example.invalid` memiliki tiga SKU dan tiga mutasi acuan
   Tahap 2. `other@example.invalid` memiliki katalog kosong, sedangkan
@@ -184,6 +189,13 @@ pesanan yang diubah pada impor lama yang hanya berisi penghasilan.
   02 dan seluruh hasil 07, juga dengan akhir baris Windows. Definisi yang
   berubah, pgcrypto yang hilang dan pemasangan ulang ditolak tanpa perubahan.
   Skrip 06 tetap menghasilkan `UJI_OWNER_TRANSAKSI_OK`.
+- Sesudah 6G.4, 2 Januari 2027: **1.103/1.103 pgTAP** pada sebelas berkas di
+  PostgreSQL 17.5 dalam memori, termasuk
+  [109 pemeriksaan sesi live](tests/live_sessions.sql): batas jam kerja, satu
+  sesi berjalan per shift, pengulangan permintaan, isolasi Host dan bisnis,
+  koreksi sesi dan koreksi absensi. Simulasi upgrade dari data 6G.3
+  mempertahankan semua baris lama serta hasil 02 dan 07, juga dengan akhir baris
+  Windows. Definisi yang berubah dan pemasangan ulang ditolak tanpa perubahan.
 
 Pada 22 Desember 2026, `pnpm test:db --alternate` lulus 249/249 pemeriksaan
 pgTAP di PostgreSQL 16.10: 32 inventaris, 54 penjualan, 70 Smart Import dan
@@ -250,6 +262,26 @@ satu per satu, sehingga yang kedua ditolak (`QA004`).
 
 [Perlu Koreksi](../web/README.md#perlu-koreksi) dihitung oleh aplikasi dari
 catatan yang ada dan tidak disimpan sebagai status baru.
+
+## Sesi live
+
+`live_sessions` menyimpan satu baris per sesi dan selalu menunjuk satu catatan
+absensi dari Host dan bisnis yang sama. Host membaca sesinya sendiri, Owner
+membaca sesi bisnisnya. `live_session_changes` menyimpan bukti per UUID
+permintaan beserta alasan koreksi dan hanya dapat dibaca Owner. Penulisan hanya
+melalui RPC, dengan kunci bisnis yang sama seperti RPC Absensi.
+
+| Aturan | Dijaga oleh |
+|---|---|
+| Mulai sesudah check-in, satu sesi berjalan per shift | `flocktow_host_live`; indeks unik untuk sesi terbuka |
+| Check-out menunggu sesi diakhiri | `flocktow_host_punch` (`QA008`) |
+| Koreksi sesi tetap di dalam jam kerja dan tidak bertumpang tindih | `flocktow_correct_live` (`QA009`, `23P01`) |
+| Koreksi absensi mencakup semua sesinya | `flocktow_save_attendance` (`QA008`, `QA009`) |
+
+Waktu dibulatkan ke menit seperti jam kerja, sehingga sesi tidak pernah melewati
+check-out. `QA010` berarti status shift atau sesi sudah berubah. `QA006` dan
+`QA007` sama artinya dengan absen mandiri. Batas check-out Host kini satu
+fungsi, `flocktow_private.check_out_closed`, yang juga dipakai sesi live.
 
 ## Transaksi manual
 

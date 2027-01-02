@@ -1,2 +1,2 @@
 attendance_audit
-"{""audit"":""flocktow-attendance-6g1"",""hosts"":0,""shifts"":0,""changes"":0,""records"":0,""host_fingerprint"":""d41d8cd98f00b204e9800998ecf8427e"",""shift_fingerprint"":""d41d8cd98f00b204e9800998ecf8427e"",""change_fingerprint"":""d41d8cd98f00b204e9800998ecf8427e"",""record_fingerprint"":""d41d8cd98f00b204e9800998ecf8427e""}"
+"{""audit"":""flocktow-attendance-6g1"",""hosts"":1,""shifts"":1,""changes"":3,""records"":1,""host_fingerprint"":""2d335d68abcc68e154690da8622ecf83"",""shift_fingerprint"":""9e58696b4982a44bb16b746b25428323"",""change_fingerprint"":""f23a4248230b35332f8e7d03c8e7507e"",""record_fingerprint"":""7c9ac9b70838437d07dc80d9bbb3c6a9""}"

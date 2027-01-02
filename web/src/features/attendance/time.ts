@@ -34,10 +34,11 @@ export function isLate(a: { date: string; shiftStart: string; checkIn: string | 
 
 type Times = { checkIn: string | null; checkOut: string | null };
 
-export function workHours({ checkIn, checkOut }: Times, now: number) {
+export function workMs({ checkIn, checkOut }: Times, now: number) {
   if (!checkIn) return 0;
-  return Math.max(0, (checkOut ? Date.parse(checkOut) : now) - Date.parse(checkIn)) / 3_600_000;
+  return Math.max(0, (checkOut ? Date.parse(checkOut) : now) - Date.parse(checkIn));
 }
+export const workHours = (times: Times, now: number) => workMs(times, now) / 3_600_000;
 
 const at = (date: string, time: string) => Date.parse(`${date}T${time}:00+07:00`);
 export const shiftStartAt = (date: string, { shiftStart }: Hours) => at(date, shiftStart);

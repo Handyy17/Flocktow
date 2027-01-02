@@ -207,3 +207,205 @@ body.light .host {
     color: var(--green);
     font-size: 12px;
 }
+
+.host .panel > h3 {
+    margin: 20px 0 4px;
+    font-size: 14px;
+}
+
+.host textarea.field {
+    min-height: 84px;
+}
+
+.host-timer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.host-timer strong {
+    display: block;
+    color: var(--text);
+    font-size: 15px;
+}
+
+.host-timer [role="timer"] {
+    color: var(--text);
+    font-size: 20px;
+    font-weight: 730;
+}
+
+.host-timer.live {
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--soft);
+}
+
+.host-timer.live [role="timer"] {
+    font-size: 26px;
+    letter-spacing: -.5px;
+}
+
+.host-sessions {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.host-sessions li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 12px;
+    padding: 10px 0;
+    font-size: 13px;
+}
+
+.host-sessions li + li {
+    border-top: 1px solid var(--line);
+}
+
+.host-sessions li b {
+    margin-right: 10px;
+}
+
+.host-sessions li p {
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+}
+
+.host-dates,
+.host-figures {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.host-figures {
+    margin: 18px 0 0;
+}
+
+.host-figures dt {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.host-figures dd {
+    margin: 2px 0 0;
+    font-size: 17px;
+    font-weight: 730;
+}
+
+.host .host-figures + .note-box {
+    margin: 18px 0 0;
+}
+
+.host-period + [data-slot="alert"] {
+    margin-top: 16px;
+}
+
+.host-history + .host-history {
+    border-top: 1px solid var(--line);
+}
+
+.host-history summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 62px;
+    padding: 8px 0;
+    border-radius: 8px;
+    cursor: pointer;
+    list-style: none;
+}
+
+.host-history summary::-webkit-details-marker {
+    display: none;
+}
+
+.host-history summary:focus-visible,
+.host-nav a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+.host-history summary > span:first-child {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+}
+
+.host-history summary .num {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.host-history summary svg {
+    flex: none;
+    color: var(--muted);
+    transition: transform .14s;
+}
+
+.host-history[open] summary svg {
+    transform: rotate(90deg);
+}
+
+.host-history[open] {
+    padding-bottom: 8px;
+}
+
+.host-late {
+    color: var(--amber);
+    font-size: 12px;
+}
+
+/* The menu stays within reach of the thumb; the page ends above it. */
+.host:has(.host-nav) {
+    padding-bottom: 96px;
+}
+
+.host-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    display: flex;
+    justify-content: center;
+    border-top: 1px solid var(--line);
+    background: var(--card);
+}
+
+.host-nav a {
+    flex: 1;
+    max-width: 180px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.host-nav a > span {
+    display: grid;
+    gap: 3px;
+    justify-items: center;
+    padding: 9px 0 10px;
+}
+
+.host-nav a[aria-current],
+.host-nav .pending {
+    color: var(--text);
+}
+
+.host-nav a[aria-current] svg {
+    color: var(--working);
+}
+
+.host-nav .pending {
+    opacity: .6;
+}
+
+body:has(.host-nav) .flocktow-toaster {
+    bottom: 76px;
+}

@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { csv } from "../../lib/csv";
 import type { Range } from "../dashboard/model";
+import type { LiveSession } from "../live/model";
 import { fitsShift, isLate, needsCorrection, overlaps, weekday, workHours } from "./time";
 
 export const platforms = ["TikTok", "Shopee", "Instagram"] as const;
 export const statuses = ["Belum Hadir", "Sedang Bekerja", "Selesai", "Izin", "Tidak Hadir"] as const;
+export const statusBadge = { "Belum Hadir": "warn", "Sedang Bekerja": "success", Selesai: "success", Izin: "neutral", "Tidak Hadir": "danger" };
 export const dayNames = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"] as const;
 export const locations = ["Studio", "Rumah"] as const;
 export const shiftLimit = 21;
@@ -92,7 +94,10 @@ export const screenRow = z.object({
 export const screenName = z.string().trim().min(1).max(60);
 export type StudioScreen = { id: string; name: string; email: string; createdAt: string; lastSignInAt: string | null };
 export type ScreenList = { error?: string; ready?: boolean; screens?: StudioScreen[] };
-export type AttendanceData = { businessId: string; hosts: Host[]; records: Attendance[]; serverTime: number };
+// Sessions are null when they could not be read; attendance itself still works.
+export type AttendanceData = {
+  businessId: string; hosts: Host[]; records: Attendance[]; sessions: LiveSession[] | null; stamp: string; serverTime: number;
+};
 export type Correction = Omit<z.infer<typeof auditRow>, "actor"> & { by: string };
 
 // Shown instead of "Sedang Bekerja" for records the Host can no longer close.

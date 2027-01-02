@@ -52,6 +52,8 @@ export async function workspaceScreen(page: Page, name: string, fullPage = false
     const card = document.querySelector(".side-profit")!.getBoundingClientRect();
     const caption = document.querySelector(".navlabel")!.getBoundingClientRect();
     const bell = document.querySelector('[aria-label="Notifikasi"]')!.getBoundingClientRect();
+    // Absensi had one tab before 6G.4. The images in ui-6g4 show both.
+    const tabs = document.querySelector(".tabbar")?.getBoundingClientRect();
     const element = document.querySelector('[role="dialog"]');
     const modal = element?.getBoundingClientRect();
     const radius = element ? parseFloat(getComputedStyle(element).borderBottomLeftRadius) : 0;
@@ -63,6 +65,7 @@ export async function workspaceScreen(page: Page, name: string, fullPage = false
         [caption.left - blur, caption.top - blur, caption.left + 100 + blur, caption.bottom + blur],
         [card.left - blur, card.top - 4 - blur, card.right + blur, card.bottom + blur],
         [bell.right - 15 - blur, bell.top + 6 - blur, bell.right - 7 + blur, bell.top + 14 + blur],
+        ...(tabs ? [[tabs.left, tabs.top, tabs.right, tabs.bottom]] : []),
       ],
       dialog: modal && { left: modal.left, top: modal.top, bottom: modal.bottom, radius },
     };
@@ -91,6 +94,17 @@ export async function workspaceScreen(page: Page, name: string, fullPage = false
   expect(image).toMatchSnapshot(file, { threshold: repainted.has(name) ? 0.01 : 0, maxDiffPixels: 0 });
 }
 
+// The Host menu is fixed to the bottom of the window. Capture the page in one
+// window that is tall enough, so that the menu covers nothing.
+export async function hostScreen(page: Page, file: string[]) {
+  const size = page.viewportSize()!;
+  await page.evaluate(() => document.fonts.ready.then(() => window.scrollTo(0, 0)));
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  await page.setViewportSize({ width: size.width, height: Math.max(size.height, height) });
+  await expect(page).toHaveScreenshot(file);
+  await page.setViewportSize(size);
+}
+
 export function screenshotName(name: string) {
   if (["reference", "branding"].includes(test.info().project.name)) return `${name}.png`;
   // The SQL fixture on 6F already had different dialog crops and rounded
@@ -100,8 +114,10 @@ export function screenshotName(name: string) {
     return ["ui-6f-supabase", `${name}.png`];
   }
   if (name.startsWith("csv-kolom-")) return `${name}.png`;
-  // 6G.1 shows several shifts, so these dialogs have their own images.
-  if (/^absensi-(host|koreksi|shift)-/.test(name)) return ["ui-6g", `${name}.png`];
+  // 6G.1 shows several shifts, so these forms have their own images. 6G.4 adds
+  // the Pantauan Live tab, which is visible around the other dialogs.
+  if (/^absensi-(host|shift-host)-/.test(name)) return ["ui-6g", `${name}.png`];
+  if (/^absensi-(koreksi|shift)-/.test(name)) return ["ui-6g4", `${name}.png`];
   const updated = /^(login-|dashboard-|menu-mobile|notifikasi|pengaturan|tambah-campaign|detail-campaign|konfirmasi-|toast-|operasional-tambah-|stok-)/.test(name);
   return [updated ? "ui-6f" : "ui-6c1", `${name}.png`];
 }

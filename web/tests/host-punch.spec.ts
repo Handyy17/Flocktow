@@ -1,7 +1,7 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { test } from "./browser";
 import { confirmation, toastMessage } from "./feedback";
-import { prepare, sizes, themes } from "./screens";
+import { hostScreen, prepare, sizes, themes } from "./screens";
 
 const api = "http://127.0.0.1:54321/test/";
 const host = { email: "nabila@example.invalid", password: "contoh-host-01" };
@@ -56,7 +56,10 @@ for (const size of sizes) for (const theme of themes) {
       await target.mouse.move(0, 0);
       await target.evaluate(() => document.fonts.ready.then(() => window.scrollTo(0, 0)));
       expect(await target.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      await expect(target).toHaveScreenshot(["ui-6g3", `${name}-${size.width}-${theme}.png`], { fullPage });
+      // 6G.4 adds the Host menu and live sessions, and a second tab for the Owner.
+      const file = [name === "layar-qr" ? "ui-6g3" : "ui-6g4", `${name}-${size.width}-${theme}.png`];
+      if (name.startsWith("host-")) await hostScreen(target, file);
+      else await expect(target).toHaveScreenshot(file, { fullPage });
     };
     await control(request, { accounts: [host], screen, shifts, forgotten: true });
     await page.setViewportSize(size);
@@ -76,7 +79,7 @@ for (const size of sizes) for (const theme of themes) {
     for (const [name, account, url] of [["layar-qr", screen, "/login"], ["host-absen", host, `/login?k=${code}`]] as const) {
       const device = await browser.newPage({ baseURL, viewport: size });
       await prepare(device, theme);
-      if (name === "layar-qr") await device.clock.install({ time: new Date("2026-12-19T12:00:00+07:00") });
+      await device.clock.install({ time: new Date("2026-12-19T12:00:00+07:00") });
       await login(device, account, url);
       await expect(name === "layar-qr" ? qr(device) : studio(device).getByRole("button", { name: "Check-in" })).toBeVisible();
       if (name === "layar-qr") {
@@ -90,6 +93,11 @@ for (const size of sizes) for (const theme of themes) {
       if (name === "host-absen") {
         await studio(device).getByRole("button", { name: "Check-in" }).click();
         await expect(studio(device)).toContainText("Sedang bekerja sejak");
+        await expect(toastMessage(device)).toHaveCount(0, { timeout: 9_000 });
+        // A paused clock keeps the running time at the moment of the server render.
+        await device.clock.pauseAt(new Date("2026-12-19T12:30:00+07:00"));
+        await device.reload();
+        await expect(studio(device).getByRole("timer")).toHaveText("00:01:00");
         await snapshot(device, "host-bekerja");
       }
       await device.close();
