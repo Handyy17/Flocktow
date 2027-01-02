@@ -73,8 +73,8 @@ export function punchCards(host: Host, records: Attendance[], now: number) {
 }
 
 export const punchProblems: Record<string, string> = {
-  QA001: "Kode QR sudah kedaluwarsa atau tidak berlaku. Pindai lagi QR di layar studio.",
-  QA002: "Shift studio memerlukan QR. Pindai QR di layar studio dengan kamera ponsel.",
+  QA001: "Kode QR sudah kedaluwarsa atau tidak berlaku. Scan lagi QR di layar studio.",
+  QA002: "Shift studio memerlukan QR. Scan QR di layar studio dengan kamera ponsel.",
   QA003: "Di luar waktu check-in. Check-in dibuka 30 menit sebelum shift sampai shift selesai.",
   QA004: "Shift ini sudah dicatat. Periksa status terbaru di halaman ini.",
   QA005: "Check-out dari shift sebelumnya terlebih dahulu.",

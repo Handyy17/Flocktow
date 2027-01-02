@@ -77,6 +77,10 @@ function cardText(card: Card) {
   return "Jam ini sudah dicatat. Jika keliru, hubungi Owner.";
 }
 
+function Note({ tone, children, ...props }: { tone: "info" | "warning"; children: string; role?: "status" }) {
+  return <p className={`note-box host-note ${tone}`} {...props}><Icon name={tone} size={18} /><span>{children}</span></p>;
+}
+
 function Schedule({ host, records, now: serverTime, code: scanned }: { host: Host; records: Attendance[]; now: number; code?: string }) {
   const now = useServerTime(serverTime);
   const confirm = useConfirmation();
@@ -130,7 +134,7 @@ function Schedule({ host, records, now: serverTime, code: scanned }: { host: Hos
       <Heading title="Shift Hari Ini" subtitle={`${dayNames[weekday(day) - 1]}, ${dateFmt(day)}`} />
       {problem && <Alert variant="destructive">{problem}</Alert>}
       {code && cards.some(c => checking(c) && c.location === "Studio") &&
-        <p className="note-box" role="status">QR studio terbaca. Tekan tombol sekarang, sebelum kode kedaluwarsa.</p>}
+        <Note tone="warning" role="status">QR studio terbaca. Tekan tombol sekarang, sebelum kode kedaluwarsa.</Note>}
       {forgotten.map(a => <p className="note-box" key={a.id}>
         {`Check-out ${dateFmt(a.date)} (${hours(a)}) belum tercatat. Minta Owner mengoreksinya.`}</p>)}
       {cards.length ? cards.map(card => {
@@ -145,9 +149,9 @@ function Schedule({ host, records, now: serverTime, code: scanned }: { host: Hos
               {hint && <span>{hint}</span>}</div>
             <span className="badge neutral">{card.location}</span>
           </div>
-          <p className="host-state">{cardText(card)}</p>
+          <p className={`host-state ${card.state === "open" ? "working" : card.state !== "checkIn" ? "" : needsCode(card) ? "scan" : "ready"}`}>{cardText(card)}</p>
           {checking(card) && (needsCode(card)
-            ? <p className="note-box">{`Pindai QR di layar studio dengan kamera ponsel untuk ${action.toLowerCase()}.`}</p>
+            ? <Note tone="info">{`Scan QR di layar studio dengan kamera ponsel untuk ${action.toLowerCase()}.`}</Note>
             : <button type="button" className="btn primary" aria-disabled={!!pending} onClick={event => {
               if (card.state === "open") checkOut(card);
               else void checkIn(card, event.currentTarget.parentElement);

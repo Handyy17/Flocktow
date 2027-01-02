@@ -147,7 +147,7 @@ describe("Check-in dan check-out Host", () => {
     await expect(punch(command)).resolves.toEqual({ final: true });
     expect(rpc).toHaveBeenLastCalledWith("flocktow_host_punch", { p_command: command });
     rpc.mockResolvedValueOnce({ data: null, error: { code: "QA001" } });
-    await expect(punch(command)).resolves.toEqual({ error: expect.stringContaining("Pindai lagi"), code: "QA001", final: true });
+    await expect(punch(command)).resolves.toEqual({ error: expect.stringContaining("Scan lagi"), code: "QA001", final: true });
     for (const failure of [{ error: { code: "PGRST000" } }, { error: { message: "fetch failed" } }, { data: null }]) {
       rpc.mockResolvedValueOnce(failure);
       await expect(punch(command)).resolves.toMatchObject({ error: expect.stringContaining("belum dapat dikonfirmasi"), final: false });

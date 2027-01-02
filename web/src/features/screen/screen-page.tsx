@@ -101,7 +101,7 @@ export function ScreenPage({ initial }: { initial: ScreenView }) {
           <rect x="-4" y="-4" width={view.size + 8} height={view.size + 8} fill="#fff" />
           <path d={view.path} fill="#000" />
         </svg> : <div className="screen-qr waiting" role="status">Menghubungkan kembali. Kode lama disembunyikan.</div>}
-        <p className="screen-help">Pindai dengan kamera ponsel, lalu tekan Check-in atau Check-out.</p>
+        <p className="screen-help">Scan QR dengan kamera ponsel, lalu tekan Check-in atau Check-out.</p>
         <p className="muted small">Kode berganti setiap 30 detik{fresh && <> (<Countdown view={view} />)</>}</p>
       </section> : <section className="card panel"><Alert variant="destructive">{view.message}</Alert></section>}
     </main>

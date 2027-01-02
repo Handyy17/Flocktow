@@ -817,10 +817,12 @@ bisa membukanya. Uji dengan ponsel memerlukan origin HTTPS.
 
 ### Check-in dan check-out (Host)
 
-- **Studio:** pindai QR dengan kamera bawaan ponsel, buka tautannya, masuk bila
+- **Studio:** scan QR dengan kamera bawaan ponsel, buka tautannya, masuk bila
   diminta, lalu tekan **Check-in** atau **Check-out**. Satu pindaian untuk satu
   tindakan.
 - **Rumah:** buka `/host` lalu tekan tombol.
+- **Warna status:** kuning berarti perlu scan QR dulu, hijau berarti tombol
+  **Check-in** siap ditekan, ungu berarti sedang bekerja.
 - Check-in dibuka 30 menit sebelum shift sampai shift selesai. Lebih dari 5
   menit setelah shift mulai ditandai terlambat. Jam dicatat dengan waktu server.
 - Shift sesudah tengah malam muncul begitu check-in-nya dibuka, dengan tanda

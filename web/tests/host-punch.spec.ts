@@ -87,12 +87,17 @@ for (const size of sizes) for (const theme of themes) {
         await expect(countdown).toHaveText("00:25");
       }
       await snapshot(device, name);
+      if (name === "host-absen") {
+        await studio(device).getByRole("button", { name: "Check-in" }).click();
+        await expect(studio(device)).toContainText("Sedang bekerja sejak");
+        await snapshot(device, "host-bekerja");
+      }
       await device.close();
     }
   });
 }
 
-test("Pindai QR sebelum masuk, check-in, check-out dengan pindaian baru, lalu shift rumah", async ({ page, request, browser, baseURL }) => {
+test("Scan QR sebelum masuk, check-in, check-out dengan pindaian baru, lalu shift rumah", async ({ page, request, browser, baseURL }) => {
   await control(request, { accounts: [host], shifts });
   await page.goto(`/host?k=${code}`);
   await expect(page).toHaveURL(`/login?k=${code}`);
@@ -102,14 +107,16 @@ test("Pindai QR sebelum masuk, check-in, check-out dengan pindaian baru, lalu sh
   await page.locator("#authSubmit").click();
   await expect(page).toHaveURL(`/host?k=${code}`);
   await expect(page.getByRole("status").filter({ hasText: "QR studio terbaca" })).toBeVisible();
+  await expect(studio(page).locator(".host-state")).toHaveClass(/ready/);
 
   await studio(page).getByRole("button", { name: "Check-in" }).click();
   await expect(toastMessage(page, "success")).toContainText("Check-in tercatat.");
   // The scan is used up and leaves the address bar.
   await expect(page).toHaveURL("/host");
   await expect(studio(page)).toContainText("Sedang bekerja sejak 11.59");
+  await expect(studio(page).locator(".host-state")).toHaveClass(/working/);
   await expect(studio(page)).toBeFocused();
-  await expect(studio(page)).toContainText("Pindai QR di layar studio dengan kamera ponsel untuk check-out.");
+  await expect(studio(page)).toContainText("Scan QR di layar studio dengan kamera ponsel untuk check-out.");
   await expect(studio(page).getByRole("button")).toHaveCount(0);
   await expect(home(page)).toContainText("Check-out shift sebelumnya terlebih dahulu.");
 
@@ -150,7 +157,10 @@ test("Kode kedaluwarsa ditolak; jawaban yang hilang diulang tanpa catatan ganda"
   await studio(page).getByRole("button", { name: "Check-in" }).click();
   await expect(mainAlert(page)).toContainText("Kode QR sudah kedaluwarsa atau tidak berlaku.");
   await expect(page).toHaveURL("/host");
-  await expect(studio(page)).toContainText("Pindai QR di layar studio");
+  await expect(studio(page)).toContainText("Scan QR di layar studio");
+  // The studio shift waits for a scan; the home shift is ready without one.
+  await expect(studio(page).locator(".host-state")).toHaveClass(/scan/);
+  await expect(home(page).locator(".host-state")).toHaveClass(/ready/);
   await expect(home(page).getByRole("button", { name: "Check-in" })).toBeVisible();
   expect((await state(request)).records).toHaveLength(40);
 

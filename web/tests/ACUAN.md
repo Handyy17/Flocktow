@@ -873,13 +873,14 @@ antartangkapan pada build lama. Lihat [catatan 6G.1](#hasil-6g1).
 ## Tahap 6G.3 · Absen mandiri dan QR studio
 
 2 Januari 2027, Chromium Windows, build produksi `.next-6f`.
-[36 PNG](baselines/win32/branding/ui-6g3/) memakai 1440 × 900, 1024 × 768 dan
+[42 PNG](baselines/win32/branding/ui-6g3/) memakai 1440 × 900, 1024 × 768 dan
 390 × 844, masing-masing dalam tema gelap dan terang. Jam server pada fixture:
 Sabtu 19 Desember 2026, pukul 12.00 WIB.
 
 | Nama | Isi | PNG |
 |---|---|---:|
 | `host-absen-*` | `/host` sesudah memindai QR, dengan shift Studio dan Rumah | 6 |
+| `host-bekerja-*` | `/host` sesudah check-in Studio, menunggu scan untuk check-out | 6 |
 | `host-jadwal-*` | Jadwal Host yang kini memuat keadaan absen | 6 |
 | `layar-qr-*` | Layar Studio | 6 |
 | `layar-kelola-*` | Dialog Owner **Layar QR Studio** | 6 |

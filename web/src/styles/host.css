@@ -5,6 +5,13 @@
     margin: auto;
     padding: 16px 16px 40px;
     font-size: 15px;
+    --info: #6bb1ff;
+    --working: var(--purple);
+}
+
+body.light .host {
+    --info: #1f6fd1;
+    --working: #6548dd;
 }
 
 .host .brand {
@@ -113,6 +120,35 @@
     margin: 0;
     font-size: 13px;
     font-weight: 600;
+}
+
+/* Amber: scan first. Green: the button is ready. Purple: at work. */
+.host-state.scan {
+    color: var(--amber);
+}
+
+.host-state.ready {
+    color: var(--green);
+}
+
+.host-state.working {
+    color: var(--working);
+}
+
+.host-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    line-height: 18px;
+}
+
+.host-note svg {
+    flex: none;
+    color: var(--info);
+}
+
+.host-note.warning svg {
+    color: var(--amber);
 }
 
 .host .panel > [data-slot="alert"],
